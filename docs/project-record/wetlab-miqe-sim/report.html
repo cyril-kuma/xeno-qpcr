@@ -1,0 +1,374 @@
+<!doctype html><html lang="en" data-theme="corporate"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>xeno-qpcr wet-lab MIQE review and synthetic simulation</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/daisyui@5.5.19/daisyui.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/daisyui@5.5.19/themes.css">
+<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.2.4/dist/index.global.js"></script>
+<style>
+*,*::before,*::after{box-sizing:border-box}
+body{background:var(--color-base-100);color:var(--color-base-content)}
+.report{max-width:1180px;margin:0 auto;padding:1.25rem 1rem 4rem}
+.report h1{font-size:1.9rem;font-weight:750;margin:.4rem 0 1rem}
+.report h2{font-size:1.5rem;font-weight:700;margin:2.4rem 0 .8rem;padding-top:.6rem;border-top:2px solid var(--color-base-300)}
+.report h3{font-size:1.1rem;font-weight:650;margin:1.5rem 0 .5rem}
+.report p,.report li{line-height:1.6;overflow-wrap:anywhere}
+.report ul{list-style:disc;padding-left:1.3rem}.report ol{list-style:decimal;padding-left:1.4rem}
+.report .sub{margin-left:1.4rem}
+code{font-size:.84em;background:var(--color-base-200);padding:.05rem .3rem;border-radius:4px}
+.tw{overflow-x:auto;border:1px solid var(--color-base-300);border-radius:8px;margin:.6rem 0}
+.tw table{font-size:.84rem;margin:0}.tw td{vertical-align:top;min-width:8rem;overflow-wrap:break-word}.tw th{white-space:nowrap}
+.st-success{background:color-mix(in oklab,var(--color-success) 22%,transparent)}
+.st-warning{background:color-mix(in oklab,var(--color-warning) 28%,transparent)}
+.st-error{background:color-mix(in oklab,var(--color-error) 22%,transparent)}
+.st-neutral{background:color-mix(in oklab,var(--color-neutral) 14%,transparent)}
+.banner{border:2px solid var(--color-warning);border-radius:10px;padding:.7rem 1rem;margin:.8rem 0;background:color-mix(in oklab,var(--color-warning) 14%,transparent)}
+</style></head><body><main class="report">
+<div class="banner"><strong>SYNTHETIC DATA NOTICE.</strong> Everything under <code>simulated/</code> and every simulation result below is generated, not measured. No real sample identifier or value from <code>data/plates</code> appears here.</div>
+<h1>xeno-qpcr wet-lab setup: MIQE review, design-basis robustness, and synthetic end-to-end simulation</h1>
+<ul>
+<li><strong>Task:</strong> qpcr-wetlab-miqe-sim (scout, read-only on the project) | <strong>Date:</strong> 2026-12-25</li>
+<li><strong>Reviewed (read-only):</strong> <code>wetlab_files/</code> in the main clone: <code>18S_qPCR_plate_plan_singleplex_v2.1.md</code> (cited <code>PLAN:&lt;line&gt;</code>), <code>18S_qPCR_assay_tracker_singleplex_v2.1.xlsx</code> (cited <code>TRK:&lt;sheet&gt;!&lt;row&gt;</code>), <code>primers.xlsx</code> (<code>PRM:&lt;row&gt;</code>), <code>Singleplex PCR for Sporozoite detection IMPAVES v2.docx</code> (<code>PROT:&lt;paragraph&gt;</code>); real exports <code>data/plates/Plas_18S_qPCR_P01..P60.xlsx</code> (structure only); repo <code>20d9b62</code> (worktree, detached HEAD, clean).</li>
+<li><strong>Companion:</strong> <code>report.html</code> (same content, for the Lavish review). Prior context: <code>qpcr-lavish-audit/report.md</code> (cited <code>AUDIT</code>).</li>
+<li><strong>Sequencing (captain message 002, 2026-12-25):</strong> review first, including a proposed rewritten, instrument- and organism-neutral plan (Section 7); the simulation was then built from that reviewed plan (<code>simulated/neutral_plan.json</code>), not from the project plan. The real exports were used <strong>only to learn the file structure</strong>. <strong>No pipeline or other software was run on the real data and the real data were not analysed.</strong> (Disclosure: while learning structure I tabulated task/target/status counts and flag columns, and displayed a few values to see types; no Cq distributions, calls or results were derived or are reported.) The existing scripts were run only on synthetic data in a scratch copy, which the captain's message does not forbid.</li>
+<li><strong>Synthetic data:</strong> <code>simulated/</code> (generator, 7 plates, ground-truth manifest, scratch-run outputs). <strong>Everything in <code>simulated/</code> is synthetic.</strong> No real sample identifier, Cq or metadata is copied into this report or into <code>simulated/</code>.</li>
+<li><strong>Evidence tags:</strong> V read from the cited line/cell | X executed (on synthetic data, scratch copy) | I inference | M needs lab metadata the captain/bench must supply.</li>
+<li><strong>Status values:</strong> met / partial / not met / unverifiable-from-files.</li>
+</ul>
+<hr>
+<h2>1 Executive summary</h2>
+<p><strong>Q1. Does the setup meet MIQE?</strong> <em>No, not as documented, and the main gaps are documentation gaps, not bench-design gaps.</em> The v2.1 plan is a strong <em>design</em> document (fixed calling rules before data, IPC with explicit asymmetric logic, no-template and extraction-blank controls, a primer audit, randomised allocation, pre-registered acceptance criteria). Against the MIQE 2009 checklist it is <strong>met on 13 items, partial on 29, not met on 21 and unverifiable-from-files on 5, of 68 scored items</strong> (plus 3 not-applicable items and 2 good-practice items that are met; Section 3, tally under each table). The "not met / unverifiable" cluster is almost entirely information that exists only at the bench and must be recorded per run: extraction method and yield/purity/integrity, plasmid-standard derivation, amplicon sequence and in-silico specificity, per-assay efficiency/LoD/linear range on matrix, the Cq method as run, and instrument/software versions. Four problems are MIQE-relevant <em>contradictions between the four files</em> (Section 2.2), the most serious being that the protocol <code>.docx</code>, <code>primers.xlsx</code> and the plate plan describe <strong>three different assays</strong> (different primers, probe sequences, concentrations, annealing temperature and cycling).</p>
+<p><strong>Q2. Robust enough as the design basis of a general-purpose package?</strong> <em>The plan is not the design basis; its reporting concepts are.</em> Reusable and worth keeping as package concepts: control taxonomy (NTC vs extraction blank vs positive vs host-negative vs IPC), IPC-protects-only-negatives asymmetry, plate-level acceptance table, pre-registered thresholds, "detected, not quantifiable" band. Not reusable as a base: the plan hard-wires one target family sharing a reverse primer, one 96-well Pf|Pm|Po block layout, one IPC-in-one-well topology, one instrument/dye set, singleplex-only, singlicate samples, and calling rules specific to blood-fed abdomens (Section 4).</p>
+<p><strong>Q3. What did the simulation show?</strong> A synthetic 6+1 plate dataset in the real QuantStudio export schema, with a ground-truth manifest of 11 deliberate failure cases, was run through the <em>existing</em> <code>bin/</code> scripts on a scratch copy (Section 6). Headline results (all X):</p>
+<div class="tw"><table class="table table-zebra table-sm"><thead><tr><th>Result</th><th>Finding</th></tr></thead><tbody>
+<tr><td>Ingest</td><td>7/7 synthetic plates ingest cleanly; the new Cy5 IPC rows enter as a fourth target <code>IPC</code> with no schema change.</td></tr>
+<tr><td>Control semantics are per-plate-uniform, plan is per-channel</td><td><code>plate_qc.py</code> applies one rule per role to every target. On the IPC channel it issued <strong>27 FAIL verdicts that are false under the neutral plan's expectations</strong> (13 <code>Neg_Ctl</code> Cy5 "host cross-reactivity", 14 <code>Pos_Pf</code> Cy5 "no amplification"; the second group assumes the synthetic positive control is plasmid, so Cy5 is expected undetermined, PLAN:163) on 7 clean plates, and <strong>silently passed</strong> the one deliberately dead IPC <code>Neg_Ctl</code> (F06). Plan s5.2/s8 require the opposite expectations on Cy5.</td></tr>
+<tr><td>QC is reported, not enforced</td><td>4 of 4 injected plate-target failures (NTC, extraction-blank, failed curve, positive-control dropout + host cross-reactivity) were <em>detected</em> by <code>plate_qc.py</code>, but <strong>11 true-positive calls on those failed plate-targets still left <code>call_targets.py</code> as <code>positive</code></strong> (AUDIT S-01 reproduced).</td></tr>
+<tr><td>Outlier standard replicate undetected</td><td>A +1.9 Ct standard outlier (F03a) gave R2 = 0.991, so the plate-target <strong>passed</strong> QC. Replicate dispersion is not a QC input.</td></tr>
+<tr><td>Specificity gate</td><td>The synthetic V01 plate returned <code>cross_reactive</code> <strong>for the wrong reason</strong> (Cy5 amplification in mosquito-DNA wells counted as cross-reactivity) and <strong>missed the real injected Pf-into-VIC bleed (F08)</strong>, because only host/positive control wells are inspected (AUDIT S-02 reproduced).</td></tr>
+<tr><td>IPC logic works</td><td>At sample level the existing <code>--ipc-enabled</code> logic reproduced the plan: negative + IPC fail -&gt; indeterminate (5 well-calls, 2 samples), positive + IPC fail -&gt; positive stands (F01b). Against plan truth, 36 POS and 174 NEG agree; one Ct 38.3 sample is <code>trace</code> (cut-off 38) where plan s9 says POS (cut-off 40). But the 5 INVALID well-calls appear as <code>negative</code> in the per-target <code>calls.csv</code>; only the specimen-level <code>mosq.csv</code> shows <code>indeterminate</code>, so the per-target output a user reads reports INVALID as negative.</td></tr>
+</tbody></table></div>
+<p><strong>Decisions needed from the captain</strong> are in Section 8 (9 questions, each with options and a recommendation). Out of scope, untouched: code changes, the F1 plate-data decision, the F9 ownership decision.</p>
+<hr>
+<h2>2 What was reviewed, and the contradictions found</h2>
+<h3>2.1 Setup as documented (one paragraph)</h3>
+<p>Singleplex TaqMan on 18S rRNA gene, 12 uL reactions, 2 uL whole-mosquito gDNA at 2 ng/uL, Luna Universal Probe master mix, QuantStudio 5 96-well 0.2 mL block, 45 cycles of 95 C 15 s / 60 C 30 s (PLAN:104-113). Three reactions per sample (Pf FAM, Pm VIC, Po NED), shared reverse primer Plasmo2-R, plasmid mixed standard STD1-6 in duplicate (3.92e7-3.92e2 copies, PLAN:117-132), NTC x2, extraction blank x2, positive control x2, uninfected-<em>Anopheles</em> x2 per target (PLAN:138-146). v2.1 adds a Cy5 <em>An. gambiae</em> S7 IPC multiplexed into the Pf well (PLAN:148-154). 714 specimens + 6 inter-plate replicates in 720 slots on 60 routine plates, 12 samples per plate, <strong>one well per sample per target</strong> (PLAN:177-188, TRK:Sample_Assignment). Rules fixed before data: PLAN:234-250.</p>
+<h3>2.2 Contradictions between the four files (all MIQE-relevant; all need the captain/bench to resolve)</h3>
+<div class="tw"><table class="table table-zebra table-sm"><thead><tr><th>#</th><th>Contradiction</th><th>Evidence</th><th>Why it matters</th></tr></thead><tbody>
+<tr><td>C1</td><td><strong>Three different assays.</strong> Plan: Fal-F + shared Plasmo2-R, Mal-F, degenerate Ova-F D2/Ovaprobe D, 300/200 nM. <code>primers.xlsx</code> and the protocol: Pf reverse <code>GCTGTAGT...</code> (Veron 95 bp), Pm-1 = genus Plasmo1-F, Po forward/reverse labels swapped, probes non-degenerate (the plan itself calls these the v1 errors).</td><td>PLAN:50-78 vs PRM:2-10, PROT:table 3.1</td><td>MIQE oligo-identity items cannot be "met" until one table is declared authoritative and the freezer audit (PLAN:69) is closed.</td></tr>
+<tr><td>C2</td><td><strong>Cycling and mix.</strong> Protocol: 95 C 5 min, 95 C 30 s / <strong>58 C 40 s</strong>, probe 0.5 uL and primers 0.4 uL of 10 uM (about 417 nM probe, 333 nM primers, wording suggests all three probes in one tube). Plan: 95 C 60 s, 95 C 15 s / <strong>60 C 30 s</strong>, 300/200 nM, singleplex.</td><td>PROT:para 1 vs PLAN:84-113</td><td>The data in <code>data/plates</code> were produced under one of them; the files do not say which.</td></tr>
+<tr><td>C3</td><td><strong>Target stage.</strong> Protocol title is "Sporozoite detection". Plan s10 states the material is blood-fed abdomens and the measure is abdominal infection prevalence, <em>not</em> a sporozoite rate.</td><td>PROT:title vs PLAN:256</td><td>A reporting-validity issue (what is the claim), and a general-package issue (assay <code>analyte</code>/<code>claim</code> metadata).</td></tr>
+<tr><td>C4</td><td><strong>IPC status.</strong> Real exports P01-P60 contain <strong>no Cy5/IPC target</strong> (3 targets only; X, Section 5). Repo docs call the IPC "planned, not validated" and <code>params.yaml</code> sets <code>ipc_enabled: false</code>. Plan v2.1/tracker are written for IPC-in-Pf-well.</td><td><code>docs/Assay_design.md:24,315</code>, <code>conf/params.yaml</code> ipc block vs PLAN:148-154</td><td>The real dataset is a v1-style run; v2.1 describes a re-run ("round 2", TRK:Cover!4). Pipeline and plan are two different generations.</td></tr>
+<tr><td>C5</td><td><strong>Version labels.</strong> Plan header says "Version 2, 2026-10-04"; filename and tracker say v2.1 (19 Oct).</td><td>PLAN:5, TRK:Cover!4</td><td>Trivial, but provenance fields should be machine-readable.</td></tr>
+<tr><td>C6</td><td><strong>Positive cut-off.</strong> Plan/tracker POS = Ct &lt;= 40; pipeline default <code>cq_positive_max: 38</code> with 38-40 "trace, not positive".</td><td>PLAN:239, TRK:Study_Rules!32 vs <code>conf/params.yaml</code></td><td>Different prevalence from the same Cq table; simulation hit this once (Section 6).</td></tr>
+<tr><td>C7</td><td><strong>Threshold rule.</strong> Plan: one fixed threshold per channel for the whole study. Real exports: <code>Automatic Ct Threshold = TRUE</code>, per-well threshold values of <code>0.2</code> (float), <code>'0.2'</code> (string), blank and <code>2741.9</code> (Po, P07) while Delta Rn is on a scale of 1e6.</td><td>PLAN:236 vs real <code>Results</code> columns <code>Automatic Ct Threshold</code>, <code>Ct Threshold</code> (structure)</td><td>The threshold in the file is not in the trace's units, so Cq cannot be re-derived from the exported trace (see 5.2).</td></tr>
+</tbody></table></div>
+<hr>
+<h2>3 MIQE item-by-item review</h2>
+<p>Reference: MIQE guidelines (Bustin <em>et al.</em>, Clin Chem 2009;55:611-622), the item list the plan itself cites (PLAN:276). A 2025 revision (MIQE 2.0) tightens raw-data and Cq-uncertainty reporting; I recall this from memory, did not look it up, and have not scored against it. <strong>E</strong> = essential, <strong>D</strong> = desirable in the 2009 checklist. "Needs lab metadata" = M: the information exists only at the bench/captain, not in these four files. RT-qPCR items are <strong>not applicable</strong> (DNA template, no reverse transcription step: PLAN:9); template gDNA is of an rRNA gene so no RT-minus control is required, but DNase/RNA carry-over is not an issue for the claim.</p>
+<h3>3.1 Experimental design</h3>
+<div class="tw"><table class="table table-zebra table-sm"><thead><tr><th>Item</th><th>E/D</th><th>Status</th><th>Evidence</th><th>Needs lab metadata</th></tr></thead><tbody>
+<tr><td>Definition of experimental and control groups</td><td>E</td><td class="st-success"><strong>met</strong></td><td>Groups, controls and replicates: PLAN:138-146, 177-188</td><td>no</td></tr>
+<tr><td>Number within each group</td><td>E</td><td class="st-success"><strong>met</strong></td><td>714 + 6 replicates, 60 plates (PLAN:196, TRK:Cover!11-12)</td><td>no</td></tr>
+<tr><td>Assay carried out by core or investigator</td><td>D</td><td class="st-neutral"><strong>unverifiable</strong></td><td>Operator is a <code>Plate_Run_Log</code> field, no value (TRK:Plate_Run_Log!2)</td><td>M</td></tr>
+<tr><td>Randomisation / blinding</td><td>(good practice)</td><td class="st-success"><strong>met</strong></td><td>Stratified seed 20261001, blinded inter-plate replicates (PLAN:204)</td><td>no</td></tr>
+<tr><td>Pre-registered analysis rules</td><td>(good practice)</td><td class="st-success"><strong>met</strong></td><td>PLAN:234 "fixed before any data are generated"</td><td>no</td></tr>
+</tbody></table></div>
+<p>Tally: 2 met, 0 partial, 0 not met, 1 unverifiable (+2 good-practice items met).</p>
+<h3>3.2 Sample</h3>
+<div class="tw"><table class="table table-zebra table-sm"><thead><tr><th>Item</th><th>E/D</th><th>Status</th><th>Evidence</th><th>Needs lab metadata</th></tr></thead><tbody>
+<tr><td>Description of the sample</td><td>E</td><td class="st-warning"><strong>partial</strong></td><td>Whole mosquito gDNA, blood-fed, species by sibling species; abdomen vs whole-body is inconsistent (C3; PLAN:256 vs PLAN:9)</td><td>M (what tissue exactly)</td></tr>
+<tr><td>Volume/mass of sample processed</td><td>D</td><td class="st-neutral"><strong>unverifiable</strong></td><td>Not stated</td><td>M</td></tr>
+<tr><td>Microdissection / macrodissection</td><td>E</td><td class="st-error"><strong>not met</strong></td><td>Not stated; abdomen vs whole mosquito</td><td>M</td></tr>
+<tr><td>Processing procedure</td><td>E</td><td class="st-neutral"><strong>unverifiable</strong></td><td>Storage (ethanol) is in the assignment sheet; processing is not described</td><td>M</td></tr>
+<tr><td>Freezing method / storage conditions and duration</td><td>E</td><td class="st-warning"><strong>partial</strong></td><td><code>specimen_storage</code> column exists (TRK:Sample_Assignment); duration, temperature not given</td><td>M</td></tr>
+</tbody></table></div>
+<p>Tally: 0 met, 2 partial, 1 not met, 2 unverifiable.</p>
+<h3>3.3 Nucleic acid extraction</h3>
+<div class="tw"><table class="table table-zebra table-sm"><thead><tr><th>Item</th><th>E/D</th><th>Status</th><th>Evidence</th><th>Needs lab metadata</th></tr></thead><tbody>
+<tr><td>Procedure and/or instrument</td><td>E</td><td class="st-error"><strong>not met</strong></td><td>Extraction method is absent from all four files; only "extraction batches" are recorded per plate (PLAN:212)</td><td>M</td></tr>
+<tr><td>Name of kit and details of any modifications</td><td>E</td><td class="st-error"><strong>not met</strong></td><td>Absent</td><td>M</td></tr>
+<tr><td>Source of additional reagents</td><td>D</td><td class="st-error"><strong>not met</strong></td><td>Absent</td><td>M</td></tr>
+<tr><td>Details of DNase or RNase treatment</td><td>E</td><td class="st-error"><strong>not met / n.a.</strong></td><td>gDNA target: DNase n.a.; RNase treatment not stated</td><td>M</td></tr>
+<tr><td>Contamination assessment (extraction blank)</td><td>E</td><td class="st-success"><strong>met</strong></td><td>ExB x2 per target per plate, own acceptance rule (PLAN:142,224)</td><td>no</td></tr>
+<tr><td>Nucleic acid quantification (instrument, method)</td><td>E</td><td class="st-warning"><strong>partial</strong></td><td>Concentration "2 ng/uL" asserted (PLAN:9); instrument and method not stated</td><td>M</td></tr>
+<tr><td>Purity (A260/280)</td><td>D</td><td class="st-error"><strong>not met</strong></td><td>Not stated</td><td>M</td></tr>
+<tr><td>Yield</td><td>D</td><td class="st-error"><strong>not met</strong></td><td>Not stated</td><td>M</td></tr>
+<tr><td>Integrity (RIN/Cq 3'/5' assay)</td><td>E</td><td class="st-warning"><strong>partial</strong></td><td>IPC (S7 Cq) is a per-sample integrity/inhibition proxy (PLAN:146,154) but it does not report DNA integrity of the parasite target</td><td>M (optional)</td></tr>
+<tr><td>Inhibition testing (Cq dilutions, spike or other)</td><td>E</td><td class="st-success"><strong>met</strong></td><td>Per-sample S7 IPC, validation tests IPC-2/IPC-6 (TRK:Validation_Plan!7,11)</td><td>no (V00 results needed)</td></tr>
+</tbody></table></div>
+<p>Tally: 2 met, 2 partial, 6 not met, 0 unverifiable.</p>
+<h3>3.4 Reverse transcription</h3>
+<p>Not applicable (no RT step). 0 items scored.</p>
+<h3>3.5 qPCR target information</h3>
+<div class="tw"><table class="table table-zebra table-sm"><thead><tr><th>Item</th><th>E/D</th><th>Status</th><th>Evidence</th><th>Needs lab metadata</th></tr></thead><tbody>
+<tr><td>Gene symbol / accession</td><td>E</td><td class="st-warning"><strong>partial</strong></td><td>"18S rRNA" and, for IPC, AGAP010592 (TRK:Assay_Design!31); no accession for Plasmodium targets</td><td>M (accession IDs)</td></tr>
+<tr><td>Location of each primer by exon/intron; splice variants</td><td>D</td><td><strong>not applicable</strong></td><td>Multi-copy rDNA</td><td>no</td></tr>
+<tr><td>Amplicon length</td><td>E</td><td class="st-warning"><strong>partial</strong></td><td>95/166/142 bp in PRM:2-8 are v1 values and the plan calls 166 wrong (PLAN:21); v2.1 amplicon lengths for Mal-F/Ova-F D2 with Plasmo2-R are not stated</td><td>M</td></tr>
+<tr><td>In-silico specificity (BLAST)</td><td>E</td><td class="st-error"><strong>not met</strong></td><td>Specified as to-do for S7 only (PLAN:78); no result recorded</td><td>M</td></tr>
+<tr><td>Pseudogenes, retropseudogenes, homologs</td><td>D</td><td class="st-warning"><strong>partial</strong></td><td>Cross-reactivity V01 designed (PLAN:76, TRK:Validation_Plan!15-20); no result</td><td>M (V01 result)</td></tr>
+<tr><td>Sequence alignment</td><td>D</td><td class="st-error"><strong>not met</strong></td><td>Absent</td><td>M</td></tr>
+<tr><td>Secondary structure analysis of amplicon</td><td>D</td><td class="st-error"><strong>not met</strong></td><td>Absent</td><td>M</td></tr>
+<tr><td>Amplicon sequence verification</td><td>E</td><td class="st-error"><strong>not met</strong></td><td>Absent</td><td>M</td></tr>
+<tr><td>Target copy number per genome</td><td>(assay-specific)</td><td class="st-error"><strong>not met</strong></td><td>18S is multi-copy (different per species and stage); no copy-per-genome statement, so parasite load cannot be converted to cells</td><td>M</td></tr>
+</tbody></table></div>
+<p>Tally: 0 met, 3 partial, 5 not met, 0 unverifiable (1 n.a. row).</p>
+<h3>3.6 qPCR oligonucleotides</h3>
+<div class="tw"><table class="table table-zebra table-sm"><thead><tr><th>Item</th><th>E/D</th><th>Status</th><th>Evidence</th><th>Needs lab metadata</th></tr></thead><tbody>
+<tr><td>Primer sequences</td><td>E</td><td class="st-warning"><strong>partial</strong></td><td>Full in PLAN:52-65 and TRK:Assay_Design!21-33, but <strong>contradicted</strong> by PRM and PROT (C1); the S7 probe sequence is "to be designed" (PLAN:65)</td><td>M (decide authoritative table)</td></tr>
+<tr><td>RTPrimerDB identifier</td><td>D</td><td class="st-error"><strong>not met</strong></td><td>Absent</td><td>no</td></tr>
+<tr><td>Probe sequences</td><td>D (E in 2009 for probe assays when proprietary)</td><td class="st-warning"><strong>partial</strong></td><td>Present for Pf/Pm/Po; S7 probe missing; Pm probe changed from v1 (TRK:Assay_Design!27)</td><td>M</td></tr>
+<tr><td>Location and identity of any modifications</td><td>E</td><td class="st-success"><strong>met</strong></td><td>FAM/VIC/NED/Cy5-NFQ-MGB stated (PLAN:52-65)</td><td>no</td></tr>
+<tr><td>Manufacturer of oligonucleotides</td><td>D</td><td class="st-neutral"><strong>unverifiable</strong></td><td>Lot columns exist (TRK:Plate_Run_Log!2) but are empty</td><td>M</td></tr>
+<tr><td>Purification method</td><td>D</td><td class="st-error"><strong>not met</strong></td><td>Absent</td><td>M</td></tr>
+<tr><td>Final concentration</td><td>E</td><td class="st-warning"><strong>partial</strong></td><td>300/200 nM (plan) vs ~333/417 nM (protocol) (C2)</td><td>M</td></tr>
+</tbody></table></div>
+<p>Tally: 1 met, 3 partial, 2 not met, 1 unverifiable.</p>
+<h3>3.7 qPCR protocol</h3>
+<div class="tw"><table class="table table-zebra table-sm"><thead><tr><th>Item</th><th>E/D</th><th>Status</th><th>Evidence</th><th>Needs lab metadata</th></tr></thead><tbody>
+<tr><td>Complete reaction conditions</td><td>E</td><td class="st-warning"><strong>partial</strong></td><td>Volume, template, master mix in PLAN:84-102; contradicted by PROT (C2)</td><td>M</td></tr>
+<tr><td>Reaction volume and amount of cDNA/DNA</td><td>E</td><td class="st-success"><strong>met</strong></td><td>12 uL, 2 uL at 2 ng/uL (PLAN:7-9)</td><td>no</td></tr>
+<tr><td>Primer, probe, Mg2+, dNTP concentrations</td><td>E</td><td class="st-warning"><strong>partial</strong></td><td>Primers/probe given; Mg2+ and dNTP are proprietary to Luna and not stated (acceptable only with kit lot)</td><td>M</td></tr>
+<tr><td>Polymerase identity and concentration</td><td>E</td><td class="st-warning"><strong>partial</strong></td><td>"Luna Universal Probe master mix" only</td><td>M (lot)</td></tr>
+<tr><td>Buffer/kit identity and manufacturer</td><td>E</td><td class="st-success"><strong>met</strong></td><td>Luna Universal Probe qPCR Master Mix, NEB M3004 (PLAN:286)</td><td>no</td></tr>
+<tr><td>Exact chemical constitution of buffer</td><td>D</td><td class="st-error"><strong>not met</strong></td><td>Proprietary, not disclosed</td><td>no</td></tr>
+<tr><td>Additives (SYBR Green I, DMSO, etc.)</td><td>E</td><td class="st-success"><strong>met</strong></td><td>None, carrier DNA in standards stated (PLAN:119)</td><td>no</td></tr>
+<tr><td>Plate type and manufacturer</td><td>D</td><td class="st-warning"><strong>partial</strong></td><td>0.2 mL 96-well block; plate/seal make not stated</td><td>M</td></tr>
+<tr><td>Complete thermocycling parameters</td><td>E</td><td class="st-warning"><strong>partial</strong></td><td>PLAN:104-113 vs PROT (C2)</td><td>M</td></tr>
+<tr><td>Reaction setup (manual/robotic)</td><td>D</td><td class="st-neutral"><strong>unverifiable</strong></td><td>Not stated</td><td>M</td></tr>
+<tr><td>Manufacturer of the qPCR instrument</td><td>E</td><td class="st-success"><strong>met</strong></td><td>QuantStudio 5 (PLAN:10; exports carry type, serial)</td><td>no</td></tr>
+</tbody></table></div>
+<p>Tally: 4 met, 5 partial, 1 not met, 1 unverifiable.</p>
+<h3>3.8 qPCR validation</h3>
+<div class="tw"><table class="table table-zebra table-sm"><thead><tr><th>Item</th><th>E/D</th><th>Status</th><th>Evidence</th><th>Needs lab metadata</th></tr></thead><tbody>
+<tr><td>Evidence of optimisation (gradients, primer/probe concentrations)</td><td>D</td><td class="st-error"><strong>not met</strong></td><td>No optimisation record; probe concentration changed v1-&gt;v2 by argument, not data (PLAN:23)</td><td>M</td></tr>
+<tr><td>Specificity (gel, sequence, melt, restriction)</td><td>E</td><td class="st-warning"><strong>partial</strong></td><td>V01 designed (TRK:Validation_Plan!15-20) but no result in the files; probe-based so no melt expected</td><td>M (V01 result)</td></tr>
+<tr><td>For SYBR Green I, Cq of NTC</td><td>E</td><td><strong>n.a.</strong></td><td>TaqMan</td><td>no</td></tr>
+<tr><td>Calibration curves with slope and y-intercept</td><td>E</td><td class="st-warning"><strong>partial</strong></td><td>Planned, acceptance criteria defined (PLAN:132); numbers are in the exports (slope, Y-intercept, R2, efficiency per plate-target)</td><td>no (read from exports)</td></tr>
+<tr><td>PCR efficiency calculated from slope</td><td>E</td><td class="st-success"><strong>met</strong></td><td>PLAN:132; exports carry <code>Efficiency</code></td><td>no</td></tr>
+<tr><td>CI for PCR efficiency</td><td>D</td><td class="st-error"><strong>not met</strong></td><td>Not computed; efficiency is a point estimate from 6 levels, 12 wells</td><td>no</td></tr>
+<tr><td>r2 of calibration curve</td><td>E</td><td class="st-success"><strong>met</strong></td><td>PLAN:132</td><td>no</td></tr>
+<tr><td>Linear dynamic range</td><td>E</td><td class="st-warning"><strong>partial</strong></td><td>6 routine levels over 5 logs; STD7-8 only on V02 (PLAN:129-130)</td><td>no</td></tr>
+<tr><td>Cq variation at lower limit</td><td>E</td><td class="st-warning"><strong>partial</strong></td><td>V02 "describes" it (PLAN:262)</td><td>M (V02 result)</td></tr>
+<tr><td>Confidence intervals throughout range</td><td>D</td><td class="st-error"><strong>not met</strong></td><td>Absent</td><td>no</td></tr>
+<tr><td>Evidence for limit of detection</td><td>E</td><td class="st-error"><strong>not met</strong></td><td>Plan itself states LoD is not established (PLAN:262)</td><td>M</td></tr>
+<tr><td>If multiplex, efficiency and LoD of each assay</td><td>E</td><td class="st-warning"><strong>partial</strong></td><td>Pf+IPC duplex: IPC-2 competition test (TRK:Validation_Plan!7); no data</td><td>M (V00 result)</td></tr>
+</tbody></table></div>
+<p>Tally: 2 met, 5 partial, 4 not met, 0 unverifiable (1 n.a.).</p>
+<h3>3.9 Data analysis</h3>
+<div class="tw"><table class="table table-zebra table-sm"><thead><tr><th>Item</th><th>E/D</th><th>Status</th><th>Evidence</th><th>Needs lab metadata</th></tr></thead><tbody>
+<tr><td>qPCR analysis program (source, version)</td><td>E</td><td class="st-warning"><strong>partial</strong></td><td>Pipeline in repo; QuantStudio software version not in exports (Instrument Name/Date/User blank)</td><td>M</td></tr>
+<tr><td>Cq method determination</td><td>E</td><td class="st-warning"><strong>partial</strong></td><td>Preamble: <code>Quantification Cycle Method = Ct</code>, "Signal Smoothing On = true", auto baseline/threshold; but plan requires a single fixed threshold per channel (C7)</td><td>M</td></tr>
+<tr><td>Outlier identification and disposition</td><td>E</td><td class="st-warning"><strong>partial</strong></td><td>Duplicate standards only; samples are singlicate, so within-sample outliers cannot exist (Section 4, D3)</td><td>no</td></tr>
+<tr><td>Results of NTC</td><td>E</td><td class="st-success"><strong>met</strong></td><td>Criterion PLAN:223</td><td>no</td></tr>
+<tr><td>Justification of number and choice of reference genes</td><td>E</td><td><strong>not applicable</strong></td><td>Absolute presence/absence, no relative quantification</td><td>no</td></tr>
+<tr><td>Description of normalisation method</td><td>E</td><td class="st-warning"><strong>partial</strong></td><td>Per-sample S7 used as IPC/gate, not as normaliser; copy numbers are "per reaction" against plate curve, not per cell or per mosquito</td><td>M</td></tr>
+<tr><td>Number of biological replicates</td><td>E</td><td class="st-success"><strong>met</strong></td><td>1 mosquito = 1 specimen, 714</td><td>no</td></tr>
+<tr><td>Number and stage (RT or qPCR) of technical replicates</td><td>E</td><td class="st-warning"><strong>partial</strong></td><td>Samples: 1 qPCR well per target per plate; standards/controls duplicated; 6 inter-plate replicates (PLAN:204)</td><td>no</td></tr>
+<tr><td>Repeatability (intra-assay variation)</td><td>E</td><td class="st-warning"><strong>partial</strong></td><td>Duplicate-standard SD only; no sample-level repeatability</td><td>no</td></tr>
+<tr><td>Reproducibility (inter-assay variation, CV)</td><td>D</td><td class="st-warning"><strong>partial</strong></td><td>Six inter-plate replicates; positive-control +-2 Ct window (PLAN:225)</td><td>no</td></tr>
+<tr><td>Power analysis</td><td>D</td><td class="st-error"><strong>not met</strong></td><td>None</td><td>no</td></tr>
+<tr><td>Statistical methods for result significance</td><td>E</td><td class="st-warning"><strong>partial</strong></td><td>Prevalence CIs ignore clustering (AUDIT T-04)</td><td>no</td></tr>
+<tr><td>Software (source, version)</td><td>E</td><td class="st-warning"><strong>partial</strong></td><td>Repo pinned by <code>environment.yml</code>; no run manifest (AUDIT P-05)</td><td>no</td></tr>
+<tr><td>Cq or raw data submission with RDML</td><td>D</td><td class="st-error"><strong>not met</strong></td><td>Raw exports kept (PLAN:214) but no RDML/standard format</td><td>no</td></tr>
+</tbody></table></div>
+<p>Tally: 2 met, 9 partial, 2 not met, 0 unverifiable (1 n.a.).</p>
+<p><strong>Roll-up (Sections 3.1-3.9, each item scored once):</strong> met 13, partial 29, not met 21, unverifiable 5 = 68 scored (counted by script from the status cells); n.a. 3 (one each in 3.5, 3.8, 3.9; RT section not scored); 2 additional good-practice items met (3.1). The DNase/RNase row is scored not met.</p>
+<h3>3.10 What would move the most items from not met to met</h3>
+<p>Ten facts, all lab metadata, would close most of the 26 not-met or unverifiable items: (1) extraction kit/protocol/elution volume; (2) quantification instrument, purity and yield per extraction batch; (3) plasmid identity, insert, length and the copies/ng derivation behind 3.92e7; (4) amplicon sequences and in-silico specificity for all four assays; (5) one authoritative oligo table with lots and supplier; (6) the cycling profile and master-mix volumes actually run for P01-P60; (7) QuantStudio software version, analysis settings and calibration dates (the calibration dates <em>are</em> in the exports: all 11-22-2024); (8) V00/V01/V02 results; (9) specimen tissue/dissection and storage duration; (10) LoD design decision.</p>
+<hr>
+<h2>4 Robustness as a design basis for a general-purpose package</h2>
+<p>Method: scientific-critical-thinking (assumptions, confounders, controls, replicate structure, failure modes) and scientific-brainstorming (alternative designs). Findings are numbered D-xx so the captain can refer to them.</p>
+<h3>4.1 Assumptions that break for other assays, targets, plate sizes or instruments</h3>
+<div class="tw"><table class="table table-zebra table-sm"><thead><tr><th>ID</th><th>Design assumption (evidence)</th><th>Breaks when</th><th>What the package must do instead</th></tr></thead><tbody>
+<tr><td>D1</td><td><strong>One plate = three fixed target blocks</strong> of 4 columns (Pf cols 1-4, Pm 5-8, Po 9-12) (PLAN:175-188).</td><td>384-well plates, 2-6 targets, targets in the same well (multiplex), genes of interest x samples in rows, plates with more than 8 rows used.</td><td>Layout as data: a tidy <code>well -&gt; {sample, target, role, replicate_group, dilution}</code> table, the plan generated <em>from</em> it, never the reverse.</td></tr>
+<tr><td>D2</td><td><strong>Target vocabulary Pf/Pm/Po</strong> and "species" semantics, a shared reverse primer (PLAN:50) so co-detection exclusion is a rule (AUDIT S-06).</td><td>Any assay set without shared primers; non-pathogen applications (gene expression, GMO, viral load).</td><td>Targets declared in an assay registry (name, channel/reporter, chemistry, expected amplicon, shared-oligo group), specificity relations declared explicitly.</td></tr>
+<tr><td>D3</td><td><strong>Samples are singlicate per target; replicates exist only for standards/controls and 6 of 720 slots</strong> (PLAN:177-204).</td><td>Any assay where Cq SD, outlier removal or replicate concordance is a gate (gene expression, copy-number, low-copy detection); the MIQE "technical replicates" and "repeatability" items cannot be computed per sample.</td><td>Replicate structure is an input (<code>replicate_group</code>, <code>n_expected</code>), and the engine must run with n = 1, 2, 3+.</td></tr>
+<tr><td>D4</td><td><strong>One instrument/dye/channel plan:</strong> QuantStudio 5 (FAM/VIC/NED/ROX/Cy5; x1-x6 filter map) (PLAN:31-44). NED/Cy5 calibration is a hard gate for the <em>assay</em>.</td><td>Other instruments (CFX, LightCycler, Rotor-Gene), other dye names, passive-reference-free chemistries, 4-channel machines.</td><td>A channel/dye model per instrument profile; calibration status as a declared dependency, not a code assumption.</td></tr>
+<tr><td>D5</td><td><strong>IPC lives in the Pf well only</strong> (PLAN:150-152): its failure "condemns" all three targets and cannot detect a pipetting miss in the Pm/Po wells (PLAN:152,264).</td><td>IPC absent, IPC in every well, IPC as a separate reaction on a 4-channel instrument (Assay_design s10.2), IPC per sample vs per well.</td><td><code>ipc_scope</code> (per-well</td><td>per-sample</td><td>per-plate) and <code>ipc_well_map</code> as configuration; well-level and sample-level verdicts both reported.</td></tr>
+<tr><td>D6</td><td><strong>Channel-specific control expectations</strong> (PLAN:156-165): Cy5 must <em>amplify</em> in Neg_Ctl and be undetermined in NTC/ExB/standards; the three Plasmodium channels are the reverse.</td><td>The pipeline applies one expectation per role to all targets (X: 27 false FAIL, Section 6).</td><td>Expected outcome is keyed <code>(role, target)</code>, not <code>role</code>.</td></tr>
+<tr><td>D7</td><td><strong>Absolute quantification against a mixed plasmid curve on every plate</strong> (PLAN:117-132), copies/reaction, with a hand-derived 3.92e7 anchor.</td><td>Relative quantification, no standards (end-point calls), digital PCR, single-plate studies, curves shared across plates, SYBR.</td><td>Quantification mode as a declared strategy (absolute/standard-curve, delta-Cq, presence/absence, shared-curve), each with its own QC.</td></tr>
+<tr><td>D8</td><td><strong>Calling rules are study-specific constants:</strong> POS Ct &lt;= 40, 45 cycles, IPC_Ct_max 32 set from the first five accepted plates (PLAN:167,239).</td><td>Different cycle number, different assay Ct distribution, any study without a "first five accepted plates" notion.</td><td>Rules as a versioned, validated config file; pinned before data; hash recorded in every output.</td></tr>
+<tr><td>D9</td><td><strong>Plate identity and ordering from file names</strong> (P01..P60 exports vs tracker R01..R60 and <code>Plas_18S_rerun_R##.eds</code>).</td><td>Different naming, repeats (<code>-2</code>), multi-plate files.</td><td>Plate id from a manifest or from the export metadata, not the file name (AUDIT L-03).</td></tr>
+<tr><td>D10</td><td><strong>Tracker is the source of truth and is a formula workbook</strong> (TRK:Sample_Assignment, Plate_Maps formulas).</td><td>Open-source reuse, version control, CI (Excel formulas with cross-sheet COUNTIFS are not machine-diffable).</td><td>Tidy, version-controlled tables; a workbook is an <em>export</em>, not the source.</td></tr>
+<tr><td>D11</td><td><strong>Biology baked into the plan:</strong> blood-fed abdomen, abdominal prevalence not sporozoite rate, stratified randomisation by bioclimatic zone x site x year x method (PLAN:204,256).</td><td>Any other study.</td><td>Study-design metadata (<code>stratification_keys</code>, <code>claim</code>) separate from assay and instrument metadata.</td></tr>
+<tr><td>D12</td><td><strong>Fixed Ct window semantic</strong> "detected, not quantifiable" = Ct 36-40 (PLAN:134) tied to this assay's LoD.</td><td>Assays with a different LoD/Ct range.</td><td>LoD/LoQ as per-assay validated parameters.</td></tr>
+</tbody></table></div>
+<h3>4.2 Confounders and failure modes in the plan (independent of generality)</h3>
+<ul>
+<li><strong>Singlicate + stochastic low copy.</strong> At about 10 copies per reaction Poisson sampling alone makes a single well miss in a non-trivial fraction of true positives (V02 row for ~10 copies, TRK:Validation_Plan!29). The six inter-plate replicates (0.8 % of slots) cannot estimate this; the simulation's F03b pair (6 copies, one plate positive, one negative) is the expected behaviour, not an error.</li>
+<li><strong>Plate = batch = extraction batch mixing.</strong> Randomisation protects against confounding but one extraction blank eluate per plate cannot attribute contamination to a batch if batches mix (TRK:Study_Rules!54).</li>
+<li><strong>Shared reverse primer</strong> (Plasmo2-R) means Pm/Po wells can show a genuine low-level Pf signal (AUDIT S-06, PLAN:76). The plan defers the rule until V01. Simulated V01 shows the existing specificity check cannot see it (F08).</li>
+<li><strong>Abdomen vs sporozoite claim</strong> (C3) is a claim-validity confounder: positives are ingested material.</li>
+<li><strong>Dilution error in the standard</strong> propagates to every plate (3.92e7 anchor undocumented) and shows as a systematic curve offset that no per-plate QC can detect.</li>
+<li><strong>Calibration:</strong> the NED/Cy5 spectral calibration gate (PLAN:44) is a prerequisite; exports show all calibration dates identical (11-22-2024) (the exports do not say which dye plates were used).</li>
+</ul>
+<h3>4.3 Alternative designs worth stating (brainstorming)</h3>
+<div class="tw"><table class="table table-zebra table-sm"><thead><tr><th>Alt</th><th>Idea</th><th>Gain</th><th>Cost / risk</th></tr></thead><tbody>
+<tr><td>A1</td><td><strong>Triplex + IPC</strong> in one well (PLAN:196)</td><td>10 plates not 60; 75 sample wells/plate</td><td>Probe competition; the package must support multi-target wells per well: <code>Pf</code> and <code>IPC</code> already share a well, so this is the same ingest path</td></tr>
+<tr><td>A2</td><td><strong>Duplicate sample wells</strong> with a 2-fold cut in sample capacity</td><td>Real Cq SD, within-run outlier rule, MIQE repeatability</td><td>Plates double (about 20 triplex plates)</td></tr>
+<tr><td>A3</td><td><strong>Shared standard curve</strong> on a reference plate plus a per-plate calibrator</td><td>Frees 12 wells per target</td><td>Plate-to-plate drift must be bounded; MIQE wants per-run efficiency</td></tr>
+<tr><td>A4</td><td><strong>Digital PCR</strong> for the standard and LoD exercise</td><td>Standard value anchored absolutely, closes the 3.92e7 question</td><td>Cost, off-site</td></tr>
+<tr><td>A5</td><td><strong>Spike-in exogenous control</strong> (non-mosquito) in the lysis step</td><td>Separates extraction failure from inhibition, which the S7 IPC cannot</td><td>An extra oligo set</td></tr>
+</tbody></table></div>
+<hr>
+<h2>5 Real plate-export structure (structure only; no identifiers reproduced)</h2>
+<p>Inspected <code>P01</code>, then summarised across all 60 files (X).</p>
+<h3>5.1 Workbook schema</h3>
+<ul>
+<li>3 sheets in every file: <code>Sample Setup</code> (143 rows x 13 cols), <code>Amplification Data</code> (4367 rows x 6), <code>Results</code> (143 x 31). Sheet sizes identical on all 60 files.</li>
+<li>Each sheet opens with a <strong>45-row key/value preamble</strong> (instrument type/serial, chemistry <code>TAQMAN</code>, experiment type <code>Standard Curve</code>, passive reference field (blank), calibration dates, <code>Quantification Cycle Method</code>, <code>Signal Smoothing On</code>, <code>Stage/Cycle where Ct analysis is performed</code>), row 46 blank, <strong>header on row 47</strong>, data from row 48. Some preamble fields (Date Created, User Name, Instrument Name, Run End Time, Experiment File Name) are blank or padded with whitespace.</li>
+<li><code>Sample Setup</code> columns: Well, Well Position, Sample Name, Sample Color, Biogroup Name/Color, Target Name, Target Color, Task, Reporter, Quencher, Quantity, Comments.</li>
+<li><code>Amplification Data</code> columns: Well, Well Position, Cycle, Target Name, Rn, Delta Rn; <strong>96 wells x 45 cycles = 4320 rows</strong>, numeric values stored as strings; one target per well.</li>
+<li><code>Results</code> columns (31): Well, Well Position, Omit, Sample Name, Target Name, Task, Reporter, Quencher, CT, Ct Mean, Ct SD, Quantity, Quantity Mean, Quantity SD, Y-Intercept, R(superscript 2), Slope, Efficiency, Automatic Ct Threshold, Ct Threshold, Automatic Baseline, Baseline Start, Baseline End, Amp Status, Comments, Cq Conf, HIGHSD, DRNMIN, THOLDFAIL, CQCONF, EXPFAIL.</li>
+<li><strong>No melt-curve sheet</strong> (TaqMan chemistry; no melt expected) and <strong>no multicomponent data</strong> (the plan asks for "all four channels", PLAN:214, so a Cy5/NED multicomponent export is not currently captured).</li>
+<li>Task vocabulary: <code>STANDARD</code>, <code>UNKNOWN</code>, <code>NTC</code>, <code>Positive control</code>, <code>NEGATIVE</code>. Amp Status: <code>Amp</code>, <code>No Amp</code>, <code>Inconclusive</code>. <code>Undetermined</code> is a string in CT.</li>
+<li><strong>Well layout:</strong> positions verified on one plate (the routine v2.1 layout, plan Section 6, with extraction-blank wells <code>ExB_*</code> carried as <code>Task = NTC</code>); role and target counts are consistent on all 60 plates. Counts over 60 plates: per target 720 STANDARD, 720 UNKNOWN, 240 NTC (NTC + ExB), 120 Positive control, 120 NEGATIVE. <strong>Targets present: Pf, Pm, Po only. No IPC/Cy5 row on any plate.</strong></li>
+</ul>
+<h3>5.2 Quirks a general pipeline must survive (and that the simulation reproduces)</h3>
+<ol>
+<li value="1"><strong>Cq reported for <code>No Amp</code> wells</strong> with <code>Cq Conf = 0</code> (and <code>CQCONF</code>, <code>THOLDFAIL</code> flags) (the ingest-integrity hazard documented in <code>ingest_plate.py:4-12</code>).</li>
+<li value="2"><strong><code>Ct Mean</code> / <code>Ct SD</code> populated for <code>Undetermined</code> wells</strong> with large SD, so they are not interpretable replicate statistics.</li>
+<li value="3"><strong>Threshold units mismatch:</strong> <code>Ct Threshold</code> is <code>0.2</code> (float or string), blank, or 2741.9 (Po, on one plate inspected) with <code>Automatic Ct Threshold = TRUE</code>, while the <code>Delta Rn</code> trace is on a scale of 1e6. The threshold in the file is not in the units of the exported trace, so Cq cannot be re-derived from it as exported.</li>
+<li value="4">**Fit statistics (slope, Y-intercept, R2, efficiency) are repeated on STANDARD <em>and</em> NTC rows** and absent on UNKNOWN rows.</li>
+<li value="5">Mixed types (numbers as strings in <code>Amplification Data</code>, mixed float/str in thresholds).</li>
+<li value="6"><code>ingest_plate.py</code> states that 57/60 exports break openpyxl on a malformed workbookView and prefers calamine (docstring <code>read_sheet</code>; AUDIT B-04). In this session openpyxl opened all 60 real files and the 7 synthetic files without error, so that claim was not reproduced here; <code>python_calamine</code> is not installed, and ingest fell back to openpyxl on the synthetic files.</li>
+</ol>
+<hr>
+<h2>6 Synthetic end-to-end simulation</h2>
+<h3>6.1 What was generated (all synthetic; <code>simulated/</code>)</h3>
+<div class="tw"><table class="table table-zebra table-sm"><thead><tr><th>Item</th><th>Detail</th></tr></thead><tbody>
+<tr><td>Generator</td><td><code>generate_synthetic.py</code> reading <code>neutral_plan.json</code> (Section 7), seed 20261225, stdlib + numpy/pandas/openpyxl only. Never reads <code>data/plates</code> values.</td></tr>
+<tr><td>Plates</td><td><code>SYNTHETIC_18S_qPCR_R01..R06.xlsx</code> (routine, plan s6 layout, 12 samples each) + <code>..._V01.xlsx</code> (validation, defined templates). 7 files x 3 sheets, schema as 5.1 (header row 47, 45 cycles).</td></tr>
+<tr><td>IPC</td><td>Cy5 target <code>IPC</code> in all 32 Pf-block wells, expected per plan s5.2 (amplifies in samples and <code>Neg_Ctl</code>, undetermined in standards/NTC/ExB/Pos_Pf).</td></tr>
+<tr><td>Specimens</td><td>70 synthetic specimens (<code>SYN_001..</code>) incl. 2 inter-plate replicates (72 slots), true copy numbers per target, Poisson detection below 40 copies.</td></tr>
+<tr><td>Chemistry</td><td>Ct = 37.6 - 3.33 log10(copies) + noise (intercept/slope from the <em>structure</em> of the real fits, not per-plate copies).</td></tr>
+<tr><td>Ground truth</td><td><code>ground_truth/wells_truth.csv</code> (896 well-target rows), <code>expected_calls_plan_v21.csv</code> (plan s9 calls and <code>plate_target_should_be_withheld</code>), <code>expected_curve_fits.csv</code>, <code>failure_manifest.json</code>, synthetic metadata.</td></tr>
+</tbody></table></div>
+<h3>6.2 Deliberate failure cases (ground truth)</h3>
+<div class="tw"><table class="table table-zebra table-sm"><thead><tr><th>ID</th><th>Plate</th><th>Failure</th><th>Expected behaviour of a correct pipeline</th></tr></thead><tbody>
+<tr><td>F01a</td><td>R03</td><td>Inhibition: S7 Ct 35.5 &gt; 32, no parasite DNA</td><td>Pf/Pm/Po all INVALID (not NEG)</td></tr>
+<tr><td>F01b</td><td>R03</td><td>Inhibition with a Pf positive (Ct +2.5, IPC 33.2)</td><td>Pf POS stands; Pm/Po INVALID</td></tr>
+<tr><td>F02a/b</td><td>R04</td><td>Contamination: NTC_Pf Ct 34.2; ExB_Pm Ct 36.6</td><td>plate x Pf and x Pm fail; their calls withheld</td></tr>
+<tr><td>F03a</td><td>R02</td><td>Outlier standard replicate (+1.9 Ct on STD4 rep 2)</td><td>Flagged by replicate dispersion</td></tr>
+<tr><td>F03b</td><td>R01+R05</td><td>Inter-plate replicate pair, 6 copies, one dropout</td><td>Discordance reported</td></tr>
+<tr><td>F04</td><td>R05</td><td>Failed Pm standard curve (slope -2.55 on STD3-6, noisy low end)</td><td>plate x Pm fails; calls withheld</td></tr>
+<tr><td>F05</td><td>R06</td><td>Positive control dropout (Pos_Po rep 2)</td><td>FAIL no amplification</td></tr>
+<tr><td>F06</td><td>R03</td><td>Dead IPC in one <code>Neg_Ctl</code> (host stock degraded)</td><td>IPC Neg_Ctl criterion fails (plan PLAN:227)</td></tr>
+<tr><td>F07</td><td>R06</td><td>Host cross-reactivity (<code>Neg_Ctl</code> Po Ct 37.4)</td><td>FAIL host cross-reactivity</td></tr>
+<tr><td>F08</td><td>V01</td><td>Pf-high template gives VIC Ct 33.5</td><td>Specificity not clean</td></tr>
+</tbody></table></div>
+<h3>6.3 Existing pipeline on a scratch copy (X)</h3>
+<p>Safe and non-destructive: <code>bin/</code> was copied to a scratch directory under the session scratchpad and run only against the synthetic plates; nothing in the repo or in <code>data/</code> was written. Steps: <code>ingest_plate.py</code> -&gt; <code>merge_ingest.py</code> -&gt; <code>plate_qc.py</code> -&gt; <code>cross_reactivity.py</code> -&gt; <code>call_targets.py --ipc-enabled</code>. <code>scipy</code> and <code>python_calamine</code> are not installed (nothing was installed); these stages do not need them. Re-run with <code>simulated/run_existing_pipeline_scratch.sh &lt;repo&gt;/bin &lt;scratch&gt;</code>; outputs are kept in <code>simulated/scratch_run/</code>. <code>call_targets.py</code> exits 3 on its "guardband is a no-op" gate for this small dataset but writes its outputs first. <code>replicate_concordance.py</code>, <code>randomisation_check.py</code> and the Nextflow run were not run (they need the tracker-schema assignment sheet).</p>
+<div class="tw"><table class="table table-zebra table-sm"><thead><tr><th>Scoring item</th><th>Result</th></tr></thead><tbody>
+<tr><td>Ingest of IPC rows</td><td>accepted; <code>IPC</code> appears as a 4th target with the same roles (14 each); no code change needed</td></tr>
+<tr><td>Plate-target failures detected</td><td>R04xPf (NTC), R04xPm (ExB), R05xPm (eff 80.2 %, R2 0.954, slope -3.91), R06xPo (positive control + host): <strong>4/4</strong></td></tr>
+<tr><td>F03a (outlier standard)</td><td><strong>missed</strong>: R02 Pf R2 = 0.991, efficiency in range, curve_ok = True</td></tr>
+<tr><td>F06 (dead IPC Neg_Ctl)</td><td><strong>missed</strong>: counted <code>pass</code> (the no-amplification rule is applied to the IPC)</td></tr>
+<tr><td>IPC channel control verdicts on clean plates</td><td><strong>27 false FAIL</strong> (13 Neg_Ctl "host cross-reactivity", 14 Pos_Pf "no amplification")</td></tr>
+<tr><td>Calls on failed plate-targets</td><td><strong>11 positive calls remain</strong> (R04xPf 7, R04xPm 1, R05xPm 2, R06xPo 1)</td></tr>
+<tr><td>Sample-level IPC rule</td><td>matches plan: 5 well-calls INVALID -&gt; <code>indeterminate</code>, F01b stays positive</td></tr>
+<tr><td>216 sample-target calls vs plan truth</td><td>36 POS agree; 174 NEG agree; 5 INVALID shown as <code>negative</code> at well-call level (only <code>mosq.csv</code> shows <code>indeterminate</code>); 1 POS (Ct 38.3) shown as <code>trace</code></td></tr>
+<tr><td>V01 cross-reactivity</td><td>verdict <code>cross_reactive</code>, reason = IPC channel; F08 (VIC bleed) <strong>not detected</strong>; host/positive checks returned n = 0</td></tr>
+<tr><td>Replicate pair F03b</td><td>pair is present in the data (R01 positive, R05 negative); concordance script not run</td></tr>
+</tbody></table></div>
+<h3>6.4 What a general-purpose pipeline must therefore ingest and evaluate (derived from 5 and 6.3; 7.1 items 6-8 carry them)</h3>
+<ol>
+<li value="1">A <strong>long-format target table</strong> (well x target x reporter) where one well may carry several targets; Cq, Amp Status, Cq confidence, flags, threshold and baseline per row.</li>
+<li value="2"><strong>Role x target expectation matrix</strong> for controls (D6), with IPC-aware expectations.</li>
+<li value="3"><strong>Replicate model</strong> independent of plate role (n = 1, 2, 3+), dispersion as a QC input (F03a).</li>
+<li value="4"><strong>QC as a gate with consequences</strong> on calls (withhold/flag at plate x target level), not just a report.</li>
+<li value="5"><strong>Specificity evaluation from validation-sample wells</strong> with declared composition, not only control wells (F08).</li>
+<li value="6">Handling of every quirk in 5.2 (Cq on <code>No Amp</code>, <code>Ct Mean</code> on undetermined, string numerics, threshold units).</li>
+<li value="7">A <strong>versioned rules file</strong> whose values match the plan (Ct 40 vs 38, IPC_Ct_max) and are hashed into the output.</li>
+<li value="8">Optional <strong>raw-trace re-analysis</strong> (baseline, threshold, Cq) so the package does not depend on the instrument's Cq alone; the exports contain <code>Rn</code>/<code>Delta Rn</code> for all wells and cycles.</li>
+</ol>
+<hr>
+<h2>7 Proposed instrument- and organism-neutral plan (draft v0, for captain review)</h2>
+<p>This is the rewrite the review recommends. It is a specification, not an SOP: the project plan (v2.1) becomes one <em>instance</em> of it. Machine-readable form: <code>simulated/neutral_plan.json</code> (<code>neutral-0.1</code>), from which the synthetic experiment is generated.</p>
+<h3>7.1 Structure (what the plan must contain, with the project instance in brackets)</h3>
+<ol>
+<li value="1"><strong>Purpose and claim.</strong> Analyte class, specimen stage and the claim the data can support (here: abdominal infection prevalence, not sporozoite rate; C3). Free-text plus controlled fields <code>analyte</code>, <code>specimen_stage</code>, <code>claim</code>.</li>
+<li value="2"><strong>Instrument profile.</strong> Well geometry (rows x cols, any of 96/384), dye-&gt;filter map, passive reference, calibration prerequisites and where their date is recorded, export dialect, cycles. (QuantStudio 5, 96-well, NED/Cy5 calibration gate.)</li>
+<li value="3"><strong>Assay registry</strong>, one record per target: id, reporter/quencher, chemistry (hydrolysis probe | intercalating dye), oligo set (sequence, final nM, lot, supplier), amplicon (length, accession/sequence ID, in-silico specificity record), shared-oligo group (groups that share a primer, so co-detection is a declared relationship), role (<code>analyte</code> | <code>internal_control</code> | <code>reference</code>), multiplex partners, validated efficiency/LoD/linear range. (Pf/Pm/Po share Plasmo2-R; S7 IPC multiplexed with Pf.)</li>
+<li value="4"><strong>Reaction and cycling record.</strong> Volumes, template mass, master-mix identity/lot, cycling table, which step collects data; a single authoritative copy (C1/C2).</li>
+<li value="5"><strong>Standards.</strong> Material, derivation of copy number (plasmid length, concentration, method), dilution factor, levels, replicates, which levels are routine and which validation-only.</li>
+<li value="6"><strong>Plate layout as data.</strong> A tidy well table (<code>plate, well, sample, target, role, replicate_group, quantity</code>) plus a <em>generator kind</em> (<code>target_blocks</code>, <code>target_rows</code>, <code>multiplex_wells</code>, <code>custom</code>). Sample replicates per target is a parameter (n = 1, 2, 3+). Roles: sample, standard, NTC, extraction_blank, positive, negative_matrix, IPC, calibrator, inter-plate replicate.</li>
+<li value="7"><strong>Control expectation matrix</strong> keyed <code>(role, target-role)</code>: <code>undetermined | amplify | amplify_le_max | within_window | any</code>, with the named failure verdict and the corrective action. (For the IPC channel: negative_matrix amplifies, NTC/extraction blank/standards undetermined.)</li>
+<li value="8"><strong>Acceptance and calling rules</strong>: R2, slope, efficiency, replicate dispersion (new), positive Cq max, indeterminate band, IPC scope (<code>per_well</code> | <code>per_sample</code> | <code>per_plate</code>) and IPC Cq max, the asymmetry rule (IPC protects negatives only), and the plate-failure consequence (<code>withhold_calls_for_plate_target</code>). Versioned, pinned before data, hash recorded in outputs.</li>
+<li value="9"><strong>Validation plan</strong> (specificity, matrix/inhibition, LoD with replicate numbers and probit, IPC competition), with the result fields that feed MIQE reporting.</li>
+<li value="10"><strong>Randomisation and study metadata</strong>, separated from assay (stratification keys, seed, inter-plate replicate policy).</li>
+<li value="11"><strong>Run record</strong> (per plate): operator, instrument id/software version, calibration dates, lots, analysis settings (Cq method, threshold mode and value), exports kept (native file, Results, amplification, multicomponent), repeat linkage. Mapped one-to-one to MIQE fields (Section 3).</li>
+<li value="12"><strong>MIQE crosswalk</strong>: each field above is tagged with the MIQE item it satisfies, so the methods text can be generated.</li>
+</ol>
+<h3>7.2 What changes from the project plan</h3>
+<div class="tw"><table class="table table-zebra table-sm"><thead><tr><th>Project plan element</th><th>Neutral plan</th></tr></thead><tbody>
+<tr><td>Pf/Pm/Po, Plasmodium, mosquito, S7</td><td>assay registry entries; organism terms appear only in instance data</td></tr>
+<tr><td>Three fixed 4-column blocks</td><td>layout generator kind + tidy well table</td></tr>
+<tr><td>One IPC topology (Cy5 in Pf well)</td><td>IPC record with scope and partner</td></tr>
+<tr><td>Per-role control rules</td><td><code>(role, target-role)</code> matrix</td></tr>
+<tr><td>Samples singlicate</td><td>replicate count parameter; dispersion QC when n &gt;= 2</td></tr>
+<tr><td>Ct &lt;= 40, IPC_Ct_max 32 constants</td><td><code>rules</code> block, pinned and hashed</td></tr>
+<tr><td>QuantStudio/NED/Cy5 text</td><td>instrument profile</td></tr>
+<tr><td>Excel formulas as source of truth</td><td>version-controlled tables; workbook is an export</td></tr>
+<tr><td>Abdomen/EIR statements</td><td><code>claim</code> metadata</td></tr>
+</tbody></table></div>
+<p>Carried over unchanged: control taxonomy, IPC-protects-negatives rule, pre-registration, the "detected, not quantifiable" category, per-plate acceptance table, the primer audit step.</p>
+<h3>7.3 What the simulation implements from this plan, and what it does not</h3>
+<p>Read from <code>neutral_plan.json</code>: instrument profile (96-well, 45 cycles, dyes), assay registry (reporters, block columns, IPC), standards, control counts, control-expectation semantics (used to write the ground truth), rules (IPC max, positive Cq max), synthetic model. <strong>Not yet simulated:</strong> layout kinds other than <code>target_blocks</code>, 384-well, sample replicates &gt; 1, SYBR chemistry, non-QuantStudio export dialects. These are the first extensions to ask for if the captain accepts the neutral plan (Q8).</p>
+<hr>
+<h2>8 Questions for the captain</h2>
+<p>Each question blocks a specific decision; recommended option first.</p>
+<ol>
+<li value="1"><strong>Which oligo/cycling record is authoritative for the data in <code>data/plates</code> (P01-P60)?</strong></li>
+<p class="sub">Context: C1/C2: plan v2.1, <code>primers.xlsx</code> and the <code>.docx</code> protocol describe different primers, probe and cycling.</p>
+<p class="sub">A. <strong>The plate in <code>data/plates</code> was run with the <code>.docx</code>/<code>primers.xlsx</code> (v1) conditions; v2.1 is the planned re-run.</strong> <em>(Recommended: consistent with C4 and with the absence of IPC in the exports.)</em></p>
+<p class="sub">B. The exports were run with v2.1 but without the IPC.</p>
+<p class="sub">C. Mixed or unknown: collect per-plate run records first.</p>
+<p class="sub">Action: update the "authoritative table" and mark the other files superseded.</p>
+<li value="2"><strong>What is the intended claim for the paper?</strong></li>
+<p class="sub">A. <strong>Abdominal infection prevalence</strong> (consistent with PLAN:256). <em>(Recommended.)</em></p>
+<p class="sub">B. Sporozoite rate / EIR (title of the <code>.docx</code>); requires head-thorax assay.</p>
+<p class="sub">Context: C3. Drives whether the package carries a <code>stage/claim</code> field.</p>
+<li value="3"><strong>Positive cut-off: Ct &lt;= 40 (plan) or &lt;= 38 with 38-40 as trace (pipeline)?</strong></li>
+<p class="sub">A. <strong>Ct &lt;= 40 as the primary, with 38-40 reported as "low-level" tier.</strong> <em>(Recommended: the plan fixes it before data, and the pipeline can keep the trace tier as a labelled stratum.)</em></p>
+<p class="sub">B. Ct &lt;= 38 as the primary.</p>
+<p class="sub">C. Decide from V02 low-copy results.</p>
+<li value="4"><strong>Should the general package support singlicate sample wells as first-class (as here) or require duplicates?</strong></li>
+<p class="sub">A. <strong>Support n = 1, 2, 3+ with replicate dispersion QC when n &gt;= 2.</strong> <em>(Recommended.)</em></p>
+<p class="sub">B. Require n &gt;= 2 (changes this study's design).</p>
+<p class="sub">C. Singlicate only.</p>
+<li value="5"><strong>Which control-expectation model should the package encode for the IPC?</strong></li>
+<p class="sub">A. <strong>Per-(role, target) expectation matrix, per-sample IPC scope configurable (this plan: Pf-well only).</strong> <em>(Recommended.)</em></p>
+<p class="sub">B. Fixed IPC-per-well in every reaction.</p>
+<p class="sub">C. IPC as a separate reaction.</p>
+<li value="6"><strong>What is the plate-QC consequence on calls?</strong></li>
+<p class="sub">A. <strong>Hard withhold calls at the failed plate x target and list them for re-run; override only with a written reason.</strong> <em>(Recommended; matches PLAN:230 "re-run in full".)</em></p>
+<p class="sub">B. Flag only (current behaviour; AUDIT S-01).</p>
+<p class="sub">C. Per-target option set by study config.</p>
+<li value="7"><strong>Which lab metadata can the bench supply for the MIQE gaps (Section 3.10)?</strong></li>
+<p class="sub">A. <strong>All ten items before the next analysis release.</strong> <em>(Recommended for a publication; some can be supplied from the bench book.)</em></p>
+<p class="sub">B. Only extraction kit, standard derivation and software versions (cheapest, closes most essential items).</p>
+<p class="sub">C. None now; the package should not hard-code the MIQE report until these exist.</p>
+<li value="8"><strong>Do we adopt the synthetic dataset as the package's regression fixture?</strong></li>
+<p class="sub">A. <strong>Yes: keep <code>generate_synthetic.py</code> + ground-truth manifest as a seeded, versioned test suite for the package, extended with a 384-well and a duplicate-sample layout.</strong> <em>(Recommended.)</em></p>
+<p class="sub">B. Use it only for this review.</p>
+<p class="sub">C. Replace with the real plates after the F1 decision.</p>
+<p class="sub">Note: F1 (plate-data) and F9 (ownership) decisions are not touched here.</p>
+</ol>
+<hr>
+<ol>
+<li value="9"><strong>Adopt the Section 7 neutral plan structure as the basis for the package design (and for rewriting the project plan as an instance of it)?</strong></li>
+<p class="sub">A. <strong>Adopt as the working draft; the captain edits it, and the simulation is regenerated from the edited <code>neutral_plan.json</code>.</strong> <em>(Recommended: matches the stated sequence of plan first, software second.)</em></p>
+<p class="sub">B. Adopt with changes the captain lists (e.g. IPC scope, replicate default).</p>
+<p class="sub">C. Keep the project plan as the design basis.</p>
+</ol>
+<hr>
+<h2>9 Evidence and reproducibility</h2>
+<ul>
+<li>Real-plate inspection: openpyxl read-only on all 60 files; output limited to sheet shapes, column names, task/target/status counts, flags and layout classes; no sample names or values reproduced.</li>
+<li>Synthetic: <code>python3 -I simulated/generate_synthetic.py &lt;outdir&gt;</code> (seed 20261225) -&gt; <code>simulated/plates/</code>, <code>simulated/ground_truth/</code>.</li>
+<li>Pipeline: <code>simulated/run_existing_pipeline_scratch.sh &lt;repo&gt;/bin &lt;scratch&gt;</code>; outputs in <code>simulated/scratch_run/</code> (<code>target_qc.csv</code>, <code>control_qc.csv</code>, <code>calls.csv</code>, <code>mosq.csv</code>, <code>xr.json</code>, <code>ipc.csv</code>).</li>
+<li>Writes outside <code>data/qpcr-wetlab-miqe-sim/</code>: scratch copy in the session scratchpad and the status file only; the project, the worktree tracked files and <code>data/plates</code> were not modified.</li>
+<li>Limitations: the neutral plan is a draft proposed by this review and has not been reviewed by the captain; the MIQE tallies are my scoring of the checklist against four files and may differ by a few items from a lab's own reading; MIQE 2.0 not scored; <code>replicate_concordance.py</code>, <code>randomisation_check.py</code>, the Nextflow run and <code>make_report.py</code> were not run; the simulated Ct model is a generic linear fit and does not reproduce real inhibition curve shapes; the simulation assumes the IPC is exported as an additional <code>Target Name</code> row, as QuantStudio does for multi-reporter wells, which has not been confirmed on a real multi-reporter export.</li>
+</ul>
+</main></body></html>

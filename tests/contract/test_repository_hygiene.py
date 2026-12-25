@@ -17,7 +17,8 @@ FROZEN = ["bin", "modules", "main.nf", "LICENSE", "CITATION.cff", "nextflow.conf
 # `git grep` for the legacy design seed may match only the fixture generator/plan and legacy files (criterion g).
 LITERAL_ALLOWED = {"main.nf", "bin/randomise.py", "bin/randomisation_check.py", "nextflow.config", "conf/params.yaml",
                    "README.md", "docs/Workflow.md", "CHANGELOG.md"}
-LITERAL_ALLOWED_PREFIXES = ("fixtures/synthetic/core/",)
+# docs/project-record/ holds point-in-time planning reports that legitimately quote the legacy seed defect.
+LITERAL_ALLOWED_PREFIXES = ("fixtures/synthetic/core/", "docs/project-record/")
 LITERAL = "2026" + "1001"          # written split so that this file itself does not match
 
 
