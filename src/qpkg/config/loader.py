@@ -85,6 +85,8 @@ def _plate_rows(loader: _Loader, ref: str) -> list[PlateRow]:
     frame = loader.table("plate", ref)
     if frame is None or "plate_id" not in frame.columns:
         return []
+    if frame.empty:
+        loader.problems.append(f"{ref}: no plate rows")
     duplicates = sorted(k for k, n in Counter(frame["plate_id"]).items() if n > 1)
     if duplicates:
         raise DuplicatePlateId(f"{ref}: duplicate plate_id {', '.join(duplicates)}")

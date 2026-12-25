@@ -286,6 +286,11 @@
         },
         "window": {
           "type": "object",
+          "required": [
+            "center",
+            "half_width_cq"
+          ],
+          "additionalProperties": false,
           "properties": {
             "center": {
               "enum": [
@@ -332,7 +337,60 @@
         "corrective_action": {
           "type": "string"
         }
-      }
+      },
+      "allOf": [
+        {
+          "if": {
+            "required": [
+              "outcome"
+            ],
+            "properties": {
+              "outcome": {
+                "const": "amplify_le_max"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "max_cq"
+            ]
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "outcome"
+            ],
+            "properties": {
+              "outcome": {
+                "const": "within_window"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "window"
+            ]
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "aggregation"
+            ],
+            "properties": {
+              "aggregation": {
+                "const": "min_fraction"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "min_fraction"
+            ]
+          }
+        }
+      ]
     }
   }
 }

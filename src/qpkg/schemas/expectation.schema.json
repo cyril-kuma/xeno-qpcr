@@ -42,6 +42,11 @@
     },
     "window": {
       "type": "object",
+      "required": [
+        "center",
+        "half_width_cq"
+      ],
+      "additionalProperties": false,
       "properties": {
         "center": {
           "enum": [
@@ -94,5 +99,58 @@
       "type": "string",
       "pattern": "^[A-Za-z0-9][A-Za-z0-9_.\\-]*$"
     }
-  }
+  },
+  "allOf": [
+    {
+      "if": {
+        "required": [
+          "outcome"
+        ],
+        "properties": {
+          "outcome": {
+            "const": "amplify_le_max"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "max_cq"
+        ]
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "outcome"
+        ],
+        "properties": {
+          "outcome": {
+            "const": "within_window"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "window"
+        ]
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "aggregation"
+        ],
+        "properties": {
+          "aggregation": {
+            "const": "min_fraction"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "min_fraction"
+        ]
+      }
+    }
+  ]
 }

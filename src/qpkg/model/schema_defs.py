@@ -192,7 +192,7 @@ def _observation() -> dict[str, Any]:
 
 
 def _expectation() -> dict[str, Any]:
-    return _schema("expectation", ["role", "outcome", "verdict_code"], {
+    body = _schema("expectation", ["role", "outcome", "verdict_code"], {
         "role": _STR,
         "target_role": {"enum": ["analyte", "internal_control", "reference", "calibrator", "*"]},
         "target_id": _NULLABLE_STR,
@@ -200,6 +200,8 @@ def _expectation() -> dict[str, Any]:
         "max_cq": _NUM,
         "window": {
             "type": "object",
+            "required": ["center", "half_width_cq"],
+            "additionalProperties": False,
             "properties": {
                 "center": {"enum": ["plate_median", "run_median", "reference_series"]},
                 "half_width_cq": _NUM,
@@ -212,6 +214,12 @@ def _expectation() -> dict[str, Any]:
         "withholds": {"type": "array", "items": {"enum": ["this_target", "dependents", "plate"]}},
         "corrective_action": _STR,
     }, additional=False)
+    body["allOf"] = [
+        {"if": {"required": [key], "properties": {key: {"const": value}}}, "then": {"required": [parameter]}}
+        for key, value, parameter in (("outcome", "amplify_le_max", "max_cq"), ("outcome", "within_window", "window"),
+                                      ("aggregation", "min_fraction", "min_fraction"))
+    ]
+    return body
 
 
 def _sample() -> dict[str, Any]:

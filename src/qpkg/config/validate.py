@@ -134,12 +134,18 @@ def assignment(exp: Experiment) -> list[str]:
         return []
     plates = {p.plate_id for p in exp.plates}
     rows = exp.assignment.to_dict("records")
-    primaries = {(r["sample"], r["plate"]) for r in rows if r.get("role") == "primary"}
+    primary = [(r["sample"], r["plate"]) for r in rows if r.get("role") == "primary"]
     out = [f"assignment: unknown plate {r['plate']} for sample {r['sample']}" for r in rows if r["plate"] not in plates]
-    out += [f"assignment: sample {r['sample']} on plate {r['plate']} replicates {r['replicate_of']}, "
-            "which has no primary row for it"
-            for r in rows if isinstance(r.get("replicate_of"), str) and r["replicate_of"]
-            and (r["sample"], r["replicate_of"]) not in primaries]
+    out += [f"assignment: sample {sample} has {n} primary rows"
+            for sample, n in Counter(sample for sample, _ in primary).items() if n > 1]
+    for row in rows:
+        sample, of = row["sample"], row.get("replicate_of")
+        if isinstance(of, str) and of.strip():
+            if (sample, of) not in primary:
+                out.append(f"assignment: sample {sample} on plate {row['plate']} replicates {of}, "
+                           "which has no primary row for it")
+        elif row.get("role") == "replicate":
+            out.append(f"assignment: replicate row of sample {sample} on plate {row['plate']} needs replicate_of")
     return out
 
 

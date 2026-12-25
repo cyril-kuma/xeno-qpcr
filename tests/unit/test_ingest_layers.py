@@ -718,3 +718,74 @@ def test_validate_reports_ids_that_collide_under_the_id_rule(config, capsys, cha
     change(config)
     assert run(["validate", str(config / "experiment.yaml")]) == 5
     assert "ids collide" in capsys.readouterr().err
+
+
+def test_plan_with_overlapping_blocks_is_rejected(tmp_path, capsys):
+    code, out = _compile_plan(tmp_path, lambda p: p["assays"][1].update(block_col=p["assays"][0]["block_col"]))
+    assert code == 5 and not out.exists()
+    assert "well A1 holds" in capsys.readouterr().err
+
+
+def _as_rows(slots: int):
+    def change(plan):
+        plan["design"].pop("primary", None)
+        plan["layout"].update(kind="target_rows", sample_slots_per_plate=slots, sample_replicates_per_target=2)
+        plan["assays"][0].update(block_row=0, block_col=0)
+        plan["assays"][1].update(block_row=4, block_col=0)
+        first = plan["plates"][0]
+        plan["plates"] = [dict(first, replicates=2, slots=first["slots"][:slots])]
+    return change
+
+
+def test_transposed_blocks_take_their_width_from_the_block_rows(tmp_path, capsys):
+    code, out = _compile_plan(tmp_path, _as_rows(6))
+    assert code == 0
+    assert set(_sample_wells(out, pd.read_csv(out / "plates.csv").plate_id[0]).well.str[0]) <= set("ABCD")
+    (tmp_path / "over").mkdir()
+    assert _compile_plan(tmp_path / "over", _as_rows(8))[0] == 5
+    assert "do not fit a block with 12" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("role", ["negative_matrix", "positive"])
+def test_sample_ipc_outcome_is_rejected_on_a_control(tmp_path, capsys, role):
+    outcome = "amplify_le_max_else_invalid_if_analyte_negative"
+    code, _ = _compile_plan(tmp_path, lambda p: p["control_expectations"][role].update(internal_control=outcome))
+    assert code == 5
+    assert "sample IPC rule" in capsys.readouterr().err
+
+
+def test_positive_stated_as_within_window_gets_the_window(tmp_path):
+    code, out = _compile_plan(tmp_path, lambda p: p["control_expectations"]["positive"].update(analyte="within_window"))
+    assert code == 0
+    rows = yaml.safe_load((out / "rules.yaml").read_text())["expectations"]
+    row = next(r for r in rows if (r["role"], r["target_role"]) == ("positive", "analyte"))
+    assert row["window"] == {"center": "plate_median", "half_width_cq": 2.0}
+
+
+@pytest.mark.parametrize("update, message", [
+    ({"outcome": "amplify_le_max"}, "'max_cq' is a required"),
+    ({"outcome": "within_window"}, "'window' is a required"),
+    ({"outcome": "within_window", "window": {"center": "plate_median"}}, "'half_width_cq' is a required"),
+    ({"aggregation": "min_fraction"}, "'min_fraction' is a required"),
+])
+def test_expectation_rows_need_their_parameter(config, capsys, update, message):
+    _edit_yaml(config / "rules.yaml", lambda d: d["expectations"][0].update(update))
+    assert run(["validate", str(config / "experiment.yaml")]) == 5
+    assert message in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("change, message", [
+    (lambda f: pd.concat([f, f.iloc[[0]].assign(plate=f.plate.iloc[-1], slot="", wells="")]), "2 primary rows"),
+    (lambda f: f.assign(role=["replicate", *f.role[1:]], replicate_of=""), "needs replicate_of"),
+])
+def test_assignment_names_one_primary_per_sample(config, capsys, change, message):
+    _edit_csv(config / "assignment.csv", change)
+    assert run(["validate", str(config / "experiment.yaml")]) == 5
+    assert message in capsys.readouterr().err
+
+
+def test_config_without_plates_is_rejected(config, capsys):
+    _edit_csv(config / "plates.csv", lambda f: f.iloc[0:0])
+    _edit_yaml(config / "experiment.yaml", lambda d: d["design"].pop("assignment"))
+    assert run(["validate", str(config / "experiment.yaml")]) == 5
+    assert "no plate rows" in capsys.readouterr().err

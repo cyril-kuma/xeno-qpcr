@@ -12,7 +12,7 @@ from ..io.adapters import base as adapters
 from ..layout.compile import assigned_wells, compile_layout
 from ..layout.generate import expand, validate
 from ..model.errors import ConfigError
-from ..model.tables import Observations, WellDesign, columns_of
+from ..model.tables import Observations, WellDesign
 from ..model.types import Experiment
 from ..provenance.hashing import sha256_file
 from ..qc.ingest_guard import guard
@@ -82,8 +82,7 @@ def ingest(exp: Experiment) -> Ingested:
         observed.append(states.frame)
         designs.append(compile_layout(exp.layouts[plate.layout], plate, exp.assignment,
                                       _internal_controls(exp)).frame)
-    design = WellDesign(pd.concat(designs, ignore_index=True) if designs
-                        else pd.DataFrame(columns=columns_of("well")))
+    design = WellDesign(pd.concat(designs, ignore_index=True))
     observations = Observations(pd.concat(observed, ignore_index=True))
     id_rule = exp.doc.get("design", {}).get("id_rule", "exact")
     policy = ReconcilePolicy({r["role"]: r["task_hint"] for r in exp.rules["control_roles"]}, id_rule)

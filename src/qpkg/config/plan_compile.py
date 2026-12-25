@@ -66,12 +66,15 @@ def _expectations(plan: dict, defaults: dict, values: _Values, roles: set[str]) 
             values.record(f"expectation_rows.{role}.{kind}", meta, "default")
             row: dict[str, Any] = {"role": role, "target_role": kind, "outcome": outcome, **meta}
             if outcome == "amplify_le_max_else_invalid_if_analyte_negative":
+                if (role, kind) != ("sample", "internal_control"):
+                    raise ConfigError(f"plan control_expectations: {outcome} is the sample IPC rule, "
+                                      f"not one of {plan_role!r} x {kind!r}")
                 row["outcome"] = "any"      # the sample IPC rule of rules.ipc applies instead
             elif outcome == "amplify_le_max":
                 if "ipc_cq_max" not in plan["rules"]:
                     raise ConfigError(f"plan control_expectations: {outcome} of {plan_role!r} needs rules.ipc_cq_max")
                 row["max_cq"] = plan["rules"]["ipc_cq_max"]
-            elif role == "positive" and outcome == "amplify":
+            elif role == "positive" and outcome in ("amplify", "within_window"):
                 row.update(outcome="within_window", window=values.default("positive_window"))
             rows.append(row)
     return rows
@@ -146,8 +149,6 @@ def _layout(plan: dict, values: _Values, layout_id: str, slots: int, replicates:
     blocks = [a for a in plan["assays"] if a.get("block_col") is not None]
     if not blocks:
         raise ConfigError("plan assays: at least one assay needs block_col")
-    cols = sorted({a["block_col"] for a in blocks})
-    width = min((b - a for a, b in zip(cols, cols[1:], strict=False)), default=profile["plate_cols"] - cols[0])
     companions: dict[str, list[str]] = {}
     for assay in plan["assays"]:
         if assay.get("block_col") is None:
@@ -163,6 +164,10 @@ def _layout(plan: dict, values: _Values, layout_id: str, slots: int, replicates:
         if assay["id"] in companions:
             entry["companions"] = companions[assay["id"]]
         targets.append(entry)
+    # target_rows transposes the block, so its width runs down the plate rows
+    axis, size = ("row", "plate_rows") if plan["layout"]["kind"] == "target_rows" else ("col", "plate_cols")
+    starts = sorted({t[axis] for t in targets})
+    width = min((b - a for a, b in zip(starts, starts[1:], strict=False)), default=profile[size] - starts[0])
     return {
         "schema": sid("layout"), "layout_id": layout_id, "rows": profile["plate_rows"], "cols": profile["plate_cols"],
         "wells": [],
