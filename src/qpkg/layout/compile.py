@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Collection
 from typing import Any
 
 import pandas as pd
@@ -22,7 +23,7 @@ def assigned_wells(layout: dict[str, Any], assignment: pd.DataFrame, plate_id: s
     for row in mine.to_dict("records"):
         sample, slot, listed = row["sample"], row.get("slot"), row.get("wells")
         if isinstance(listed, str) and listed.strip():
-            wells = [w for w in listed.replace(",", ";").split(";") if w]
+            wells = [w.strip() for w in listed.replace(",", ";").split(";") if w.strip()]
         elif slot is not None and not pd.isna(slot):
             if int(slot) not in slots:
                 problems.append(f"plate {plate_id}: slot {int(slot)} of sample {sample} is out of range for layout "
@@ -42,13 +43,14 @@ def assigned_wells(layout: dict[str, Any], assignment: pd.DataFrame, plate_id: s
     return out
 
 
-def compile_layout(layout: Any, plate: Any, assignment: pd.DataFrame | None = None) -> WellDesign:
+def compile_layout(layout: Any, plate: Any, assignment: pd.DataFrame | None = None,
+                   internal_controls: Collection[str] = ()) -> WellDesign:
     """The design rows of one plate. `layout` is a preset id or a layout document; `plate` a plate id or row.
 
     Without an assignment a sample well is named after its slot; with one, unassigned sample wells are left out.
     """
-    doc = expand(get_layout(layout) if isinstance(layout, str) else layout)
-    problems = validate(doc)
+    doc = expand(get_layout(layout) if isinstance(layout, str) else layout, internal_controls)
+    problems = validate(doc, internal_controls)
     if problems:
         raise ConfigError(problems)
     plate_id = plate if isinstance(plate, str) else plate.plate_id

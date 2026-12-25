@@ -39,7 +39,8 @@ def validated_observations(variant: str) -> Any:
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
         load_tool(fixtures).generate(root / "plates", variants=[variant])
-        compile_plan(fixtures / "variants" / variant / "neutral_plan.json", root / "config", expand_layout=expand)
+        compile_plan(fixtures / "variants" / variant / "neutral_plan.json", root / "config", expand_layout=expand,
+                     load=load)
         exp = load(root / "config" / "experiment.yaml")
         exp = exp.model_copy(update={"data_root": root / "plates" / variant / "plates"})
         return ingest(exp).validated

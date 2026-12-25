@@ -262,8 +262,8 @@ def test_fixture_variant_ingests_with_zero_mismatches(variant, tmp_path):
     truth = truth.rename(columns={"plate": "plate_id", "target": "target_id"}).sort_values(key, ignore_index=True)
     assert wells[key].to_numpy().tolist() == truth[key].to_numpy().tolist()
     assert list(wells.sample_id) == list(truth.sample_name)
-    standards = (truth.task == "STANDARD") & (truth.target_id != "IPC")
-    assert list(wells.quantity[standards]) == list(truth.true_copies[standards])
+    standards = truth.task == "STANDARD"
+    assert list(wells.quantity[standards].fillna(0)) == list(truth.true_copies[standards])
 
 
 def test_id_rule_matches_spellings_across_sources_and_aborts_collisions_within_one():
@@ -332,6 +332,8 @@ MUTATIONS = {
     "registered_checks": (_rules(lambda d: d["qc"]["required_checks"].append("made_up")), "unknown check made_up"),
     "assignment": (lambda r: _edit_csv(r / "assignment.csv", lambda f: f.assign(plate="Z99")), "unknown plate Z99"),
     "overrides": (lambda r: _add_override(r, "Z99"), "no plate x target pair"),
+    "id_rule": (lambda r: _edit_yaml(r / "experiment.yaml", lambda d: d["design"].update(id_rule="fuzzy")),
+                "unknown id rule"),
     "samples": (lambda r: _edit_csv(r / "samples.csv", lambda f: f.assign(sample_kind="bogus")), "bogus"),
     "samples_schema": (lambda r: (r / "samples.schema.yaml").write_text("required: [site]\n"), "'site' is missing"),
     "expected_controls": (lambda r: _edit_yaml(_layout(r), lambda d: d.update(expected_controls={"ntc": {"A": 9}})),
@@ -420,16 +422,21 @@ def _compile_plan(tmp_path, change, variant: str = "syn-generic") -> tuple[int, 
     return run(["--quiet", "plan", "compile", str(path), "--out", str(tmp_path / "compiled")]), tmp_path / "compiled"
 
 
+def _internal(exp) -> set[str]:
+    return {t.target_id for t in exp.targets if t.target_role == "internal_control"}
+
+
 def _sample_wells(root: Path, plate: str) -> pd.DataFrame:
     exp = load(root / "experiment.yaml")
     row = next(p for p in exp.plates if p.plate_id == plate)
-    wells = compile_layout(exp.layouts[row.layout], row).frame
+    wells = compile_layout(exp.layouts[row.layout], row, internal_controls=_internal(exp)).frame
     return wells[(wells.role == "sample") & (wells.target_id == exp.targets[0].target_id)]
 
 
 def test_plate_without_shape_inherits_the_layout_keys(tmp_path):
     def change(plan):
         del plan["plates"][0]["replicates"], plan["plates"][0]["slots"]
+        plan["design"].pop("primary", None)
         plan["layout"].update(sample_replicates_per_target=2, sample_slots_per_plate=5)
         plan["plates"][1].update(replicates=2, slots=plan["plates"][1]["slots"][:5])
 
@@ -519,7 +526,7 @@ def test_blank_wells_cell_falls_back_to_the_slot(config, tmp_path, capsys):
     table = config / "assignment.csv"
     exp = load(config / "experiment.yaml")
     plate = next(p for p in exp.plates if p.plate_id == pd.read_csv(table).plate[0])
-    wells = compile_layout(exp.layouts[plate.layout], plate).frame
+    wells = compile_layout(exp.layouts[plate.layout], plate, internal_controls=_internal(exp)).frame
     listed = ";".join(sorted(set(wells[(wells.role == "sample") & (wells.slot == 1)].well)))
     _edit_csv(table, lambda f: f.assign(wells=[listed] + [""] * (len(f) - 1)))
     assert run(["--quiet", "ingest", str(config / "experiment.yaml"), "--out", str(tmp_path / "out")]) == 0
@@ -545,3 +552,110 @@ def test_config_load_failure_leaves_no_earlier_outputs(config, tmp_path, break_c
     break_config(config)
     assert run(args) == code
     assert not list((tmp_path / "out").iterdir())
+
+
+def _same_slot(frame):
+    return frame.assign(slot=["1"] * len(frame))
+
+
+def _lose_slot(frame):
+    return frame.assign(slot=[""] + list(frame.slot[1:]))
+
+
+def _list_wells(cell: str):
+    return lambda f: f.assign(wells=[cell] + [""] * (len(f) - 1))
+
+
+def _options(text: str):
+    return lambda r: _edit_csv(r / "plates.csv", lambda f: f.assign(adapter_options=text))
+
+
+def _spec(text: str):
+    return lambda r: (r / "samples.schema.yaml").write_text(text)
+
+
+def _overrides(text: str):
+    def change(root):
+        (root / "overrides.yaml").write_text(text)
+        _edit_yaml(root / "experiment.yaml", lambda d: d.update(overrides="overrides.yaml"))
+    return change
+
+
+def _generator(params: dict):
+    return lambda r: _edit_yaml(_layout(r), lambda d: d.update(generator={"kind": "target_blocks", "params": params}))
+
+
+@pytest.mark.parametrize("change, message", [
+    (lambda r: _edit_csv(r / "assignment.csv", _same_slot), "is assigned to"),
+    (lambda r: _edit_csv(r / "assignment.csv", _list_wells("A1")), "A1 is not a sample well"),
+    (lambda r: _edit_csv(r / "assignment.csv", _lose_slot), "neither a slot nor wells"),
+    (lambda r: _edit_csv(r / "assignment.csv", lambda f: f.assign(slot=["x"] * len(f))), "slot"),
+    (lambda r: _edit_csv(r / "assignment.csv", lambda f: f.assign(role="replicate", replicate_of="Z99")),
+     "no primary row"),
+    (lambda r: _edit_csv(r / "plates.csv", lambda f: f.assign(adapter="generic_csv")), "not available"),
+    (_options('{"sheets": "x"}'), "unknown option 'sheets'"),
+    (_options('{"columns": {"omited": "Omit"}}'), "columns.omited"),
+    (_options('{"vocabulary": {"amplifed": ["Amp"]}}'), "vocabulary.amplifed"),
+    (_options('{"vocabulary": {"amplified": "Amp"}}'), "vocabulary.amplified"),
+    (_options('{"vendor_stats": {"slop": "Slope"}}'), "vendor_stats.slop"),
+    (_options('{"tasks": {"STD": 1}}'), "tasks.STD"),
+    (_options('{"columns": "x"}'), "'columns' must be"),
+    (_options('{"required": ["wel"]}'), "names no column"),
+    (lambda r: _edit_yaml(r / "experiment.yaml", lambda d: d["design"].update(group_by=["stie"])), "'stie'"),
+    (_spec("group_by: [stie]\n"), "'stie'"),
+    (_spec("types: {stie: int}\n"), "'stie'"),
+    (_spec("requried: [sample_id]\n"), "requried"),
+    (_spec("- sample_id\n"), "must be a mapping"),
+    (_overrides("override_id: O1\n"), "must be a list"),
+    (_overrides("- text\n"), "overrides.yaml[0]"),
+    (_overrides("- {override_id: O1, plate_id: [a]}\n"), "overrides.yaml[0]"),
+    (lambda r: (r / "config.local.yaml").write_text("- data_root\n"), "must be a mapping"),
+    (_generator({"targets": [{"row": 0}], "block_width": 4}), "target_id"),
+    (_generator({"targets": [{"target_id": "A"}], "block_width": "4"}), "block_width"),
+    (_generator({"targets": [{"target_id": "A"}], "block_width": 4, "names": {}}), "names"),
+    (lambda r: _edit_yaml(_layout(r), lambda d: d.update(expected_controls={"ntc": 2})), "expected_controls"),
+])
+def test_validate_rejects_what_ingest_could_not_use(config, capsys, change, message):
+    change(config)
+    assert run(["validate", str(config / "experiment.yaml")]) == 5
+    assert message in capsys.readouterr().err
+
+
+def test_listed_wells_may_be_spaced(config, tmp_path):
+    exp = load(config / "experiment.yaml")
+    table = config / "assignment.csv"
+    plate = next(p for p in exp.plates if p.plate_id == pd.read_csv(table).plate[0])
+    wells = compile_layout(exp.layouts[plate.layout], plate, internal_controls=_internal(exp)).frame
+    listed = ", ".join(sorted(set(wells[(wells.role == "sample") & (wells.slot == 1)].well)))
+    _edit_csv(table, _list_wells(f"{listed}, "))
+    assert run(["--quiet", "ingest", str(config / "experiment.yaml"), "--out", str(tmp_path / "out")]) == 0
+
+
+@pytest.mark.parametrize("change, message", [
+    (lambda p: p["rules"].update(positive_cq_max=37), "must be below positive_cq_max"),
+    (lambda p: p["rules"].update(positive_cq_max=99), "instrument cycles"),
+    (lambda p: p["assays"][0].update(reporter="ZZZ"), "not a dye"),
+    (lambda p: p["control_expectations"].pop("NTC"), "no expectation row"),
+    (lambda p: p.setdefault("design", {}).update(primary={p["plates"][0]["slots"][0]: "G09"}), "is not on plate G09"),
+    (lambda p: p.setdefault("design", {}).update(primary={"nobody": p["plates"][0]["plate_id"]}), "nobody"),
+    (lambda p: p["standards"].update(levels=2), "levels is 2"),
+])
+def test_plan_compile_writes_only_sets_that_validate(tmp_path, capsys, change, message):
+    code, out = _compile_plan(tmp_path, change)
+    assert code == 5 and not out.exists()
+    assert message in capsys.readouterr().err
+
+
+def test_non_specimen_in_a_sample_slot_counts_as_listed(config, tmp_path):
+    first = pd.read_csv(config / "assignment.csv")["sample"][0]
+    _edit_csv(config / "samples.csv",
+              lambda f: f.assign(sample_kind=f.sample_kind.where(f.sample_id != first, "calibrator")))
+    assert run(["--quiet", "ingest", str(config / "experiment.yaml"), "--out", str(tmp_path / "out")]) == 0
+
+
+def test_specimens_are_reconciled_against_the_assignment_without_a_sample_list(config, tmp_path):
+    _edit_yaml(config / "experiment.yaml", lambda d: d.pop("samples"))
+    assert run(["--quiet", "ingest", str(config / "experiment.yaml"), "--out", str(tmp_path / "out")]) == 0
+    rows = read_table("specimen_reconciliation", tmp_path / "out" / "specimen_reconciliation.csv")
+    assert set(rows.sample_id) == set(pd.read_csv(config / "assignment.csv")["sample"])
+    assert set(rows.status) == {"matched"}

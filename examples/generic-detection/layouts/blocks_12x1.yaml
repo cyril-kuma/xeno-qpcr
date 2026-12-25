@@ -14,7 +14,6 @@ wells:
   target_id: IPC
   role: standard
   sample_id: A_STD_1
-  quantity: 39200000.0
   level_index: 1
   replicate_index: 1
 - well: A2
@@ -28,7 +27,6 @@ wells:
   target_id: IPC
   role: standard
   sample_id: A_STD_1
-  quantity: 39200000.0
   level_index: 1
   replicate_index: 2
 - well: A3
@@ -89,7 +87,6 @@ wells:
   target_id: IPC
   role: standard
   sample_id: A_STD_2
-  quantity: 3920000.0
   level_index: 2
   replicate_index: 1
 - well: B2
@@ -103,7 +100,6 @@ wells:
   target_id: IPC
   role: standard
   sample_id: A_STD_2
-  quantity: 3920000.0
   level_index: 2
   replicate_index: 2
 - well: B3
@@ -164,7 +160,6 @@ wells:
   target_id: IPC
   role: standard
   sample_id: A_STD_3
-  quantity: 392000.0
   level_index: 3
   replicate_index: 1
 - well: C2
@@ -178,7 +173,6 @@ wells:
   target_id: IPC
   role: standard
   sample_id: A_STD_3
-  quantity: 392000.0
   level_index: 3
   replicate_index: 2
 - well: C3
@@ -239,7 +233,6 @@ wells:
   target_id: IPC
   role: standard
   sample_id: A_STD_4
-  quantity: 39200.0
   level_index: 4
   replicate_index: 1
 - well: D2
@@ -253,7 +246,6 @@ wells:
   target_id: IPC
   role: standard
   sample_id: A_STD_4
-  quantity: 39200.0
   level_index: 4
   replicate_index: 2
 - well: D3
@@ -314,7 +306,6 @@ wells:
   target_id: IPC
   role: standard
   sample_id: A_STD_5
-  quantity: 3920.0
   level_index: 5
   replicate_index: 1
 - well: E2
@@ -328,7 +319,6 @@ wells:
   target_id: IPC
   role: standard
   sample_id: A_STD_5
-  quantity: 3920.0
   level_index: 5
   replicate_index: 2
 - well: E3
@@ -392,7 +382,6 @@ wells:
   target_id: IPC
   role: standard
   sample_id: A_STD_6
-  quantity: 392.0
   level_index: 6
   replicate_index: 1
 - well: F2
@@ -406,7 +395,6 @@ wells:
   target_id: IPC
   role: standard
   sample_id: A_STD_6
-  quantity: 392.0
   level_index: 6
   replicate_index: 2
 - well: F3

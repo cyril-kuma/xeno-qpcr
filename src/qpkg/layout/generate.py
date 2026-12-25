@@ -3,14 +3,13 @@
 from __future__ import annotations
 
 from collections import Counter
+from collections.abc import Collection
 from typing import Any
 
+from ..model.checks import schema_errors
 from ..model.errors import ConfigError
 from .grids import position, well_name
 from .registry import block_template
-
-PARAMS = ("targets", "block_width", "sample_slots", "replicates", "standards", "standard_replicates", "controls",
-          "names")
 
 
 def _sample_positions(template: dict[str, Any], width: int) -> list[tuple[int, int]]:
@@ -22,7 +21,7 @@ def _sample_positions(template: dict[str, Any], width: int) -> list[tuple[int, i
 
 def _block(template: dict[str, Any], params: dict[str, Any], target: str) -> list[tuple[tuple[int, int], dict]]:
     """(relative position, entry) pairs of one target block."""
-    names = {**template["names"], **params.get("names", {})}
+    names = template["names"]
     levels, reps = params.get("standards", []), params.get("standard_replicates", 0)
     if len(levels) > len(template["standard_rows"]) or reps > len(template["standard_columns"]):
         raise ConfigError(f"the block template holds {len(template['standard_rows'])} standard levels x "
@@ -49,16 +48,20 @@ def _block(template: dict[str, Any], params: dict[str, Any], target: str) -> lis
     return out
 
 
-def expand(layout: dict[str, Any]) -> dict[str, Any]:
-    """The layout with generator wells made explicit; entries of `wells` override them per (well, target)."""
+def expand(layout: dict[str, Any], internal_controls: Collection[str] = ()) -> dict[str, Any]:
+    """The layout with generator wells made explicit; entries of `wells` override them per (well, target).
+
+    An internal control sharing a standard well has no quantity of its own.
+    """
     generator = layout.get("generator")
     if not generator or generator["kind"] == "custom":
         return layout
+    errors = schema_errors("layout", {"wells": [], **layout}, f"layout {layout.get('layout_id')}")
+    if errors:
+        raise ConfigError(errors)
     kind, params = generator["kind"], generator.get("params", {})
-    unknown = sorted(set(params) - set(PARAMS))
-    if unknown or not params.get("targets") or "block_width" not in params:
-        raise ConfigError(f"layout {layout.get('layout_id')}: generator needs targets and block_width"
-                          + (f"; unknown parameters {unknown}" if unknown else ""))
+    if not params.get("targets") or "block_width" not in params:
+        raise ConfigError(f"layout {layout.get('layout_id')}: generator needs targets and block_width")
     template = block_template()
     targets = params["targets"]
     wells: dict[tuple[str, str], dict[str, Any]] = {}
@@ -73,6 +76,8 @@ def expand(layout: dict[str, Any]) -> dict[str, Any]:
         well = well_name(row, col)
         if (well, target) in wells:
             raise ConfigError(f"layout {layout.get('layout_id')}: {well} x {target} is used twice")
+        if target in internal_controls:
+            entry = {k: v for k, v in entry.items() if k != "quantity"}
         wells[well, target] = {"well": well, "target_id": target, **entry}
 
     for block in targets:
@@ -100,7 +105,7 @@ def slot_wells(layout: dict[str, Any]) -> dict[int, set[str]]:
     return slots
 
 
-def validate(layout: dict[str, Any]) -> list[str]:
+def validate(layout: dict[str, Any], internal_controls: Collection[str] = ()) -> list[str]:
     """Violations of an expanded layout (design 5.4 `layout.validate`)."""
     name = f"layout {layout.get('layout_id')}"
     problems = []
@@ -110,7 +115,8 @@ def validate(layout: dict[str, Any]) -> list[str]:
         if row >= layout["rows"] or col >= layout["cols"]:
             problems.append(f"{name}: well {entry['well']} is outside the {layout['rows']} x {layout['cols']} grid")
         seen[entry["well"], entry["target_id"]] += 1
-        if entry["role"] == "standard" and entry.get("quantity") is None:
+        needs_quantity = entry["role"] == "standard" and entry["target_id"] not in internal_controls
+        if needs_quantity and entry.get("quantity") is None:
             problems.append(f"{name}: standard well {entry['well']} x {entry['target_id']} has no quantity")
     problems += [f"{name}: ({well}, {target}) appears {n} times" for (well, target), n in seen.items() if n > 1]
     used = {e["well"] for e in layout["wells"]}

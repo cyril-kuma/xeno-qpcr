@@ -25,8 +25,23 @@ def dialect(options: dict[str, Any] | None = None) -> dict[str, Any]:
     for key, value in (options or {}).items():
         if key not in doc:
             raise ConfigError(f"adapter {name}: unknown option {key!r}; known: {', '.join(doc)}")
+        _check_option(key, doc[key], value)
         doc[key] = {**doc[key], **value} if isinstance(doc[key], dict) else value
+    missing = sorted(set(doc["required"]) - set(doc["columns"]))
+    if missing:
+        raise ConfigError(f"adapter {name}: required names no column: {', '.join(missing)}")
     return doc
+
+
+def _check_option(where: str, default: Any, value: Any) -> None:
+    """An override has the shape of what it overrides; only `tasks` may gain keys."""
+    if type(value) is not type(default) or (isinstance(value, list) and not all(isinstance(v, str) for v in value)):
+        raise ConfigError(f"adapter {name}: option {where!r} must be a {type(default).__name__} like the default")
+    if isinstance(default, dict):
+        for key, item in value.items():
+            if key not in default and where != "tasks":
+                raise ConfigError(f"adapter {name}: unknown option {where}.{key}; known: {', '.join(default)}")
+            _check_option(f"{where}.{key}", default.get(key, next(iter(default.values()))), item)
 
 
 def vocabulary(options: dict[str, Any] | None = None) -> VendorVocabulary:

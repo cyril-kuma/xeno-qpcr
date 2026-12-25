@@ -110,8 +110,9 @@ def _dispatch(args: argparse.Namespace, parser: argparse.ArgumentParser, argv: l
     elif args.command == "plan":
         from ..config.plan_compile import compile_plan
         from ..layout.generate import expand
+        from .pipeline import load
 
-        report, warnings = compile_plan(Path(args.plan_file), Path(args.out), expand_layout=expand)
+        report, warnings = compile_plan(Path(args.plan_file), Path(args.out), expand_layout=expand, load=load)
         for warning in warnings:
             print(json.dumps({"level": "warning", "message": warning}) if args.log_json
                   else f"{CLI_NAME}: warning: {warning}", file=sys.stderr)

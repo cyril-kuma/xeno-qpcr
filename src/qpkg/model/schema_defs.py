@@ -436,6 +436,21 @@ def _layout() -> dict[str, Any]:
             "slot": _INT,
         },
     }
+    counts = {"type": "object", "additionalProperties": _INT}
+    block = {
+        "type": "object",
+        "required": ["target_id"],
+        "additionalProperties": False,
+        "properties": {"target_id": _ID, "row": _INT, "col": _INT, "companions": {"type": "array", "items": _ID}},
+    }
+    params = {
+        "type": "object",
+        "additionalProperties": False,
+        "properties": {"targets": {"type": "array", "items": block}, "block_width": _INT, "sample_slots": _INT,
+                       "replicates": {"type": "integer", "minimum": 1},
+                       "standards": {"type": "array", "items": _NUM}, "standard_replicates": _INT,
+                       "controls": counts},
+    }
     return _schema("layout", ["layout_id", "rows", "cols", "wells"], {
         "schema": {"const": sid("layout")},
         "layout_id": _ID,
@@ -445,13 +460,13 @@ def _layout() -> dict[str, Any]:
             "type": "object",
             "required": ["kind"],
             "properties": {"kind": {"enum": ["target_blocks", "target_rows", "multiplex_wells", "custom"]},
-                           "params": {"type": "object"}},
+                           "params": params},
         },
         "wells": {"type": "array", "items": well},
         "slots": {"type": "array", "items": {
             "type": "object", "required": ["slot", "wells"],
             "properties": {"slot": _INT, "wells": _STRS}}},
-        "expected_controls": {"type": "object"},
+        "expected_controls": {"type": "object", "additionalProperties": counts},
     }, additional=False)
 
 

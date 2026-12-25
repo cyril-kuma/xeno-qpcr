@@ -46,7 +46,62 @@
           ]
         },
         "params": {
-          "type": "object"
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "targets": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "target_id"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "target_id": {
+                    "$ref": "#/$defs/id"
+                  },
+                  "row": {
+                    "type": "integer"
+                  },
+                  "col": {
+                    "type": "integer"
+                  },
+                  "companions": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/id"
+                    }
+                  }
+                }
+              }
+            },
+            "block_width": {
+              "type": "integer"
+            },
+            "sample_slots": {
+              "type": "integer"
+            },
+            "replicates": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "standards": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              }
+            },
+            "standard_replicates": {
+              "type": "integer"
+            },
+            "controls": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "integer"
+              }
+            }
+          }
         }
       }
     },
@@ -122,7 +177,13 @@
       }
     },
     "expected_controls": {
-      "type": "object"
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": {
+          "type": "integer"
+        }
+      }
     }
   },
   "$defs": {

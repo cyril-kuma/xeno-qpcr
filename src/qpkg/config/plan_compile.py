@@ -5,6 +5,8 @@ from __future__ import annotations
 import csv
 import hashlib
 import json
+import shutil
+import tempfile
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -178,10 +180,12 @@ def _assignment(plan: dict) -> list[dict]:
     for plate in plan["plates"]:
         for sample in plate.get("slots", []):
             on.setdefault(sample, []).append(plate["plate_id"])
-    ambiguous = sorted(s for s, plates in on.items() if len(plates) > 1 and primary.get(s) not in plates)
-    if ambiguous:
-        raise ConfigError([f"plan design.primary: sample {s} is on several plates and needs a primary plate"
-                           for s in ambiguous])
+    problems = [f"plan design.primary: sample {s} is not on plate {p}"
+                for s, p in primary.items() if p not in on.get(s, [])]
+    problems += [f"plan design.primary: sample {s} is on several plates and needs a primary plate"
+                 for s, plates in sorted(on.items()) if len(plates) > 1 and s not in primary]
+    if problems:
+        raise ConfigError(problems)
     rows = []
     for plate in plan["plates"]:
         for slot, sample in enumerate(plate.get("slots", []), start=1):
@@ -205,10 +209,12 @@ def _write_csv(path: Path, columns: list[str], rows: list[dict]) -> None:
         writer.writerows(rows)
 
 
-def compile_plan(plan_path: Path, out_dir: Path, *, expand_layout: Callable) -> tuple[dict, list[str]]:
+def compile_plan(plan_path: Path, out_dir: Path, *, expand_layout: Callable,
+                 load: Callable) -> tuple[dict, list[str]]:
     """Write the config set of a neutral plan into `out_dir`; returns the compile report and the warnings.
 
-    `expand_layout` is `layout.generate.expand`, passed in because `config` sits below `layout`.
+    `expand_layout` is `layout.generate.expand` and `load` is what `validate` runs; both are passed in because
+    `config` sits below them. Nothing reaches `out_dir` unless the compiled set loads.
     """
     try:
         raw = Path(plan_path).read_bytes()
@@ -220,6 +226,9 @@ def compile_plan(plan_path: Path, out_dir: Path, *, expand_layout: Callable) -> 
         raise ConfigError(errors)
     defaults = yaml.safe_load(DEFAULTS_FILE.read_text(encoding="utf-8"))
     values = _Values(defaults)
+    levels = plan["standards"].get("levels", len(plan["standards"]["copies"]))
+    if levels != len(plan["standards"]["copies"]):
+        raise ConfigError(f"plan standards: levels is {levels} but copies lists {len(plan['standards']['copies'])}")
     out = Path(out_dir)
     profile = plan["instrument_profile"]
     kinds = {a["role"] for a in plan["assays"]}
@@ -251,7 +260,7 @@ def compile_plan(plan_path: Path, out_dir: Path, *, expand_layout: Callable) -> 
     layouts = {}
     for shape, layout_id in ids.items():
         try:
-            layout = expand_layout(_layout(plan, values, layout_id, *shape))
+            layout = expand_layout(_layout(plan, values, layout_id, *shape), {a["id"] for a in internal})
         except ConfigError as exc:
             using = ", ".join(p["plate_id"] for p, own in zip(plan["plates"], shapes, strict=True) if own == shape)
             raise ConfigError([f"plan plate(s) {using}: {v}" for v in exc.violations]) from exc
@@ -278,17 +287,6 @@ def compile_plan(plan_path: Path, out_dir: Path, *, expand_layout: Callable) -> 
     plates = [{"plate_id": p["plate_id"], "plate_class": p["class"], "layout": ids[shape],
                "source_file": p["file"], "adapter": adapter} for p, shape in zip(plan["plates"], shapes, strict=True)]
     samples = [{"sample_id": s, "sample_kind": "specimen"} for s in sorted({row["sample"] for row in assignment})]
-    written_rows = [*(("layout", doc, ref) for ref, doc in layouts.items()),
-                    *(("plate", row, f"plates.csv plate {row['plate_id']}") for row in plates),
-                    *(("sample", row, "samples.csv") for row in samples),
-                    *(("assignment", row, "assignment.csv") for row in assignment)]
-    for schema, instance, where in (("experiment", experiment, "experiment.yaml"), ("rules", rules, "rules.yaml"),
-                                    ("instrument", instrument, instrument_ref),
-                                    ("assay", {"assay_id": "assay", "targets": targets}, "assays/assay.yaml"),
-                                    *written_rows):
-        errors += schema_errors(schema, instance, where)
-    if errors:
-        raise ConfigError(errors)
     report = {
         "plan_sha256": hashlib.sha256(raw).hexdigest(),
         "plan_version": plan["plan_version"],
@@ -300,15 +298,19 @@ def compile_plan(plan_path: Path, out_dir: Path, *, expand_layout: Callable) -> 
     if problems:
         raise ConfigError(problems)
 
-    out.mkdir(parents=True, exist_ok=True)
-    _write_yaml(out / "experiment.yaml", experiment)
-    _write_yaml(out / instrument_ref, instrument)
-    _write_yaml(out / "assays/assay.yaml", {"assay_id": "assay", "targets": targets})
-    for ref, layout in layouts.items():
-        _write_yaml(out / ref, layout)
-    _write_yaml(out / "rules.yaml", rules)
-    _write_csv(out / "plates.csv", PLATE_COLUMNS, plates)
-    _write_csv(out / "samples.csv", ["sample_id", "sample_kind"], samples)
-    _write_csv(out / "assignment.csv", ASSIGNMENT_COLUMNS, assignment)
-    (out / "plan_compile_report.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    with tempfile.TemporaryDirectory() as tmp:
+        staged = Path(tmp) / "config"
+        staged.mkdir()
+        _write_yaml(staged / "experiment.yaml", experiment)
+        _write_yaml(staged / instrument_ref, instrument)
+        _write_yaml(staged / "assays/assay.yaml", {"assay_id": "assay", "targets": targets})
+        for ref, layout in layouts.items():
+            _write_yaml(staged / ref, layout)
+        _write_yaml(staged / "rules.yaml", rules)
+        _write_csv(staged / "plates.csv", PLATE_COLUMNS, plates)
+        _write_csv(staged / "samples.csv", ["sample_id", "sample_kind"], samples)
+        _write_csv(staged / "assignment.csv", ASSIGNMENT_COLUMNS, assignment)
+        (staged / "plan_compile_report.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+        load(staged / "experiment.yaml")
+        shutil.copytree(staged, out, dirs_exist_ok=True)
     return report, warnings

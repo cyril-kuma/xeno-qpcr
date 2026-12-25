@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Collection
 from typing import Any, NamedTuple
 
 import pandas as pd
@@ -81,8 +82,11 @@ def reconcile(obs: Observations, design: WellDesign, policy: ReconcilePolicy) ->
 
 
 def reconcile_specimens(samples: list[str], assignment: pd.DataFrame, design: pd.DataFrame,
-                        id_rule: str = "exact") -> list[dict[str, Any]]:
-    """Both directions: every listed specimen has wells, every sample well belongs to a listed specimen."""
+                        id_rule: str = "exact", non_specimens: Collection[str] = ()) -> list[dict[str, Any]]:
+    """Both directions: every listed specimen has wells, every sample well belongs to a listed sample.
+
+    A listed sample in `non_specimens` needs no wells.
+    """
     wells = design[design["role"] == "sample"]
     listed_ids = _ids(samples, id_rule)
     assigned_ids = _ids(list(assignment["sample"]), id_rule)
@@ -96,6 +100,8 @@ def reconcile_specimens(samples: list[str], assignment: pd.DataFrame, design: pd
         mine = per.get(key)
         n_wells = 0 if mine is None else len(mine.drop_duplicates(["plate_id", "well"]))
         status = "unlisted" if key not in listed else ("matched" if n_wells else "no_wells")
+        if status == "no_wells" and listed[key] in non_specimens:
+            continue
         rows.append(dict(sample_id=listed.get(key) or spelled[key], status=status, listed=key in listed,
                          assigned=key in assigned_keys, n_wells=n_wells,
                          n_plates=0 if mine is None else mine["plate_id"].nunique()))

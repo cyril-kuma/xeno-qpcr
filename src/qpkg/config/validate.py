@@ -6,6 +6,7 @@ import re
 from collections import Counter
 from collections.abc import Callable
 
+from ..model.ids import RULES
 from ..model.states import CHECK_IDS
 from ..model.types import Experiment
 
@@ -130,33 +131,31 @@ def registered_checks(exp: Experiment) -> list[str]:
 def assignment(exp: Experiment) -> list[str]:
     if exp.assignment is None or not {"sample", "plate"} <= set(exp.assignment.columns):
         return []
-    layouts = {p.plate_id: exp.layouts.get(p.layout) for p in exp.plates}
-    out = []
-    for row in exp.assignment.to_dict("records"):
-        plate, slot = row["plate"], row.get("slot")
-        if plate not in layouts:
-            out.append(f"assignment: unknown plate {plate} for sample {row['sample']}")
-            continue
-        layout = layouts[plate]
-        listed = row.get("wells")
-        if layout is None or slot is None or slot != slot or (isinstance(listed, str) and listed.strip()):
-            continue
-        slots = {e["slot"] for e in layout["wells"] if "slot" in e} | {s["slot"] for s in layout.get("slots", [])}
-        if slot not in slots:
-            out.append(f"assignment: plate {plate}: slot {slot} of sample {row['sample']} is out of range for layout "
-                       f"{layout['layout_id']} ({len(slots)} sample slots)")
+    plates = {p.plate_id for p in exp.plates}
+    rows = exp.assignment.to_dict("records")
+    primaries = {(r["sample"], r["plate"]) for r in rows if r.get("role") == "primary"}
+    out = [f"assignment: unknown plate {r['plate']} for sample {r['sample']}" for r in rows if r["plate"] not in plates]
+    out += [f"assignment: sample {r['sample']} on plate {r['plate']} replicates {r['replicate_of']}, "
+            "which has no primary row for it"
+            for r in rows if isinstance(r.get("replicate_of"), str) and r["replicate_of"]
+            and (r["sample"], r["replicate_of"]) not in primaries]
     return out
+
+
+def id_rule(exp: Experiment) -> list[str]:
+    rule = exp.doc.get("design", {}).get("id_rule", "exact")
+    return [] if rule in RULES else [f"design.id_rule: unknown id rule {rule!r}; known: {', '.join(RULES)}"]
 
 
 def overrides(exp: Experiment) -> list[str]:
     pairs = {(p.plate_id, e["target_id"]) for p in exp.plates for e in exp.layouts.get(p.layout, {}).get("wells", [])}
     return [f"override {o.get('override_id')}: no plate x target pair ({o.get('plate_id')}, {o.get('target_id')})"
-            for o in exp.overrides if isinstance(o, dict) and (o.get("plate_id"), o.get("target_id")) not in pairs]
+            for o in exp.overrides if (o.get("plate_id"), o.get("target_id")) not in pairs]
 
 
 VALIDATORS: tuple[Callable[[Experiment], list[str]], ...] = (
     unique_ids, targets_exist, plates_and_layouts, reporters, expectation_coverage, control_patterns_exclusive,
-    thresholds, ipc, registered_checks, assignment, overrides,
+    thresholds, ipc, registered_checks, assignment, id_rule, overrides,
 )
 
 
