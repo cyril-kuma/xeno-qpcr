@@ -69,18 +69,33 @@ gate:
   not_evaluable_as: fail
   rerun_list: true
 checks:
-  ntc_clean: &id001
+  ntc_clean:
     on_fail: withhold
     withholds:
     - this_target
-  extraction_blank_clean: *id001
-  positive_control: *id001
-  matrix_negative: *id001
+  extraction_blank_clean:
+    on_fail: withhold
+    withholds:
+    - this_target
+  positive_control:
+    on_fail: withhold
+    withholds:
+    - this_target
+  matrix_negative:
+    on_fail: withhold
+    withholds:
+    - this_target
   ipc_matrix_control:
     on_fail: review
     withholds: []
-  standards_complete: *id001
-  curve_fit: *id001
+  standards_complete:
+    on_fail: withhold
+    withholds:
+    - this_target
+  curve_fit:
+    on_fail: withhold
+    withholds:
+    - this_target
   replicate_dispersion:
     on_fail: review
     withholds: []

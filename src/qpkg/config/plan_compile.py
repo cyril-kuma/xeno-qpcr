@@ -70,6 +70,9 @@ class _Values:
                 source = name
         for role in self.plan["layout"]["controls_per_target"]:
             roles.setdefault(role, {"role": role})
+        for role in roles.values():
+            if role.get("task_hint") is None:
+                role.pop("task_hint", None)
         return self.record("control_roles", list(roles.values()), source)
 
     def control_cap(self, given: dict) -> float:
@@ -362,9 +365,14 @@ def _assignment(plan: dict) -> list[dict]:
     return rows
 
 
+class _NoAliasDumper(yaml.SafeDumper):
+    def ignore_aliases(self, data: Any) -> bool:
+        return True
+
+
 def _write_yaml(path: Path, doc: Any) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(yaml.safe_dump(doc, sort_keys=False, allow_unicode=True, width=120), encoding="utf-8")
+    path.write_text(yaml.dump(doc, Dumper=_NoAliasDumper, sort_keys=False, allow_unicode=True, width=120), encoding="utf-8")
 
 
 def _write_csv(path: Path, columns: list[str], rows: list[dict]) -> None:

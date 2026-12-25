@@ -198,7 +198,7 @@
           ]
         },
         "rerun_list": {
-          "type": "boolean"
+          "const": true
         }
       }
     },

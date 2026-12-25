@@ -332,6 +332,8 @@ MUTATIONS = {
                    thresholds={"positive_cq_max": 39})), "need a provenance"),
     "ipc": (_rules(lambda d: d["ipc"].pop("ipc_cq_max")), "need ipc_cq_max"),
     "registered_checks": (_rules(lambda d: d["qc"]["required_checks"].append("made_up")), "unknown check made_up"),
+    "consequences_agree": (_rules(lambda d: d["checks"]["ntc_clean"].update(on_fail="review")),
+                           "checks.ntc_clean.on_fail is review"),
     "assignment": (lambda r: _edit_csv(r / "assignment.csv", lambda f: f.assign(plate="Z99")), "unknown plate Z99"),
     "overrides": (lambda r: _add_override(r, "Z99"), "no plate x target pair"),
     "id_rule": (lambda r: _edit_yaml(r / "experiment.yaml", lambda d: d["design"].update(id_rule="fuzzy")),

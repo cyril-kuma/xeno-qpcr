@@ -429,7 +429,7 @@ def _rules() -> dict[str, Any]:
             "gate": {
                 "type": "object",
                 "additionalProperties": False,
-                "properties": {"not_evaluable_as": {"enum": ["fail", "pass"]}, "rerun_list": {"type": "boolean"}},
+                "properties": {"not_evaluable_as": {"enum": ["fail", "pass"]}, "rerun_list": {"const": True}},
             },
             "checks": {"type": "object", "additionalProperties": consequence},
             "expectations": {"type": "array", "items": {"$ref": "#/$defs/expectation"}},
@@ -524,6 +524,7 @@ def _plan() -> dict[str, Any]:
     pair = {"type": "array", "items": _NUM, "minItems": 2, "maxItems": 2}
     consequence = _rules()["properties"]["checks"]["additionalProperties"]
     role = _rules()["properties"]["control_roles"]["items"]
+    role = {**role, "properties": {**role["properties"], "task_hint": _NULLABLE_STR}}
     row = {"type": "object", "additionalProperties": False,
            "properties": {"verdict_code": _STR, "on_fail": {"enum": list(CONSEQUENCES)}, "corrective_action": _STR}}
     qc = _rules()["properties"]["qc"]["properties"]

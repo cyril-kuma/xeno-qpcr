@@ -44,9 +44,11 @@ to (`validate`).
 A lab with another plate or control set overrides the built-in block template in `layout.block_template` (cell
 positions and sample names, merged key by key) and may add control roles of its own. Control sample names default to
 `<role>_<target>`; the starter profile supplies the `NTC_`/`ExB_`/`Pos_`/`Neg_Ctl` set. A control role that no required
-check reads is warned about. `rules.low_level_cq_min_exclusive: null` switches a profile's low-level tier off.
-`plate_failure_consequence` is `withhold_calls_for_plate_target`, `review` or `none`; per-check `checks` entries
-(the plan's or the profile's) win over it.
+check reads is warned about. `task_hint: null` in a plan's `control_roles` drops that role's instrument task check. `rules.low_level_cq_min_exclusive: null` switches a profile's low-level tier off.
+`plate_failure_consequence` is `withhold_calls_for_plate_target`, `review` or `none`; per-check `checks` entries and
+`expectation_rows` with an `on_fail` (the plan's or the profile's) win over it. A check and the analyte rows it evaluates
+(for `ipc_matrix_control`, the `negative_matrix` x `internal_control` row) must state the same `on_fail`, or the plan is
+rejected; `curve_fit` and `replicate_dispersion` evaluate no row.
 
 Examples: `examples/generic-detection` and the worked example `examples/plasmodium-18s-detection`.
 

@@ -26,6 +26,14 @@ def _template(overrides: dict[str, Any]) -> dict[str, Any]:
     return template
 
 
+def _sample_id(role: str, pattern: str, **fields: Any) -> str:
+    try:
+        return pattern.format(**fields)
+    except (AttributeError, IndexError, KeyError, TypeError, ValueError) as exc:
+        allowed = ", ".join(f"{{{field}}}" for field in fields)
+        raise ConfigError(f"block_template.names.{role}: {pattern!r} may use only {allowed}") from exc
+
+
 def _block(template: dict[str, Any], params: dict[str, Any], target: str) -> list[tuple[tuple[int, int], dict]]:
     """(relative position, entry) pairs of one target block."""
     names = template["names"]
@@ -35,7 +43,7 @@ def _block(template: dict[str, Any], params: dict[str, Any], target: str) -> lis
                           f"{len(template['standard_columns'])} replicates; asked for {len(levels)} x {reps}")
     out = []
     for level, (row, quantity) in enumerate(zip(template["standard_rows"], levels, strict=False), start=1):
-        name = names["standard"].format(target=target, level=level)
+        name = _sample_id("standard", names["standard"], target=target, level=level)
         for index, col in enumerate(template["standard_columns"][:reps], start=1):
             out.append(((row, col), dict(role="standard", sample_id=name, quantity=float(quantity),
                                          level_index=level, replicate_index=index)))
@@ -44,8 +52,8 @@ def _block(template: dict[str, Any], params: dict[str, Any], target: str) -> lis
         if cells is None or count > len(cells):
             raise ConfigError(f"the block template cannot hold {count} {role!r} control wells")
         for index, cell in enumerate(cells[:count], start=1):
-            name = names.get(role, role + "_{target}")
-            out.append((tuple(cell), dict(role=role, sample_id=name.format(target=target), replicate_index=index)))
+            name = _sample_id(role, names.get(role, role + "_{target}"), target=target)
+            out.append((tuple(cell), dict(role=role, sample_id=name, replicate_index=index)))
     width, slots, n = params["block_width"], params.get("sample_slots", 0), params.get("replicates", 1)
     cells = _sample_positions(template, width)
     if slots * n > len(cells):
@@ -92,10 +100,12 @@ def expand(layout: dict[str, Any], internal_controls: Collection[str] = ()) -> d
         anchor = targets[0] if kind == "multiplex_wells" else block
         origin = (anchor.get("row", 0), anchor.get("col", 0))
         name = anchor["target_id"] if kind == "multiplex_wells" else block["target_id"]
+        placed = (block["target_id"], *block.get("companions", []))
+        only_controls = kind != "multiplex_wells" and all(t in internal_controls for t in placed)
         for cell, entry in _block(template, params, name):
-            if kind != "multiplex_wells" and name in internal_controls and entry["role"] == "standard":
-                continue        # a block of its own for an internal control holds no standard series
-            for target in (block["target_id"], *block.get("companions", [])):
+            if only_controls and entry["role"] == "standard":
+                continue        # a block holding only internal controls has no standard series
+            for target in placed:
                 place(cell, origin, target, entry)
     for entry in layout.get("wells", []):
         wells[entry["well"], entry["target_id"]] = dict(entry)

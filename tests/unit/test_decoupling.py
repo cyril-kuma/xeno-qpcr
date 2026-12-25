@@ -206,6 +206,7 @@ def test_internal_control_in_its_own_block_needs_no_partner(tmp_path):
 def test_the_plan_spelling_of_a_role_reaches_every_override(tmp_path):
     def change(plan):
         plan["expectation_rows"] = {"NTC": {"analyte": {"on_fail": "review"}}}
+        plan["checks"] = {"ntc_clean": {"on_fail": "review", "withholds": []}}
         plan["layout"]["block_template"] = {"names": {"NTC": "blank_{target}"}}
         plan["control_roles"] = [{"role": "NTC", "pattern": "^blank_"}]
 
@@ -269,3 +270,91 @@ def test_two_letter_rows_lose_their_zero_padding():
 def test_unknown_profile_is_named(tmp_path, capsys):
     code, _, _ = _compile(tmp_path, _plan(lambda p: p.update(profile="nope")))
     assert code == 5 and "unknown profile 'nope'; known: starter" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("key, value", [
+    ("checks", {"ntc_clean": {"on_fail": "review", "withholds": []}}),
+    ("expectation_rows", {"ntc": {"analyte": {"on_fail": "review"}}}),
+])
+def test_a_consequence_stated_on_one_side_only_is_rejected(tmp_path, capsys, key, value):
+    code, out, _ = _compile(tmp_path, _plan(lambda p: p.update({key: value})))
+    assert code == 5 and not out.exists()
+    err = capsys.readouterr().err
+    assert "checks.ntc_clean" in err and "expectation_rows.ntc.analyte" in err
+
+
+def test_the_starter_profile_agrees_with_itself_without_a_plate_consequence(tmp_path):
+    def change(plan):
+        plan["instrument_profile"]["dyes"].append("Cy5")
+        plan["assays"].append({"id": "IC", "reporter": "Cy5", "chemistry": "intercalating_dye",
+                               "role": "internal_control", "block_col": 8, "scope": "per_sample"})
+        plan["rules"].update(ipc_cq_max=30, plate_failure_consequence="none")
+
+    code, _, rules = _compile(tmp_path, _plan(change))
+    assert code == 0
+    row = next(r for r in rules["expectations"]
+               if (r["role"], r["target_role"]) == ("negative_matrix", "internal_control"))
+    assert rules["checks"]["ipc_matrix_control"]["on_fail"] == row["on_fail"] == "review"
+    assert rules["checks"]["ntc_clean"]["on_fail"] == "none"
+
+
+def test_editing_one_check_in_the_rules_file_leaves_the_others(tmp_path):
+    _, out, _ = _compile(tmp_path, _plan())
+    checks = yaml.safe_load((out / "rules.yaml").read_text())["checks"]
+    checks["ntc_clean"]["withholds"].append("plate")
+    assert checks["positive_control"]["withholds"] == ["this_target"]
+
+
+def test_an_analyte_beside_an_internal_control_block_keeps_its_standards(tmp_path):
+    def change(plan):
+        plan["instrument_profile"]["dyes"].append("Cy5")
+        plan["assays"] = [plan["assays"][0],
+                          {"id": "IC", "reporter": "Cy5", "chemistry": "hydrolysis_probe", "role": "internal_control",
+                           "block_col": 0, "scope": "per_sample"}]
+        analyte = plan["assays"][0]
+        del analyte["block_col"]
+        analyte["multiplexed_with"] = "IC"
+        plan["rules"]["ipc_cq_max"] = 30
+
+    code, out, rules = _compile(tmp_path, _plan(change))
+    assert code == 0
+    assert "curve_fit" in rules["qc"]["required_checks"]
+    layout = yaml.safe_load(next((out / "layouts").glob("*.yaml")).read_text())
+    standards = [w for w in layout["wells"] if w["role"] == "standard"]
+    analyte = {w["well"]: w.get("quantity") for w in standards if w["target_id"] != "IC"}
+    control = {w["well"]: w.get("quantity") for w in standards if w["target_id"] == "IC"}
+    assert analyte and analyte.keys() == control.keys()
+    assert all(analyte.values()) and not any(control.values())
+
+
+@pytest.mark.parametrize("role, pattern", [
+    ("ntc", "{sample}"), ("ntc", "{level}"), ("ntc", "{}"), ("ntc", "{"), ("standard", "{target.x}"),
+])
+def test_a_sample_name_with_an_unknown_placeholder_names_the_key(tmp_path, capsys, role, pattern):
+    code, out, _ = _compile(tmp_path, _plan(lambda p: p["layout"].update(block_template={"names": {role: pattern}})))
+    assert code == 5 and not out.exists()
+    assert f"block_template.names.{role}" in capsys.readouterr().err
+
+
+def test_a_null_task_hint_drops_the_task_check(tmp_path):
+    def change(plan):
+        plan["control_roles"] = [{"role": "positive", "task_hint": None}]
+
+    code, _, rules = _compile(tmp_path, _plan(change))
+    assert code == 0
+    roles = {r["role"]: r for r in rules["control_roles"]}
+    assert "task_hint" not in roles["positive"] and roles["ntc"]["task_hint"] == "ntc"
+
+
+def test_a_row_naming_an_internal_control_target_is_not_held_to_the_analyte_check(tmp_path):
+    def change(plan):
+        plan["instrument_profile"]["dyes"].append("Cy5")
+        plan["assays"].append({"id": "IC", "reporter": "Cy5", "chemistry": "intercalating_dye",
+                               "role": "internal_control", "block_col": 8, "scope": "per_sample"})
+        plan["rules"]["ipc_cq_max"] = 30
+
+    code, out, rules = _compile(tmp_path, _plan(change))
+    rules["expectations"].append({"role": "ntc", "target_id": "IC", "outcome": "undetermined", "on_fail": "review",
+                                  "verdict_code": "FAIL_ntc_contamination"})
+    (out / "rules.yaml").write_text(yaml.safe_dump(rules))
+    assert code == 0 and run(["validate", str(out / "experiment.yaml")]) == 0

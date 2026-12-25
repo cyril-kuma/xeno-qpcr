@@ -397,7 +397,10 @@
             "type": "string"
           },
           "task_hint": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           }
         }
       }

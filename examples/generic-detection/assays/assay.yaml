@@ -4,7 +4,7 @@ targets:
   reporter: FAM
   chemistry: hydrolysis_probe
   target_role: analyte
-  standards: &id001
+  standards:
     levels:
     - 39200000.0
     - 3920000.0
@@ -18,7 +18,16 @@ targets:
   reporter: VIC
   chemistry: hydrolysis_probe
   target_role: analyte
-  standards: *id001
+  standards:
+    levels:
+    - 39200000.0
+    - 3920000.0
+    - 392000.0
+    - 39200.0
+    - 3920.0
+    - 392.0
+    replicates: 2
+    dilution_factor: 10
 - target_id: IPC
   reporter: Cy5
   chemistry: hydrolysis_probe

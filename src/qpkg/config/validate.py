@@ -140,6 +140,24 @@ def registered_checks(exp: Experiment) -> list[str]:
     return out
 
 
+def consequences_agree(exp: Experiment) -> list[str]:
+    """A check and the expectation rows it evaluates state one consequence."""
+    kinds = {t.target_id: t.target_role for t in exp.targets}
+    out = []
+    for check, (role, internal) in CHECK_NEEDS.items():
+        if check in ("curve_fit", "replicate_dispersion") or check not in exp.rules["checks"]:
+            continue
+        stated = exp.rules["checks"][check]["on_fail"]
+        for row in exp.rules["expectations"]:
+            kind = kinds.get(row.get("target_id"), row.get("target_role"))
+            mine = row["role"] == role and (kind == "internal_control") == internal
+            if mine and row.get("on_fail", stated) != stated:
+                out.append(f"rules: checks.{check}.on_fail is {stated} but expectation row {role} x {kind} says "
+                           f"{row['on_fail']}; state the same on_fail in checks.{check} and "
+                           f"expectation_rows.{role}.{kind}")
+    return out
+
+
 def required_checks_coverable(exp: Experiment) -> list[str]:
     """Every required check has its control wells on every plate x target it applies to, and its limits."""
     qc = exp.rules["qc"]
@@ -214,7 +232,8 @@ def overrides(exp: Experiment) -> list[str]:
 
 VALIDATORS: tuple[Callable[[Experiment], list[str]], ...] = (
     unique_ids, targets_exist, plates_and_layouts, reporters, expectation_coverage, control_patterns_exclusive,
-    thresholds, ipc, registered_checks, required_checks_coverable, assignment, id_rule, overrides,
+    thresholds, ipc, registered_checks, consequences_agree,
+    required_checks_coverable, assignment, id_rule, overrides,
 )
 
 
