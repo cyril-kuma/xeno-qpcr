@@ -150,7 +150,7 @@ def consequences_agree(exp: Experiment) -> list[str]:
         stated = exp.rules["checks"][check]["on_fail"]
         for row in exp.rules["expectations"]:
             kind = kinds.get(row.get("target_id"), row.get("target_role"))
-            mine = row["role"] == role and (kind == "internal_control") == internal
+            mine = row["role"] == role and (kind == "*" or (kind == "internal_control") == internal)
             if mine and row.get("on_fail", stated) != stated:
                 out.append(f"rules: checks.{check}.on_fail is {stated} but expectation row {role} x {kind} says "
                            f"{row['on_fail']}; state the same on_fail in checks.{check} and "

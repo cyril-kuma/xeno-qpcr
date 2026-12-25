@@ -358,3 +358,19 @@ def test_a_row_naming_an_internal_control_target_is_not_held_to_the_analyte_chec
                                   "verdict_code": "FAIL_ntc_contamination"})
     (out / "rules.yaml").write_text(yaml.safe_dump(rules))
     assert code == 0 and run(["validate", str(out / "experiment.yaml")]) == 0
+
+
+def test_a_wildcard_row_is_held_to_the_internal_control_check_too(tmp_path, capsys):
+    def change(plan):
+        plan["instrument_profile"]["dyes"].append("Cy5")
+        plan["assays"].append({"id": "IC", "reporter": "Cy5", "chemistry": "intercalating_dye",
+                               "role": "internal_control", "block_col": 8, "scope": "per_sample"})
+        plan["rules"]["ipc_cq_max"] = 30
+
+    code, out, rules = _compile(tmp_path, _plan(change))
+    rules["expectations"] = [r for r in rules["expectations"] if r["role"] != "negative_matrix"]
+    rules["expectations"].append({"role": "negative_matrix", "target_role": "*", "outcome": "any",
+                                  "on_fail": "withhold", "verdict_code": "FAIL_matrix_negative"})
+    (out / "rules.yaml").write_text(yaml.safe_dump(rules))
+    assert code == 0 and run(["validate", str(out / "experiment.yaml")]) == 5
+    assert "checks.ipc_matrix_control.on_fail is review" in capsys.readouterr().err
