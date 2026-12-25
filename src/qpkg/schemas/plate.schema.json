@@ -15,12 +15,8 @@
       "$ref": "#/$defs/id"
     },
     "plate_class": {
-      "enum": [
-        "routine",
-        "validation",
-        "calibration",
-        "repeat"
-      ]
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]*$"
     },
     "layout": {
       "$ref": "#/$defs/id"
@@ -29,12 +25,8 @@
       "type": "string"
     },
     "adapter": {
-      "enum": [
-        "quantstudio_xlsx",
-        "rdml",
-        "rdes",
-        "generic_csv"
-      ]
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]*$"
     },
     "adapter_options": {
       "type": "object"

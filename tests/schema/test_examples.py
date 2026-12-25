@@ -15,7 +15,7 @@ EXAMPLES = sorted(p.parent for p in (Path(__file__).resolve().parents[2] / "exam
 
 
 def test_there_is_an_example():
-    assert [e.name for e in EXAMPLES] == ["generic-detection"]
+    assert [e.name for e in EXAMPLES] == ["generic-detection", "plasmodium-18s-detection"]
 
 
 @pytest.mark.parametrize("example", EXAMPLES, ids=lambda p: p.name)
@@ -31,9 +31,11 @@ def test_example_is_what_its_plan_compiles_to(example, tmp_path):
         assert committed.read_bytes() == fresh.read_bytes(), committed
 
 
-def test_generic_detection_ingests_its_synthetic_plates(tmp_path):
-    example = shutil.copytree(EXAMPLES[0], tmp_path / "example", ignore=shutil.ignore_patterns("config.local.yaml"))
-    load_tool(find_fixture_dir()).generate(tmp_path / "data", variants=["syn-generic"])
-    local = {"data_root": str(tmp_path / "data" / "syn-generic" / "plates")}
+@pytest.mark.parametrize("example, variant", list(zip(EXAMPLES, ["syn-generic", "syn-core"], strict=True)),
+                         ids=[e.name for e in EXAMPLES])
+def test_example_ingests_its_synthetic_plates(example, variant, tmp_path):
+    example = shutil.copytree(example, tmp_path / "example", ignore=shutil.ignore_patterns("config.local.yaml"))
+    load_tool(find_fixture_dir()).generate(tmp_path / "data", variants=[variant])
+    local = {"data_root": str(tmp_path / "data" / variant / "plates")}
     (example / "config.local.yaml").write_text(yaml.safe_dump(local))
     assert run(["--quiet", "ingest", str(example / "experiment.yaml"), "--out", str(tmp_path / "out")]) == 0

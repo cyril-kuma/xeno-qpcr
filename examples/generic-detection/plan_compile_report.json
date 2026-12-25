@@ -1,5 +1,5 @@
 {
-  "plan_sha256": "f33c2ca43328356ac876b6c1b81b6f68f3ed42bbeb3bb6409dc815da9dd2c980",
+  "plan_sha256": "2a89867657b46fa529c29d5d69cc4b71b98ebd5863dacc5903eb31c690175f52",
   "plan_version": "neutral-0.2",
   "values": [
     {
@@ -13,18 +13,23 @@
       "source": "default"
     },
     {
+      "key": "claim",
+      "value": {
+        "analyte_class": "nucleic_acid",
+        "sample_description": "synthetic_specimen",
+        "statement": "detection of targets A and B in synthetic specimens"
+      },
+      "source": "plan"
+    },
+    {
       "key": "experiment_id",
       "value": "compiled-plan",
       "source": "default"
     },
     {
-      "key": "claim",
-      "value": {
-        "analyte_class": "nucleic_acid",
-        "specimen_stage": "synthetic_specimen",
-        "statement": "detection of targets A and B in synthetic specimens"
-      },
-      "source": "plan"
+      "key": "omitted_checks",
+      "value": [],
+      "source": "derived"
     },
     {
       "key": "required_checks",
@@ -38,7 +43,7 @@
         "curve_fit",
         "replicate_dispersion"
       ],
-      "source": "default"
+      "source": "derived"
     },
     {
       "key": "checks",
@@ -67,6 +72,10 @@
             "this_target"
           ]
         },
+        "ipc_matrix_control": {
+          "on_fail": "review",
+          "withholds": []
+        },
         "standards_complete": {
           "on_fail": "withhold",
           "withholds": [
@@ -83,10 +92,6 @@
           "on_fail": "review",
           "withholds": []
         },
-        "ipc_matrix_control": {
-          "on_fail": "review",
-          "withholds": []
-        },
         "specificity": {
           "on_fail": "withhold",
           "withholds": [
@@ -94,86 +99,38 @@
           ]
         }
       },
-      "source": "default"
+      "source": "profile"
+    },
+    {
+      "key": "plate_failure_consequence",
+      "value": "withhold_calls_for_plate_target",
+      "source": "plan"
+    },
+    {
+      "key": "r2_min",
+      "value": 0.99,
+      "source": "plan"
+    },
+    {
+      "key": "slope_range",
+      "value": [
+        -3.58,
+        -3.1
+      ],
+      "source": "plan"
+    },
+    {
+      "key": "efficiency_range_pct",
+      "value": [
+        90,
+        110
+      ],
+      "source": "plan"
     },
     {
       "key": "curve_min_levels",
       "value": 5,
-      "source": "default"
-    },
-    {
-      "key": "ipc_provenance",
-      "value": "taken from the neutral plan",
-      "source": "default"
-    },
-    {
-      "key": "rules_revision",
-      "value": "r1",
-      "source": "default"
-    },
-    {
-      "key": "control_roles",
-      "value": [
-        {
-          "role": "ntc",
-          "rdes_type": "ntc",
-          "pattern": "^NTC_",
-          "task_hint": "ntc"
-        },
-        {
-          "role": "extraction_blank",
-          "rdes_type": "nac",
-          "pattern": "^ExB_",
-          "task_hint": "ntc"
-        },
-        {
-          "role": "standard",
-          "rdes_type": "std",
-          "pattern": "_STD_",
-          "task_hint": "standard"
-        },
-        {
-          "role": "positive",
-          "rdes_type": "pos",
-          "pattern": "^Pos_",
-          "task_hint": "positive control"
-        },
-        {
-          "role": "negative_matrix",
-          "rdes_type": "ntp",
-          "pattern": "^Neg_Ctl",
-          "task_hint": "negative"
-        },
-        {
-          "role": "sample",
-          "rdes_type": "unkn",
-          "task_hint": "unknown"
-        }
-      ],
-      "source": "default"
-    },
-    {
-      "key": "low_level_cq_min_exclusive",
-      "value": 38,
-      "source": "default"
-    },
-    {
-      "key": "replicate_policy",
-      "value": {
-        "positive_if": "any",
-        "max_sample_replicate_range_cq": 1.5
-      },
-      "source": "default"
-    },
-    {
-      "key": "calling_rules",
-      "value": [
-        "positive_cut",
-        "low_level_tier",
-        "ipc_protects_negatives",
-        "replicate_policy"
-      ],
-      "source": "default"
+      "source": "profile"
     },
     {
       "key": "standards_complete",
@@ -181,31 +138,84 @@
         "min_replicates_amplified": 1,
         "routine_levels_required": "all"
       },
-      "source": "default"
+      "source": "profile"
     },
     {
       "key": "max_std_replicate_range_cq",
       "value": 1.0,
-      "source": "default"
+      "source": "profile"
     },
     {
       "key": "control_amplification_cq_max",
       "value": 40,
+      "source": "derived"
+    },
+    {
+      "key": "replicate_policy",
+      "value": {
+        "positive_if": "any",
+        "max_sample_replicate_range_cq": 1.5
+      },
+      "source": "profile"
+    },
+    {
+      "key": "ipc_provenance",
+      "value": "taken from the neutral plan",
       "source": "default"
     },
     {
-      "key": "not_evaluable_as",
-      "value": "fail",
-      "source": "default"
+      "key": "low_level_cq_min_exclusive",
+      "value": 38,
+      "source": "profile"
+    },
+    {
+      "key": "control_roles",
+      "value": [
+        {
+          "role": "ntc",
+          "rdes_type": "ntc",
+          "task_hint": "ntc",
+          "pattern": "^NTC_"
+        },
+        {
+          "role": "extraction_blank",
+          "rdes_type": "nac",
+          "task_hint": "ntc",
+          "pattern": "^ExB_"
+        },
+        {
+          "role": "standard",
+          "rdes_type": "std",
+          "task_hint": "standard",
+          "pattern": "_STD_"
+        },
+        {
+          "role": "positive",
+          "rdes_type": "pos",
+          "task_hint": "positive control",
+          "pattern": "^Pos_"
+        },
+        {
+          "role": "negative_matrix",
+          "rdes_type": "ntp",
+          "task_hint": "negative",
+          "pattern": "^Neg_Ctl"
+        },
+        {
+          "role": "sample",
+          "rdes_type": "unkn",
+          "task_hint": "unknown"
+        }
+      ],
+      "source": "profile"
     },
     {
       "key": "expectation_rows.ntc.analyte",
       "value": {
         "verdict_code": "FAIL_ntc_contamination",
-        "on_fail": "withhold",
         "corrective_action": "Decontaminate, renew reagents and re-run the plate for this target."
       },
-      "source": "default"
+      "source": "profile"
     },
     {
       "key": "expectation_rows.ntc.internal_control",
@@ -213,16 +223,15 @@
         "verdict_code": "FAIL_ntc_contamination",
         "on_fail": "review"
       },
-      "source": "default"
+      "source": "profile"
     },
     {
       "key": "expectation_rows.extraction_blank.analyte",
       "value": {
         "verdict_code": "FAIL_extraction_contamination",
-        "on_fail": "withhold",
         "corrective_action": "Repeat the extraction batch and re-run."
       },
-      "source": "default"
+      "source": "profile"
     },
     {
       "key": "expectation_rows.extraction_blank.internal_control",
@@ -230,13 +239,12 @@
         "verdict_code": "FAIL_extraction_contamination",
         "on_fail": "review"
       },
-      "source": "default"
+      "source": "profile"
     },
     {
       "key": "expectation_rows.standard.analyte",
       "value": {
-        "verdict_code": "FAIL_standards_incomplete",
-        "on_fail": "withhold"
+        "verdict_code": "FAIL_standards_incomplete"
       },
       "source": "default"
     },
@@ -246,16 +254,15 @@
         "verdict_code": "FAIL_unexpected_amplification",
         "on_fail": "review"
       },
-      "source": "default"
+      "source": "profile"
     },
     {
       "key": "expectation_rows.positive.analyte",
       "value": {
         "verdict_code": "FAIL_positive_no_amplification",
-        "on_fail": "withhold",
         "corrective_action": "Check the positive-control material and re-run."
       },
-      "source": "default"
+      "source": "profile"
     },
     {
       "key": "positive_window",
@@ -263,7 +270,7 @@
         "center": "plate_median",
         "half_width_cq": 2.0
       },
-      "source": "default"
+      "source": "profile"
     },
     {
       "key": "expectation_rows.positive.internal_control",
@@ -271,16 +278,15 @@
         "verdict_code": "FAIL_unexpected_amplification",
         "on_fail": "review"
       },
-      "source": "default"
+      "source": "profile"
     },
     {
       "key": "expectation_rows.negative_matrix.analyte",
       "value": {
-        "verdict_code": "FAIL_host_cross_reactivity",
-        "on_fail": "withhold",
+        "verdict_code": "FAIL_matrix_negative_amplified",
         "corrective_action": "Investigate matrix cross-reactivity before re-running."
       },
-      "source": "default"
+      "source": "profile"
     },
     {
       "key": "expectation_rows.negative_matrix.internal_control",
@@ -289,7 +295,7 @@
         "on_fail": "review",
         "corrective_action": "Replace the matrix-control material."
       },
-      "source": "default"
+      "source": "profile"
     },
     {
       "key": "expectation_rows.sample.analyte",
@@ -308,6 +314,26 @@
       "source": "default"
     },
     {
+      "key": "rules_revision",
+      "value": "r1",
+      "source": "default"
+    },
+    {
+      "key": "calling_rules",
+      "value": [
+        "positive_cut",
+        "low_level_tier",
+        "ipc_protects_negatives",
+        "replicate_policy"
+      ],
+      "source": "derived"
+    },
+    {
+      "key": "not_evaluable_as",
+      "value": "fail",
+      "source": "default"
+    },
+    {
       "key": "export_dialect",
       "value": "quantstudio_xlsx_v1",
       "source": "plan"
@@ -322,5 +348,9 @@
     "plates.csv",
     "samples.csv",
     "assignment.csv"
-  ]
+  ],
+  "profile": {
+    "name": "starter",
+    "sha256": "c08eb8f858259069ae51795fee97ee630cecbf243937acd3a3dd23ce894f417d"
+  }
 }

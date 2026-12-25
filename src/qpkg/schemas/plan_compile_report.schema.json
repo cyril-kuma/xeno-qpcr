@@ -29,7 +29,9 @@
           "source": {
             "enum": [
               "plan",
-              "default"
+              "profile",
+              "default",
+              "derived"
             ]
           }
         }
@@ -39,6 +41,21 @@
       "type": "array",
       "items": {
         "type": "string"
+      }
+    },
+    "profile": {
+      "type": "object",
+      "required": [
+        "name",
+        "sha256"
+      ],
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "sha256": {
+          "type": "string"
+        }
       }
     }
   },

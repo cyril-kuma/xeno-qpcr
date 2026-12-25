@@ -1,0 +1,364 @@
+{
+  "plan_sha256": "7ca0b4e389547c04b4e105e9ddf7a480840109983319174b1b80d1b3090cc0c9",
+  "plan_version": "neutral-0.2",
+  "values": [
+    {
+      "key": "block_row.Pf",
+      "value": 0,
+      "source": "default"
+    },
+    {
+      "key": "block_row.Pm",
+      "value": 0,
+      "source": "default"
+    },
+    {
+      "key": "block_row.Po",
+      "value": 0,
+      "source": "default"
+    },
+    {
+      "key": "claim",
+      "value": {
+        "analyte_class": "Plasmodium 18S",
+        "sample_description": "synthetic Anopheles gambiae abdomen extracts",
+        "statement": "abdominal infection prevalence",
+        "excludes": [
+          "sporozoite rate"
+        ]
+      },
+      "source": "plan"
+    },
+    {
+      "key": "experiment_id",
+      "value": "compiled-plan",
+      "source": "default"
+    },
+    {
+      "key": "omitted_checks",
+      "value": [],
+      "source": "derived"
+    },
+    {
+      "key": "required_checks",
+      "value": [
+        "ntc_clean",
+        "extraction_blank_clean",
+        "positive_control",
+        "matrix_negative",
+        "ipc_matrix_control",
+        "standards_complete",
+        "curve_fit",
+        "replicate_dispersion"
+      ],
+      "source": "derived"
+    },
+    {
+      "key": "checks",
+      "value": {
+        "ntc_clean": {
+          "on_fail": "withhold",
+          "withholds": [
+            "this_target"
+          ]
+        },
+        "extraction_blank_clean": {
+          "on_fail": "withhold",
+          "withholds": [
+            "this_target"
+          ]
+        },
+        "positive_control": {
+          "on_fail": "withhold",
+          "withholds": [
+            "this_target"
+          ]
+        },
+        "matrix_negative": {
+          "on_fail": "withhold",
+          "withholds": [
+            "this_target"
+          ]
+        },
+        "ipc_matrix_control": {
+          "on_fail": "review",
+          "withholds": []
+        },
+        "standards_complete": {
+          "on_fail": "withhold",
+          "withholds": [
+            "this_target"
+          ]
+        },
+        "curve_fit": {
+          "on_fail": "withhold",
+          "withholds": [
+            "this_target"
+          ]
+        },
+        "replicate_dispersion": {
+          "on_fail": "review",
+          "withholds": []
+        },
+        "specificity": {
+          "on_fail": "withhold",
+          "withholds": [
+            "dependents"
+          ]
+        }
+      },
+      "source": "profile"
+    },
+    {
+      "key": "plate_failure_consequence",
+      "value": "withhold_calls_for_plate_target",
+      "source": "plan"
+    },
+    {
+      "key": "r2_min",
+      "value": 0.99,
+      "source": "plan"
+    },
+    {
+      "key": "slope_range",
+      "value": [
+        -3.58,
+        -3.1
+      ],
+      "source": "plan"
+    },
+    {
+      "key": "efficiency_range_pct",
+      "value": [
+        90,
+        110
+      ],
+      "source": "plan"
+    },
+    {
+      "key": "curve_min_levels",
+      "value": 5,
+      "source": "plan"
+    },
+    {
+      "key": "standards_complete",
+      "value": {
+        "min_replicates_amplified": 1,
+        "routine_levels_required": "all"
+      },
+      "source": "plan"
+    },
+    {
+      "key": "max_std_replicate_range_cq",
+      "value": 1.0,
+      "source": "plan"
+    },
+    {
+      "key": "control_amplification_cq_max",
+      "value": 40,
+      "source": "derived"
+    },
+    {
+      "key": "replicate_policy",
+      "value": {
+        "positive_if": "any",
+        "max_sample_replicate_range_cq": 1.5
+      },
+      "source": "plan"
+    },
+    {
+      "key": "ipc_provenance",
+      "value": "taken from the neutral plan",
+      "source": "default"
+    },
+    {
+      "key": "low_level_cq_min_exclusive",
+      "value": 38,
+      "source": "plan"
+    },
+    {
+      "key": "control_roles",
+      "value": [
+        {
+          "role": "ntc",
+          "rdes_type": "ntc",
+          "task_hint": "ntc",
+          "pattern": "^NTC_"
+        },
+        {
+          "role": "extraction_blank",
+          "rdes_type": "nac",
+          "task_hint": "ntc",
+          "pattern": "^ExB_"
+        },
+        {
+          "role": "standard",
+          "rdes_type": "std",
+          "task_hint": "standard",
+          "pattern": "_STD_"
+        },
+        {
+          "role": "positive",
+          "rdes_type": "pos",
+          "task_hint": "positive control",
+          "pattern": "^Pos_"
+        },
+        {
+          "role": "negative_matrix",
+          "rdes_type": "ntp",
+          "task_hint": "negative",
+          "pattern": "^Neg_Ctl"
+        },
+        {
+          "role": "sample",
+          "rdes_type": "unkn",
+          "task_hint": "unknown"
+        }
+      ],
+      "source": "profile"
+    },
+    {
+      "key": "expectation_rows.ntc.analyte",
+      "value": {
+        "verdict_code": "FAIL_ntc_contamination",
+        "corrective_action": "Decontaminate, renew reagents and re-run the plate for this target."
+      },
+      "source": "profile"
+    },
+    {
+      "key": "expectation_rows.ntc.internal_control",
+      "value": {
+        "verdict_code": "FAIL_ntc_contamination",
+        "on_fail": "review"
+      },
+      "source": "profile"
+    },
+    {
+      "key": "expectation_rows.extraction_blank.analyte",
+      "value": {
+        "verdict_code": "FAIL_extraction_contamination",
+        "corrective_action": "Repeat the extraction batch and re-run."
+      },
+      "source": "profile"
+    },
+    {
+      "key": "expectation_rows.extraction_blank.internal_control",
+      "value": {
+        "verdict_code": "FAIL_extraction_contamination",
+        "on_fail": "review"
+      },
+      "source": "profile"
+    },
+    {
+      "key": "expectation_rows.standard.analyte",
+      "value": {
+        "verdict_code": "FAIL_standards_incomplete"
+      },
+      "source": "default"
+    },
+    {
+      "key": "expectation_rows.standard.internal_control",
+      "value": {
+        "verdict_code": "FAIL_unexpected_amplification",
+        "on_fail": "review"
+      },
+      "source": "profile"
+    },
+    {
+      "key": "expectation_rows.positive.analyte",
+      "value": {
+        "verdict_code": "FAIL_positive_no_amplification",
+        "corrective_action": "Check the positive-control material and re-run."
+      },
+      "source": "profile"
+    },
+    {
+      "key": "positive_window",
+      "value": {
+        "center": "plate_median",
+        "half_width_cq": 2.0
+      },
+      "source": "plan"
+    },
+    {
+      "key": "expectation_rows.positive.internal_control",
+      "value": {
+        "verdict_code": "FAIL_unexpected_amplification",
+        "on_fail": "review"
+      },
+      "source": "profile"
+    },
+    {
+      "key": "expectation_rows.negative_matrix.analyte",
+      "value": {
+        "verdict_code": "FAIL_host_cross_reactivity",
+        "corrective_action": "Investigate matrix cross-reactivity before re-running."
+      },
+      "source": "plan"
+    },
+    {
+      "key": "expectation_rows.negative_matrix.internal_control",
+      "value": {
+        "verdict_code": "FAIL_ipc_matrix_control",
+        "on_fail": "review",
+        "corrective_action": "Replace the matrix-control material."
+      },
+      "source": "profile"
+    },
+    {
+      "key": "expectation_rows.sample.analyte",
+      "value": {
+        "verdict_code": "INFO_sample",
+        "on_fail": "review"
+      },
+      "source": "default"
+    },
+    {
+      "key": "expectation_rows.sample.internal_control",
+      "value": {
+        "verdict_code": "INFO_sample_ipc",
+        "on_fail": "review"
+      },
+      "source": "default"
+    },
+    {
+      "key": "rules_revision",
+      "value": "r1",
+      "source": "default"
+    },
+    {
+      "key": "calling_rules",
+      "value": [
+        "positive_cut",
+        "low_level_tier",
+        "ipc_protects_negatives",
+        "replicate_policy"
+      ],
+      "source": "derived"
+    },
+    {
+      "key": "not_evaluable_as",
+      "value": "fail",
+      "source": "default"
+    },
+    {
+      "key": "export_dialect",
+      "value": "quantstudio_xlsx_v1",
+      "source": "plan"
+    }
+  ],
+  "files": [
+    "experiment.yaml",
+    "instruments/generic_96.yaml",
+    "assays/assay.yaml",
+    "layouts/blocks_12x1.yaml",
+    "rules.yaml",
+    "plates.csv",
+    "samples.csv",
+    "assignment.csv"
+  ],
+  "profile": {
+    "name": "starter",
+    "sha256": "c08eb8f858259069ae51795fee97ee630cecbf243937acd3a3dd23ce894f417d"
+  }
+}

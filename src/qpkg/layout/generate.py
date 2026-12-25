@@ -19,6 +19,13 @@ def _sample_positions(template: dict[str, Any], width: int) -> list[tuple[int, i
     return cells
 
 
+def _template(overrides: dict[str, Any]) -> dict[str, Any]:
+    template = block_template()
+    for key, value in overrides.items():
+        template[key] = {**template[key], **value} if isinstance(value, dict) else value
+    return template
+
+
 def _block(template: dict[str, Any], params: dict[str, Any], target: str) -> list[tuple[tuple[int, int], dict]]:
     """(relative position, entry) pairs of one target block."""
     names = template["names"]
@@ -37,8 +44,8 @@ def _block(template: dict[str, Any], params: dict[str, Any], target: str) -> lis
         if cells is None or count > len(cells):
             raise ConfigError(f"the block template cannot hold {count} {role!r} control wells")
         for index, cell in enumerate(cells[:count], start=1):
-            out.append((tuple(cell), dict(role=role, sample_id=names[role].format(target=target),
-                                          replicate_index=index)))
+            name = names.get(role, role + "_{target}")
+            out.append((tuple(cell), dict(role=role, sample_id=name.format(target=target), replicate_index=index)))
     width, slots, n = params["block_width"], params.get("sample_slots", 0), params.get("replicates", 1)
     cells = _sample_positions(template, width)
     if slots * n > len(cells):
@@ -62,7 +69,7 @@ def expand(layout: dict[str, Any], internal_controls: Collection[str] = ()) -> d
     kind, params = generator["kind"], generator.get("params", {})
     if not params.get("targets") or "block_width" not in params:
         raise ConfigError(f"layout {layout.get('layout_id')}: generator needs targets and block_width")
-    template = block_template()
+    template = _template(params.get("template", {}))
     targets = params["targets"]
     wells: dict[tuple[str, str], dict[str, Any]] = {}
 
@@ -86,6 +93,8 @@ def expand(layout: dict[str, Any], internal_controls: Collection[str] = ()) -> d
         origin = (anchor.get("row", 0), anchor.get("col", 0))
         name = anchor["target_id"] if kind == "multiplex_wells" else block["target_id"]
         for cell, entry in _block(template, params, name):
+            if name in internal_controls and entry["role"] == "standard":
+                continue        # a block of its own for an internal control holds no standard series
             for target in (block["target_id"], *block.get("companions", [])):
                 place(cell, origin, target, entry)
     for entry in layout.get("wells", []):

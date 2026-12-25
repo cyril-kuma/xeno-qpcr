@@ -216,8 +216,11 @@ def test_T_MANIFEST_validates_and_hashes(tmp_path):
 @converted("T-384", 1)
 def test_T_384_layout_validates(tmp_path):
     from qpkg.layout.compile import compile_layout
+    from qpkg.layout.registry import get_layout
 
-    wells = compile_layout("384_quadrant", plate="Q01", assignment=None)
+    layout = get_layout("384_quadrant")                                      # presets hold geometry only
+    layout["generator"]["params"].update(standards=[1e5, 1e4, 1e3, 1e2, 1e1, 1e0], standard_replicates=2)
+    wells = compile_layout(layout, plate="Q01", assignment=None)
     assert set(wells.well) <= {f"{r}{c}" for r in "ABCDEFGHIJKLMNOP" for c in range(1, 25)}
     assert {"ntc", "extraction_blank", "standard", "positive", "negative_matrix", "sample"} <= set(wells.role)
     assert set(wells.target_id) >= {"T1", "T2", "T3", "T4"}                  # every quadrant carries its own controls

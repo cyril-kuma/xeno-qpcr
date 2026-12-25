@@ -1,0 +1,11 @@
+instrument_id: generic_96
+plate_rows: 8
+plate_cols: 12
+dyes:
+- FAM
+- VIC
+- NED
+- Cy5
+passive_reference: ROX
+export_dialect: quantstudio_xlsx_v1
+n_cycles: 45

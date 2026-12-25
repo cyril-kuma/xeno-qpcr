@@ -16,17 +16,13 @@
     },
     "plate_rows": {
       "type": "integer",
-      "enum": [
-        8,
-        16
-      ]
+      "minimum": 1,
+      "maximum": 32
     },
     "plate_cols": {
       "type": "integer",
-      "enum": [
-        12,
-        24
-      ]
+      "minimum": 1,
+      "maximum": 48
     },
     "dyes": {
       "type": "array",

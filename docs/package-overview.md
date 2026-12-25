@@ -16,7 +16,7 @@ positive or negative calls, only `withheld` ones and a re-run list. This reposit
 | `qpkg plan compile`: neutral plan (`neutral-0.1` / `0.2`) to a config set, defaults reported | `report`, `export`, `import`, `compare-legacy`, `miqe` (Phase 3) |
 | `qpkg ingest`: QuantStudio xlsx to validated observations, wells, audit, reconciliation and `run_manifest.json` | plugin discovery, `generic_csv` |
 | `qpkg schema emit` / `check`; `qpkg fixture generate` / `verify` | |
-| `examples/generic-detection`: a neutral two-target config set | |
+| `examples/`: a neutral two-target config set and one worked study example | |
 
 In `tests/regression`, converted tests carry `@converted`; the rest are strict xfails naming their phase.
 
@@ -27,6 +27,26 @@ resolved-config hash. The export dialect (sheet, column headers, status vocabula
 `src/qpkg/io/adapters/quantstudio_xlsx.yaml`, overridable per plate through `plates.csv` `adapter_options`. The status
 column is read twice, the second time straight from the worksheet XML, and any difference aborts (exit 2). A plate-map
 or specimen mismatch writes the reconciliation table and the manifest, no observations, and exits 6.
+
+## Acceptance values: none in the engine
+
+The plan states the assay's acceptance values and consequences, or names the shipped profile
+`"profile": "starter"` (`src/qpkg/config/profile_starter.yaml`: example values, to be confirmed per assay); a key
+the plan states wins. `plan_compile_report.json` marks each value `plan`, `profile`, `default` (names, roles and
+verdict codes only) or `derived`, and records the profile's sha256. A value that a required check needs and nobody
+states is an error naming the key. Without a low-level limit there is no low-level tier; without `standards` there
+are no standard wells, curve checks or dispersion check.
+
+Required checks are derived from the control wells the layouts hold, with a warning for each one left out. A check
+listed in `required_checks`, or held for only some targets, must have its wells for every plate x target it applies
+to (`validate`).
+
+A lab with another plate or control set overrides the built-in block template in `layout.block_template` (cell
+positions and sample names, merged key by key) and may add control roles of its own.
+`plate_failure_consequence` is `withhold_calls_for_plate_target`, `review` or `none`; per-check `checks` entries
+(the plan's or the profile's) win over it.
+
+Examples: `examples/generic-detection` and the worked example `examples/plasmodium-18s-detection`.
 
 ## Layout
 
@@ -90,8 +110,7 @@ The design document is not edited; these are recorded for its next revision.
   the registered check ids live in `model`.
 - The well table gains `slot`; the manifest's `git_dirty` is nullable (unknown outside a git checkout); `start_run`
   takes no `rules` argument, since the experiment carries them.
-- `qc.well_state` reads the QuantStudio vocabulary when called without one (the T-S04 unit test does), although 3.2
-  allows `qc` only the types of `io`.
+- `qc.well_state` takes the adapter's vocabulary; it has no vendor fallback.
 - `generic_csv` and plugin discovery have no phase in section 9 and are not built; they are tagged Phase 3.
 - 7.1 says every command accepts `--out`; `validate` writes nothing and takes none.
 

@@ -7,7 +7,6 @@
     "plan_version",
     "instrument_profile",
     "assays",
-    "standards",
     "layout",
     "control_expectations",
     "rules",
@@ -30,17 +29,13 @@
         },
         "plate_rows": {
           "type": "integer",
-          "enum": [
-            8,
-            16
-          ]
+          "minimum": 1,
+          "maximum": 32
         },
         "plate_cols": {
           "type": "integer",
-          "enum": [
-            12,
-            24
-          ]
+          "minimum": 1,
+          "maximum": 48
         },
         "dyes": {
           "type": "array",
@@ -188,6 +183,9 @@
         "sample_replicates_per_target": {
           "type": "integer",
           "minimum": 1
+        },
+        "block_template": {
+          "$ref": "#/$defs/block_template"
         }
       }
     },
@@ -212,9 +210,6 @@
       "type": "object",
       "required": [
         "positive_cq_max",
-        "r2_min",
-        "slope_range",
-        "efficiency_range_pct",
         "plate_failure_consequence"
       ],
       "additionalProperties": false,
@@ -245,7 +240,11 @@
           "maxItems": 2
         },
         "plate_failure_consequence": {
-          "const": "withhold_calls_for_plate_target"
+          "enum": [
+            "withhold_calls_for_plate_target",
+            "review",
+            "none"
+          ]
         },
         "low_level_cq_min_exclusive": {
           "type": "number"
@@ -300,6 +299,131 @@
     "replicate_policy": {
       "type": "object"
     },
+    "profile": {
+      "$ref": "#/$defs/id"
+    },
+    "positive_window": {
+      "type": "object",
+      "required": [
+        "center",
+        "half_width_cq"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "center": {
+          "enum": [
+            "plate_median",
+            "run_median",
+            "reference_series"
+          ]
+        },
+        "half_width_cq": {
+          "type": "number"
+        }
+      }
+    },
+    "curve_min_levels": {
+      "type": "integer"
+    },
+    "standards_complete": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "min_replicates_amplified": {
+          "type": "integer"
+        },
+        "routine_levels_required": {
+          "enum": [
+            "all"
+          ]
+        }
+      }
+    },
+    "required_checks": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "checks": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "required": [
+          "on_fail",
+          "withholds"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "on_fail": {
+            "enum": [
+              "withhold",
+              "review",
+              "none"
+            ]
+          },
+          "withholds": {
+            "type": "array",
+            "items": {
+              "enum": [
+                "this_target",
+                "dependents",
+                "plate"
+              ]
+            }
+          }
+        }
+      }
+    },
+    "control_roles": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "role"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "role": {
+            "type": "string"
+          },
+          "rdes_type": {
+            "type": "string"
+          },
+          "pattern": {
+            "type": "string"
+          },
+          "task_hint": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "expectation_rows": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "verdict_code": {
+              "type": "string"
+            },
+            "on_fail": {
+              "enum": [
+                "withhold",
+                "review",
+                "none"
+              ]
+            },
+            "corrective_action": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
     "design": {
       "type": "object",
       "additionalProperties": false,
@@ -326,6 +450,70 @@
     "id": {
       "type": "string",
       "pattern": "^[A-Za-z0-9][A-Za-z0-9_.\\-]*$"
+    },
+    "block_template": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "standard_columns": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "standard_rows": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "sample_cells": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "minItems": 2,
+            "maxItems": 2
+          }
+        },
+        "fill_rows": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "fill_from_column": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "controls": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "minItems": 2,
+              "maxItems": 2
+            }
+          }
+        },
+        "names": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        }
+      }
     }
   }
 }

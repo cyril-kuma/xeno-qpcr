@@ -1,0 +1,296 @@
+{
+  "_label": "SYNTHETIC - simulated data, never real",
+  "plan_version": "neutral-0.2",
+  "profile": "starter",
+  "claim": {
+    "analyte_class": "Plasmodium 18S",
+    "sample_description": "synthetic Anopheles gambiae abdomen extracts",
+    "statement": "abdominal infection prevalence",
+    "excludes": [
+      "sporozoite rate"
+    ]
+  },
+  "instrument_profile": {
+    "id": "generic_96",
+    "plate_rows": 8,
+    "plate_cols": 12,
+    "dyes": [
+      "FAM",
+      "VIC",
+      "NED",
+      "Cy5"
+    ],
+    "passive_reference": "ROX",
+    "export_dialect": "quantstudio_xlsx_v1",
+    "n_cycles": 45
+  },
+  "assays": [
+    {
+      "id": "Pf",
+      "reporter": "FAM",
+      "chemistry": "hydrolysis_probe",
+      "block_col": 0,
+      "shared_oligo_group": "G1",
+      "role": "analyte"
+    },
+    {
+      "id": "Pm",
+      "reporter": "VIC",
+      "chemistry": "hydrolysis_probe",
+      "block_col": 4,
+      "shared_oligo_group": "G1",
+      "role": "analyte"
+    },
+    {
+      "id": "Po",
+      "reporter": "NED",
+      "chemistry": "hydrolysis_probe",
+      "block_col": 8,
+      "shared_oligo_group": "G1",
+      "role": "analyte"
+    },
+    {
+      "id": "IPC",
+      "reporter": "Cy5",
+      "chemistry": "hydrolysis_probe",
+      "role": "internal_control",
+      "multiplexed_with": "Pf",
+      "scope": "per_sample"
+    }
+  ],
+  "standards": {
+    "levels": 6,
+    "copies": [
+      39200000.0,
+      3920000.0,
+      392000.0,
+      39200.0,
+      3920.0,
+      392.0
+    ],
+    "replicates": 2,
+    "dilution_factor": 10
+  },
+  "layout": {
+    "kind": "target_blocks",
+    "controls_per_target": {
+      "NTC": 2,
+      "extraction_blank": 2,
+      "positive": 2,
+      "negative_matrix": 2
+    },
+    "sample_slots_per_plate": 12,
+    "sample_replicates_per_target": 1
+  },
+  "control_expectations": {
+    "NTC": {
+      "analyte": "undetermined",
+      "internal_control": "undetermined"
+    },
+    "extraction_blank": {
+      "analyte": "undetermined",
+      "internal_control": "undetermined"
+    },
+    "standard": {
+      "analyte": "amplify",
+      "internal_control": "undetermined"
+    },
+    "positive": {
+      "analyte": "amplify",
+      "internal_control": "undetermined"
+    },
+    "negative_matrix": {
+      "analyte": "undetermined",
+      "internal_control": "amplify_le_max"
+    },
+    "sample": {
+      "analyte": "any",
+      "internal_control": "amplify_le_max_else_invalid_if_analyte_negative"
+    }
+  },
+  "rules": {
+    "positive_cq_max": 40,
+    "ipc_cq_max": 32,
+    "r2_min": 0.99,
+    "slope_range": [
+      -3.58,
+      -3.1
+    ],
+    "efficiency_range_pct": [
+      90,
+      110
+    ],
+    "plate_failure_consequence": "withhold_calls_for_plate_target",
+    "low_level_cq_min_exclusive": 38,
+    "max_std_replicate_range_cq": 1.0
+  },
+  "replicate_policy": {
+    "positive_if": "any",
+    "max_sample_replicate_range_cq": 1.5
+  },
+  "positive_window": {
+    "center": "plate_median",
+    "half_width_cq": 2.0
+  },
+  "curve_min_levels": 5,
+  "standards_complete": {
+    "min_replicates_amplified": 1,
+    "routine_levels_required": "all"
+  },
+  "expectation_rows": {
+    "negative_matrix": {
+      "analyte": {
+        "verdict_code": "FAIL_host_cross_reactivity"
+      }
+    }
+  },
+  "plates": [
+    {
+      "plate_id": "R01",
+      "class": "routine",
+      "file": "SYNTHETIC_18S_qPCR_R01.xlsx",
+      "replicates": 1,
+      "slots": [
+        "SYN_020",
+        "SYN_050",
+        "SYN_006",
+        "SYN_007",
+        "SYN_022",
+        "SYN_048",
+        "SYN_030",
+        "SYN_070",
+        "SYN_016",
+        "SYN_059",
+        "SYN_004",
+        "SYN_024"
+      ]
+    },
+    {
+      "plate_id": "R02",
+      "class": "routine",
+      "file": "SYNTHETIC_18S_qPCR_R02.xlsx",
+      "replicates": 1,
+      "slots": [
+        "SYN_021",
+        "SYN_025",
+        "SYN_049",
+        "SYN_035",
+        "SYN_019",
+        "SYN_039",
+        "SYN_001",
+        "SYN_003",
+        "SYN_026",
+        "SYN_068",
+        "SYN_012",
+        "SYN_040"
+      ]
+    },
+    {
+      "plate_id": "R03",
+      "class": "routine",
+      "file": "SYNTHETIC_18S_qPCR_R03.xlsx",
+      "replicates": 1,
+      "slots": [
+        "SYN_013",
+        "SYN_014",
+        "SYN_041",
+        "SYN_064",
+        "SYN_015",
+        "SYN_018",
+        "SYN_060",
+        "SYN_023",
+        "SYN_056",
+        "SYN_042",
+        "SYN_044",
+        "SYN_043"
+      ]
+    },
+    {
+      "plate_id": "R04",
+      "class": "routine",
+      "file": "SYNTHETIC_18S_qPCR_R04.xlsx",
+      "replicates": 1,
+      "slots": [
+        "SYN_057",
+        "SYN_058",
+        "SYN_052",
+        "SYN_047",
+        "SYN_032",
+        "SYN_053",
+        "SYN_065",
+        "SYN_008",
+        "SYN_051",
+        "SYN_029",
+        "SYN_036",
+        "SYN_005"
+      ]
+    },
+    {
+      "plate_id": "R05",
+      "class": "routine",
+      "file": "SYNTHETIC_18S_qPCR_R05.xlsx",
+      "replicates": 1,
+      "slots": [
+        "SYN_020",
+        "SYN_002",
+        "SYN_011",
+        "SYN_038",
+        "SYN_066",
+        "SYN_054",
+        "SYN_010",
+        "SYN_055",
+        "SYN_045",
+        "SYN_067",
+        "SYN_034",
+        "SYN_031"
+      ]
+    },
+    {
+      "plate_id": "R06",
+      "class": "routine",
+      "file": "SYNTHETIC_18S_qPCR_R06.xlsx",
+      "replicates": 1,
+      "slots": [
+        "SYN_021",
+        "SYN_017",
+        "SYN_028",
+        "SYN_046",
+        "SYN_033",
+        "SYN_063",
+        "SYN_009",
+        "SYN_061",
+        "SYN_027",
+        "SYN_069",
+        "SYN_062",
+        "SYN_037"
+      ]
+    },
+    {
+      "plate_id": "V01",
+      "class": "validation",
+      "file": "SYNTHETIC_18S_qPCR_V01.xlsx",
+      "replicates": 1,
+      "slots": [
+        "VAL_01",
+        "VAL_02",
+        "VAL_03",
+        "VAL_04",
+        "VAL_05",
+        "VAL_06",
+        "VAL_07",
+        "VAL_08",
+        "VAL_09",
+        "VAL_10",
+        "VAL_11",
+        "VAL_12"
+      ]
+    }
+  ],
+  "design": {
+    "seed": null,
+    "primary": {
+      "SYN_020": "R01",
+      "SYN_021": "R02"
+    }
+  }
+}

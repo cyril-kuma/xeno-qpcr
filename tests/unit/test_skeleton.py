@@ -44,7 +44,7 @@ def test_usage_errors_exit_1_not_2(capsys):
 PENDING = """calling.collapse calling.engine calling.sensitivity cq.estimator io.adapters.generic_csv io.adapters.rdes
 io.adapters.rdml io.export.rdes io.export.rdml_v13 io.export.tables plugins provenance.overrides qc.controls
 qc.dispersion qc.gate qc.ipc qc.specificity qc.standard_curve qc.verdicts quant.absolute report.html report.markdown
-report.miqe report.rerun stats.balance stats.prevalence stats.replicates""".split()
+report.miqe report.rerun stats.balance stats.proportion stats.replicates""".split()
 
 
 def test_every_pending_function_raises_not_implemented_in_phase():

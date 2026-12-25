@@ -6,6 +6,7 @@ import re
 from collections import Counter
 from collections.abc import Callable
 
+from ..model.coverage import CHECK_NEEDS, coverage
 from ..model.errors import ConfigError
 from ..model.ids import RULES, normalise
 from ..model.states import CHECK_IDS
@@ -99,10 +100,10 @@ def thresholds(exp: Experiment) -> list[str]:
             if not target.thresholds.get("provenance"):
                 out.append(f"target {target.target_id}: per-target thresholds need a provenance string")
     for where, values in sets:
-        high, low = values["positive_cq_max"], values["low_level_cq_min_exclusive"]
+        high, low = values["positive_cq_max"], values.get("low_level_cq_min_exclusive")
         if high > exp.instrument.n_cycles:
             out.append(f"{where}: positive_cq_max {high} exceeds the {exp.instrument.n_cycles} instrument cycles")
-        if low >= high:
+        if low is not None and low >= high:
             out.append(f"{where}: low_level_cq_min_exclusive {low} must be below positive_cq_max {high}")
     return out
 
@@ -120,7 +121,10 @@ def ipc(exp: Experiment) -> list[str]:
     on_layouts = {lid: {e["target_id"] for e in d["wells"]} for lid, d in exp.layouts.items()}
     for target in internal:
         if not target.multiplexed_with:
-            out.append(f"target {target.target_id}: an internal control needs multiplexed_with")
+            if settings["scope"] == "per_well":
+                out.append(f"target {target.target_id}: a per_well internal control needs multiplexed_with")
+            out += [f"layout {lid}: internal control {target.target_id} has no wells"
+                    for lid, used in on_layouts.items() if target.target_id not in used]
             continue
         out += [f"layout {lid}: {target.target_id} needs its partner {target.multiplexed_with} and vice versa"
                 for lid, used in on_layouts.items()
@@ -133,6 +137,29 @@ def registered_checks(exp: Experiment) -> list[str]:
     out = [f"rules: unknown check {c}" for c in sorted(set(used) - set(CHECK_IDS))]
     out += [f"rules.checks: required check {c} has no consequence"
             for c in exp.rules["qc"]["required_checks"] if c not in exp.rules["checks"]]
+    return out
+
+
+def required_checks_coverable(exp: Experiment) -> list[str]:
+    """Every required check has its control wells on every plate x target it applies to, and its limits."""
+    qc = exp.rules["qc"]
+    internal = {t.target_id for t in exp.targets if t.target_role == "internal_control"}
+    used = {p.layout: exp.layouts[p.layout] for p in exp.plates if p.layout in exp.layouts}
+    parameters = {"curve_fit": ("curve_fit", ("r2_min", "slope_range", "efficiency_pct_range", "min_levels")),
+                  "standards_complete": ("standards_complete", ("min_replicates_amplified", "routine_levels_required")),
+                  "replicate_dispersion": ("replicate_dispersion", ("max_std_replicate_range_cq",))}
+    out = []
+    for check in qc["required_checks"]:
+        if check in CHECK_NEEDS:
+            covered, uncovered = coverage(check, used, internal)
+            role = CHECK_NEEDS[check][0]
+            out += [f"rules: required check {check} has no {role} wells for target {target} on layout {lid}"
+                    for lid, target in uncovered]
+            if not covered and not uncovered:
+                out.append(f"rules: required check {check} applies to no target of any layout")
+        section, keys = parameters.get(check, ("", ()))
+        out += [f"rules: required check {check} needs qc.{section}.{key}"
+                for key in keys if key not in qc.get(section, {})]
     return out
 
 
@@ -184,7 +211,7 @@ def overrides(exp: Experiment) -> list[str]:
 
 VALIDATORS: tuple[Callable[[Experiment], list[str]], ...] = (
     unique_ids, targets_exist, plates_and_layouts, reporters, expectation_coverage, control_patterns_exclusive,
-    thresholds, ipc, registered_checks, assignment, id_rule, overrides,
+    thresholds, ipc, registered_checks, required_checks_coverable, assignment, id_rule, overrides,
 )
 
 

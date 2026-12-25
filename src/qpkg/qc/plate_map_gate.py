@@ -16,7 +16,7 @@ _TOKEN = object()
 
 
 class ReconcilePolicy(NamedTuple):
-    task_hints: dict[str, str]        # role -> instrument task hint (rules.control_roles)
+    task_hints: dict[str, str]        # role -> instrument task hint; a role without one is not task-checked
     id_rule: str = "exact"
 
 
@@ -63,12 +63,12 @@ def reconcile(obs: Observations, design: WellDesign, policy: ReconcilePolicy) ->
         elif got is None:
             row.update(status="absent", detail="declared in the layout, missing from the export")
         else:
-            hint = policy.task_hints.get(want["role"], "")
+            hint = policy.task_hints.get(want["role"])
             if exported[got["sample_name"]] != designed[want["sample_id"]]:
                 moved = (key[0], exported[got["sample_name"]]) in elsewhere and want["role"] == "sample"
                 row.update(status="wrong_slot" if moved else "misplaced",
                            detail=f"expected {want['sample_id']}, export says {got['sample_name']!r}")
-            elif str(got["task"]).casefold() != hint.casefold():
+            elif hint is not None and str(got["task"]).casefold() != hint.casefold():
                 row.update(status="misplaced", detail=f"design role {want['role']!r} expects instrument task "
                                                       f"{hint!r}, export says {got['task']!r}")
         rows.append(row)

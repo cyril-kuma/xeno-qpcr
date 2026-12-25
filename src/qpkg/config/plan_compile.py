@@ -14,6 +14,7 @@ from typing import Any
 import yaml
 
 from ..model.checks import schema_errors
+from ..model.coverage import CHECK_NEEDS, coverage
 from ..model.errors import ConfigError, UnreadableInput
 from ..model.schema_defs import sid
 
@@ -21,13 +22,16 @@ DEFAULTS_FILE = Path(__file__).resolve().parent / "plan_defaults.yaml"
 ASSIGNMENT_COLUMNS = ["sample", "plate", "slot", "role", "replicate_of"]
 PLATE_COLUMNS = ["plate_id", "plate_class", "layout", "source_file", "adapter"]
 _PLAN_CONTROLS = {"NTC": "ntc"}
+# plan.rules.plate_failure_consequence -> what a failing check does where neither plan nor profile says otherwise
+_CONSEQUENCE = {"withhold_calls_for_plate_target": "withhold", "review": "review", "none": "none"}
+_SAMPLE_IPC_RULE = "amplify_le_max_else_invalid_if_analyte_negative"
 
 
 class _Values:
-    """Each compiled setting with where it came from."""
+    """Each compiled setting with where it came from: the plan, then its profile, then the engine defaults."""
 
-    def __init__(self, defaults: dict):
-        self.defaults, self.seen = defaults, []
+    def __init__(self, defaults: dict, plan: dict, profile: dict):
+        self.defaults, self.plan, self.profile, self.seen = defaults, plan, profile, []
 
     def record(self, key: str, value: Any, source: str) -> Any:
         entry = {"key": key, "value": value, "source": source}
@@ -39,33 +43,76 @@ class _Values:
         """A value no plan key decides."""
         return self.record(key, self.defaults[key], "default")
 
-    def get(self, key: str, section: dict) -> Any:
-        """A value the plan may decide."""
-        return self.record(key, section[key], "plan") if key in section else self.default(key)
+    def pick(self, key: str, section: str | None = None) -> Any:
+        """A value the plan or profile may decide; None when neither they nor the engine defaults have it."""
+        for source, doc in (("plan", self.plan), ("profile", self.profile), ("default", self.defaults)):
+            held = doc if section is None else doc.get(section, {})
+            if key in held:
+                return self.record(key, held[key], source)
+        return None
+
+    def layered(self, key: str, base: dict, *path: str) -> dict:
+        """The mapping at `key`/`path` of the engine `base`, updated by the profile's and then the plan's."""
+        merged, source = dict(base), "default"
+        for name, doc in (("profile", self.profile), ("plan", self.plan)):
+            for step in (key, *path):
+                doc = doc.get(step, {})
+            if doc:
+                merged, source = {**merged, **doc}, name
+        return self.record(".".join((key, *path)), merged, source)
+
+    def control_roles(self) -> list[dict]:
+        roles = {r["role"]: dict(r) for r in self.defaults["control_roles"]}
+        source = "default"
+        for name, doc in (("profile", self.profile), ("plan", self.plan)):
+            for role in doc.get("control_roles", []):
+                roles.setdefault(role["role"], {}).update(role)
+                source = name
+        for role in self.plan["layout"]["controls_per_target"]:
+            roles.setdefault(_PLAN_CONTROLS.get(role, role), {"role": _PLAN_CONTROLS.get(role, role)})
+        return self.record("control_roles", list(roles.values()), source)
 
     def control_cap(self, given: dict) -> float:
-        source = "plan" if "control_amplification_cq_max" in given else "default"
-        cap = given.get("control_amplification_cq_max", given["positive_cq_max"])   # design 2.6
-        return self.record("control_amplification_cq_max", cap, source)
+        for source, doc in (("plan", self.plan), ("profile", self.profile)):
+            if "control_amplification_cq_max" in doc.get("rules", {}):
+                return self.record("control_amplification_cq_max", doc["rules"]["control_amplification_cq_max"], source)
+        return self.record("control_amplification_cq_max", given["positive_cq_max"], "derived")     # design 2.6
+
+
+def _load_profile(name: str | None) -> tuple[dict, dict | None]:
+    """The shipped profile a plan names, and its identity for the report."""
+    if name is None:
+        return {}, None
+    path = DEFAULTS_FILE.with_name(f"profile_{name}.yaml")
+    if not path.is_file():
+        known = ", ".join(p.stem.removeprefix("profile_") for p in sorted(path.parent.glob("profile_*.yaml")))
+        raise ConfigError(f"plan profile: unknown profile {name!r}; known: {known}")
+    raw = path.read_bytes()
+    return yaml.safe_load(raw), {"name": name, "sha256": hashlib.sha256(raw).hexdigest()}
 
 
 def _dialect_adapter(dialect: str) -> str:
     return dialect.rsplit("_v", 1)[0]
 
 
-def _expectations(plan: dict, defaults: dict, values: _Values, roles: set[str]) -> list[dict]:
+def _expectations(plan: dict, values: _Values, roles: list[dict], kinds: set[str]) -> list[dict]:
     rows = []
+    declared = {r["role"] for r in roles}
+    consequence = _CONSEQUENCE[plan["rules"]["plate_failure_consequence"]]
     for plan_role, per_kind in plan["control_expectations"].items():
         role = _PLAN_CONTROLS.get(plan_role, plan_role)
         for kind, outcome in per_kind.items():
-            if kind not in roles:
+            if kind not in kinds:
                 continue
-            meta = defaults["expectation_rows"].get(role, {}).get(kind)
-            if meta is None:
-                raise ConfigError(f"plan control_expectations: no rule for role {plan_role!r} x {kind!r}")
-            values.record(f"expectation_rows.{role}.{kind}", meta, "default")
-            row: dict[str, Any] = {"role": role, "target_role": kind, "outcome": outcome, **meta}
-            if outcome == "amplify_le_max_else_invalid_if_analyte_negative":
+            if role not in declared:
+                raise ConfigError(f"plan control_expectations: no rule for role {plan_role!r} x {kind!r}; declare it "
+                                  "in control_roles or layout.controls_per_target")
+            unlisted = {"verdict_code": f"FAIL_{role}_expectation"}
+            base = values.defaults["expectation_rows"].get(role, {}).get(kind, unlisted)
+            meta = values.layered("expectation_rows", base, role, kind)
+            row: dict[str, Any] = {"role": role, "target_role": kind, "outcome": outcome, "on_fail": consequence,
+                                   **meta}
+            if outcome == _SAMPLE_IPC_RULE:
                 if (role, kind) != ("sample", "internal_control"):
                     raise ConfigError(f"plan control_expectations: {outcome} is the sample IPC rule, "
                                       f"not one of {plan_role!r} x {kind!r}")
@@ -75,52 +122,103 @@ def _expectations(plan: dict, defaults: dict, values: _Values, roles: set[str]) 
                     raise ConfigError(f"plan control_expectations: {outcome} takes the internal-control cap, "
                                       f"not for {plan_role!r} x {kind!r}")
                 row["max_cq"] = plan["rules"]["ipc_cq_max"]
-            elif role == "positive" and outcome in ("amplify", "within_window"):
-                row.update(outcome="within_window", window=values.default("positive_window"))
+            elif outcome == "within_window" or (role == "positive" and outcome == "amplify"):
+                window = values.pick("positive_window")
+                if window is not None:
+                    row.update(outcome="within_window", window=window)
+                elif outcome == "within_window":
+                    raise ConfigError(f"plan control_expectations: {plan_role!r} x {kind!r} is within_window but "
+                                      "neither the plan nor its profile gives positive_window")
             rows.append(row)
     return rows
 
 
-def _rules(plan: dict, values: _Values, ipc_scope: str, kinds: set[str]) -> dict:
-    defaults, given = values.defaults, plan["rules"]
+def _required_checks(values: _Values, layouts: dict, internal: set[str], warnings: list[str]) -> list[str]:
+    """The checks the plan or profile requires; otherwise every check the layouts hold control wells for.
+
+    A check with wells for only some targets stays required, so `validate` reports the ones without.
+    """
+    stated = values.pick("required_checks")
+    if stated is not None:
+        return stated
+    required, omitted = [], []
+    for check, (role, _) in CHECK_NEEDS.items():
+        covered, uncovered = coverage(check, layouts, internal)
+        if covered:
+            required.append(check)
+        elif uncovered:
+            omitted.append(check)
+            warnings.append(f"check {check} is not required: no layout has the {role} wells it reads")
+    values.record("omitted_checks", omitted, "derived")
+    return values.record("required_checks", required, "derived")
+
+
+def _rules(plan: dict, values: _Values, ipc_scope: str, kinds: set[str], required: list[str]) -> dict:
+    given = plan["rules"]
     has_ipc = "internal_control" in kinds
-    required, checks = defaults["required_checks"], dict(defaults["checks"])
-    if not has_ipc:
-        required = [c for c in required if c != "ipc_matrix_control"]
-        checks.pop("ipc_matrix_control", None)
-    values.record("required_checks", required, "default")
-    values.record("checks", checks, "default")
-    levels, n_levels = defaults["curve_min_levels"], len(plan["standards"]["copies"])
-    min_levels = values.record("curve_min_levels", min(levels, n_levels), "default" if levels <= n_levels else "plan")
+    consequence = _CONSEQUENCE[given["plate_failure_consequence"]]
+    failing = {"on_fail": consequence, "withholds": ["this_target"] if consequence == "withhold" else []}
+    stated = {**values.profile.get("checks", {}), **plan.get("checks", {})}
+    # a stated consequence of a check the layouts cannot support is dropped with that check
+    checks = {c: stated.get(c, failing) for c in required}
+    checks.update({c: v for c, v in stated.items() if c not in CHECK_NEEDS})
+    source = "plan" if "checks" in plan else "profile" if "checks" in values.profile else "default"
+    values.record("checks", checks, source)
+    values.record("plate_failure_consequence", given["plate_failure_consequence"], "plan")
+    missing: list[str] = []
+
+    def need(key: str, section: str | None = None) -> Any:
+        value = values.pick(key, section)
+        if value is None:
+            missing.append(f"plan: {section + '.' if section else ''}{key} is needed (state it, or name a profile)")
+        return value
+
+    qc: dict[str, Any] = {"required_checks": required}
+    if "curve_fit" in required:
+        fit = {"r2_min": need("r2_min", "rules"), "slope_range": need("slope_range", "rules"),
+               "efficiency_pct_range": need("efficiency_range_pct", "rules")}
+        levels, n_levels = need("curve_min_levels"), len(plan.get("standards", {}).get("copies", []))
+        if levels is not None and levels > n_levels:
+            levels = values.record("curve_min_levels", n_levels, "derived")
+        qc["curve_fit"] = {**fit, "min_levels": levels}
+    if "standards_complete" in required:
+        qc["standards_complete"] = need("standards_complete")
+    if "replicate_dispersion" in required:
+        qc["replicate_dispersion"] = {"max_std_replicate_range_cq": need("max_std_replicate_range_cq", "rules")}
+    qc["control_amplification_cq_max"] = values.control_cap(given)
+    replicate_policy = need("replicate_policy")
     ipc: dict[str, Any] = {"scope": ipc_scope}
     if has_ipc:
         if "ipc_cq_max" not in given:
             raise ConfigError("plan rules: an internal control needs ipc_cq_max")
         ipc.update(ipc_cq_max=given["ipc_cq_max"], provenance=values.default("ipc_provenance"))
+    low = values.pick("low_level_cq_min_exclusive", "rules")
+    calling_rules = ["positive_cut"]
+    if low is not None:
+        calling_rules.append("low_level_tier")
+    if has_ipc and plan["control_expectations"].get("sample", {}).get("internal_control") == _SAMPLE_IPC_RULE:
+        calling_rules.append("ipc_protects_negatives")
+    calling_rules.append("replicate_policy")
+    roles = values.control_roles()
+    expectations = _expectations(plan, values, roles, kinds)
+    if missing:
+        raise ConfigError(missing)
     return {
         "schema": sid("rules"),
-        "rules_version": f"{plan['plan_version']}+{values.get('rules_revision', given)}",
+        "rules_version": f"{plan['plan_version']}+{values.default('rules_revision')}",
         "pinned_before_data": None,
-        "control_roles": values.default("control_roles"),
+        "control_roles": roles,
         "calling": {
             "positive_cq_max": given["positive_cq_max"],
-            "low_level_cq_min_exclusive": values.get("low_level_cq_min_exclusive", given),
-            "replicate_policy": values.get("replicate_policy", plan),
-            "rules": values.default("calling_rules"),
+            **({} if low is None else {"low_level_cq_min_exclusive": low}),
+            "replicate_policy": replicate_policy,
+            "rules": values.record("calling_rules", calling_rules, "derived"),
         },
         "ipc": ipc,
-        "qc": {
-            "required_checks": required,
-            "curve_fit": {"r2_min": given["r2_min"], "slope_range": given["slope_range"],
-                          "efficiency_pct_range": given["efficiency_range_pct"],
-                          "min_levels": min_levels},
-            "standards_complete": values.default("standards_complete"),
-            "replicate_dispersion": {"max_std_replicate_range_cq": values.get("max_std_replicate_range_cq", given)},
-            "control_amplification_cq_max": values.control_cap(given),
-        },
+        "qc": qc,
         "gate": {"not_evaluable_as": values.default("not_evaluable_as"), "rerun_list": True},
         "checks": checks,
-        "expectations": _expectations(plan, defaults, values, kinds),
+        "expectations": expectations,
     }
 
 
@@ -146,6 +244,7 @@ def _plate_shapes(plan: dict) -> tuple[list[tuple[int, int]], list[str]]:
 
 
 def _layout(plan: dict, values: _Values, layout_id: str, slots: int, replicates: int) -> dict:
+    standards = plan.get("standards", {"copies": [], "replicates": 0})
     profile = plan["instrument_profile"]
     blocks = [a for a in plan["assays"] if a.get("block_col") is not None]
     if not blocks:
@@ -169,12 +268,14 @@ def _layout(plan: dict, values: _Values, layout_id: str, slots: int, replicates:
     axis, size = ("row", "plate_rows") if plan["layout"]["kind"] == "target_rows" else ("col", "plate_cols")
     starts = sorted({t[axis] for t in targets})
     width = min((b - a for a, b in zip(starts, starts[1:], strict=False)), default=profile[size] - starts[0])
+    template = plan["layout"].get("block_template")
     return {
         "schema": sid("layout"), "layout_id": layout_id, "rows": profile["plate_rows"], "cols": profile["plate_cols"],
         "wells": [],
         "generator": {"kind": plan["layout"]["kind"], "params": {
             "targets": targets, "block_width": width, "sample_slots": slots, "replicates": replicates,
-            "standards": plan["standards"]["copies"], "standard_replicates": plan["standards"]["replicates"],
+            "standards": standards["copies"], "standard_replicates": standards["replicates"],
+            **({"template": template} if template else {}),
             "controls": {_PLAN_CONTROLS.get(k, k): v for k, v in plan["layout"]["controls_per_target"].items()},
         }},
     }
@@ -231,10 +332,12 @@ def compile_plan(plan_path: Path, out_dir: Path, *, expand_layout: Callable,
     if errors:
         raise ConfigError(errors)
     defaults = yaml.safe_load(DEFAULTS_FILE.read_text(encoding="utf-8"))
-    values = _Values(defaults)
-    levels = plan["standards"].get("levels", len(plan["standards"]["copies"]))
-    if levels != len(plan["standards"]["copies"]):
-        raise ConfigError(f"plan standards: levels is {levels} but copies lists {len(plan['standards']['copies'])}")
+    profile_doc, profile_id = _load_profile(plan.get("profile"))
+    values = _Values(defaults, plan, profile_doc)
+    standards = plan.get("standards")
+    if standards and standards.get("levels", len(standards["copies"])) != len(standards["copies"]):
+        raise ConfigError(f"plan standards: levels is {standards['levels']} but copies lists "
+                          f"{len(standards['copies'])}")
     out = Path(out_dir)
     profile = plan["instrument_profile"]
     kinds = {a["role"] for a in plan["assays"]}
@@ -249,35 +352,41 @@ def compile_plan(plan_path: Path, out_dir: Path, *, expand_layout: Callable,
 
     instrument_ref = f"instruments/{profile['id']}.yaml"
     instrument = {"instrument_id": profile["id"], **{k: v for k, v in profile.items() if k != "id"}}
-    standards = {"levels": plan["standards"]["copies"], "replicates": plan["standards"]["replicates"]}
-    if "dilution_factor" in plan["standards"]:
-        standards["dilution_factor"] = plan["standards"]["dilution_factor"]
+    series = None
+    if standards:
+        series = {"levels": standards["copies"], "replicates": standards["replicates"]}
+        if "dilution_factor" in standards:
+            series["dilution_factor"] = standards["dilution_factor"]
     targets = []
     for assay in plan["assays"]:
         target = {"target_id": assay["id"], "reporter": assay["reporter"], "chemistry": assay["chemistry"],
                   "target_role": assay["role"]}
         target.update({k: assay[k] for k in ("multiplexed_with", "shared_oligo_group") if assay.get(k)})
-        if assay["role"] == "analyte":
-            target["standards"] = standards
+        if assay["role"] == "analyte" and series:
+            target["standards"] = series
         targets.append(target)
 
+    if "export_dialect" not in profile:
+        raise ConfigError("plan instrument_profile: export_dialect is needed")
     shapes, warnings = _plate_shapes(plan)
     ids = {shape: f"blocks_{shape[0]}x{shape[1]}" for shape in shapes}
-    layouts = {}
+    layouts, expanded = {}, {}
     for shape, layout_id in ids.items():
         try:
             layout = expand_layout(_layout(plan, values, layout_id, *shape), {a["id"] for a in internal})
         except ConfigError as exc:
             using = ", ".join(p["plate_id"] for p, own in zip(plan["plates"], shapes, strict=True) if own == shape)
             raise ConfigError([f"plan plate(s) {using}: {v}" for v in exc.violations]) from exc
+        expanded[layout_id] = layout
         # explicit wells are the authority from here on; a user edits them, not generator parameters
         layouts[f"layouts/{layout_id}.yaml"] = {k: v for k, v in layout.items() if k != "generator"}
 
     design = plan.get("design", {})
+    claim = values.pick("claim")
     experiment = {
         "schema": sid("experiment"),
         "experiment_id": values.default("experiment_id"),
-        "claim": values.get("claim", plan),
+        **({} if claim is None else {"claim": claim}),
         "instrument_profile": instrument_ref,
         "assays": ["assays/assay.yaml"],
         "layouts": list(layouts),
@@ -287,9 +396,10 @@ def compile_plan(plan_path: Path, out_dir: Path, *, expand_layout: Callable,
         "design": {"assignment": "assignment.csv", "group_by": [], "join_key": "sample_id",
                    "seed": design.get("seed")},
     }
-    rules = _rules(plan, values, ipc_scope, kinds)
+    required = _required_checks(values, expanded, {a["id"] for a in internal}, warnings)
+    rules = _rules(plan, values, ipc_scope, kinds, required)
     assignment = _assignment(plan)
-    adapter = _dialect_adapter(values.get("export_dialect", profile))
+    adapter = _dialect_adapter(values.record("export_dialect", profile["export_dialect"], "plan"))
     plates = [{"plate_id": p["plate_id"], "plate_class": p["class"], "layout": ids[shape],
                "source_file": p["file"], "adapter": adapter} for p, shape in zip(plan["plates"], shapes, strict=True)]
     samples = [{"sample_id": s, "sample_kind": "specimen"} for s in sorted({row["sample"] for row in assignment})]
@@ -299,6 +409,7 @@ def compile_plan(plan_path: Path, out_dir: Path, *, expand_layout: Callable,
         "values": values.seen,
         "files": ["experiment.yaml", instrument_ref, "assays/assay.yaml", *layouts, "rules.yaml", "plates.csv",
                   "samples.csv", "assignment.csv"],
+        **({"profile": profile_id} if profile_id else {}),
     }
     problems = schema_errors("plan_compile_report", report)
     if problems:

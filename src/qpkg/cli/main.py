@@ -21,7 +21,7 @@ from ..model.errors import QpkgError
 PLANNED: dict[str, tuple[int, str]] = {
     "qc": (2, "S3: verdict table, curve fits"),
     "gate": (2, "S4: gate decisions and re-run list"),
-    "call": (2, "S5-S6: calls, specimen results, prevalence, replicates"),
+    "call": (2, "S5-S6: calls, specimen results, detection proportions, replicates"),
     "report": (3, "S7: report.md/html and MIQE checklist"),
     "run": (2, "S0-S7 chained"),
     "override": (2, "override add: validated append of an override record"),

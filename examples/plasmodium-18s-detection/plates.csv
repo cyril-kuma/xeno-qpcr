@@ -1,0 +1,8 @@
+plate_id,plate_class,layout,source_file,adapter
+R01,routine,blocks_12x1,SYNTHETIC_18S_qPCR_R01.xlsx,quantstudio_xlsx
+R02,routine,blocks_12x1,SYNTHETIC_18S_qPCR_R02.xlsx,quantstudio_xlsx
+R03,routine,blocks_12x1,SYNTHETIC_18S_qPCR_R03.xlsx,quantstudio_xlsx
+R04,routine,blocks_12x1,SYNTHETIC_18S_qPCR_R04.xlsx,quantstudio_xlsx
+R05,routine,blocks_12x1,SYNTHETIC_18S_qPCR_R05.xlsx,quantstudio_xlsx
+R06,routine,blocks_12x1,SYNTHETIC_18S_qPCR_R06.xlsx,quantstudio_xlsx
+V01,validation,blocks_12x1,SYNTHETIC_18S_qPCR_V01.xlsx,quantstudio_xlsx

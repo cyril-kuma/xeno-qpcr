@@ -1,0 +1,34 @@
+# Starter profile, applied only to a plan that says `"profile": "starter"`. These are example acceptance values, not
+# validated limits: a lab confirms or replaces each one for its own assay. A key the plan states wins.
+rules:
+  low_level_cq_min_exclusive: 38
+  max_std_replicate_range_cq: 1.0
+replicate_policy: {positive_if: any, max_sample_replicate_range_cq: 1.5}
+positive_window: {center: plate_median, half_width_cq: 2.0}
+curve_min_levels: 5
+standards_complete: {min_replicates_amplified: 1, routine_levels_required: all}
+checks:
+  replicate_dispersion: {on_fail: review, withholds: []}
+  ipc_matrix_control: {on_fail: review, withholds: []}
+  specificity: {on_fail: withhold, withholds: [dependents]}
+control_roles:
+  - {role: ntc, pattern: "^NTC_"}
+  - {role: extraction_blank, pattern: "^ExB_"}
+  - {role: standard, pattern: "_STD_"}
+  - {role: positive, pattern: "^Pos_"}
+  - {role: negative_matrix, pattern: "^Neg_Ctl"}
+expectation_rows:
+  ntc:
+    analyte: {corrective_action: "Decontaminate, renew reagents and re-run the plate for this target."}
+    internal_control: {on_fail: review}
+  extraction_blank:
+    analyte: {corrective_action: "Repeat the extraction batch and re-run."}
+    internal_control: {on_fail: review}
+  standard:
+    internal_control: {on_fail: review}
+  positive:
+    analyte: {corrective_action: "Check the positive-control material and re-run."}
+    internal_control: {on_fail: review}
+  negative_matrix:
+    analyte: {corrective_action: "Investigate matrix cross-reactivity before re-running."}
+    internal_control: {on_fail: review, corrective_action: "Replace the matrix-control material."}

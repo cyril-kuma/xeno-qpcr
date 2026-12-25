@@ -4,24 +4,24 @@ pinned_before_data: null
 control_roles:
 - role: ntc
   rdes_type: ntc
-  pattern: ^NTC_
   task_hint: ntc
+  pattern: ^NTC_
 - role: extraction_blank
   rdes_type: nac
-  pattern: ^ExB_
   task_hint: ntc
+  pattern: ^ExB_
 - role: standard
   rdes_type: std
-  pattern: _STD_
   task_hint: standard
+  pattern: _STD_
 - role: positive
   rdes_type: pos
-  pattern: ^Pos_
   task_hint: positive control
+  pattern: ^Pos_
 - role: negative_matrix
   rdes_type: ntp
-  pattern: ^Neg_Ctl
   task_hint: negative
+  pattern: ^Neg_Ctl
 - role: sample
   rdes_type: unkn
   task_hint: unknown
@@ -69,34 +69,19 @@ gate:
   not_evaluable_as: fail
   rerun_list: true
 checks:
-  ntc_clean:
+  ntc_clean: &id001
     on_fail: withhold
     withholds:
     - this_target
-  extraction_blank_clean:
-    on_fail: withhold
-    withholds:
-    - this_target
-  positive_control:
-    on_fail: withhold
-    withholds:
-    - this_target
-  matrix_negative:
-    on_fail: withhold
-    withholds:
-    - this_target
-  standards_complete:
-    on_fail: withhold
-    withholds:
-    - this_target
-  curve_fit:
-    on_fail: withhold
-    withholds:
-    - this_target
-  replicate_dispersion:
+  extraction_blank_clean: *id001
+  positive_control: *id001
+  matrix_negative: *id001
+  ipc_matrix_control:
     on_fail: review
     withholds: []
-  ipc_matrix_control:
+  standards_complete: *id001
+  curve_fit: *id001
+  replicate_dispersion:
     on_fail: review
     withholds: []
   specificity:
@@ -107,40 +92,40 @@ expectations:
 - role: ntc
   target_role: analyte
   outcome: undetermined
-  verdict_code: FAIL_ntc_contamination
   on_fail: withhold
+  verdict_code: FAIL_ntc_contamination
   corrective_action: Decontaminate, renew reagents and re-run the plate for this target.
 - role: ntc
   target_role: internal_control
   outcome: undetermined
-  verdict_code: FAIL_ntc_contamination
   on_fail: review
+  verdict_code: FAIL_ntc_contamination
 - role: extraction_blank
   target_role: analyte
   outcome: undetermined
-  verdict_code: FAIL_extraction_contamination
   on_fail: withhold
+  verdict_code: FAIL_extraction_contamination
   corrective_action: Repeat the extraction batch and re-run.
 - role: extraction_blank
   target_role: internal_control
   outcome: undetermined
-  verdict_code: FAIL_extraction_contamination
   on_fail: review
+  verdict_code: FAIL_extraction_contamination
 - role: standard
   target_role: analyte
   outcome: amplify
-  verdict_code: FAIL_standards_incomplete
   on_fail: withhold
+  verdict_code: FAIL_standards_incomplete
 - role: standard
   target_role: internal_control
   outcome: undetermined
-  verdict_code: FAIL_unexpected_amplification
   on_fail: review
+  verdict_code: FAIL_unexpected_amplification
 - role: positive
   target_role: analyte
   outcome: within_window
-  verdict_code: FAIL_positive_no_amplification
   on_fail: withhold
+  verdict_code: FAIL_positive_no_amplification
   corrective_action: Check the positive-control material and re-run.
   window:
     center: plate_median
@@ -148,28 +133,28 @@ expectations:
 - role: positive
   target_role: internal_control
   outcome: undetermined
-  verdict_code: FAIL_unexpected_amplification
   on_fail: review
+  verdict_code: FAIL_unexpected_amplification
 - role: negative_matrix
   target_role: analyte
   outcome: undetermined
-  verdict_code: FAIL_host_cross_reactivity
   on_fail: withhold
+  verdict_code: FAIL_matrix_negative_amplified
   corrective_action: Investigate matrix cross-reactivity before re-running.
 - role: negative_matrix
   target_role: internal_control
   outcome: amplify_le_max
-  verdict_code: FAIL_ipc_matrix_control
   on_fail: review
+  verdict_code: FAIL_ipc_matrix_control
   corrective_action: Replace the matrix-control material.
   max_cq: 32
 - role: sample
   target_role: analyte
   outcome: any
-  verdict_code: INFO_sample
   on_fail: review
+  verdict_code: INFO_sample
 - role: sample
   target_role: internal_control
   outcome: any
-  verdict_code: INFO_sample_ipc
   on_fail: review
+  verdict_code: INFO_sample_ipc

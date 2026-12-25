@@ -219,6 +219,9 @@ def neutral_plan(desc: dict[str, Any], base: dict[str, Any], standards: dict[str
     return {
         "_label": LABEL,
         "plan_version": base["plan_version"],
+        "profile": "starter",
+        # the verdict code the oracle writes for this study family
+        "expectation_rows": {"negative_matrix": {"analyte": {"verdict_code": "FAIL_host_cross_reactivity"}}},
         "instrument_profile": profile,
         "assays": assays,
         "standards": {"levels": len(standards["copies"]), "copies": standards["copies"],

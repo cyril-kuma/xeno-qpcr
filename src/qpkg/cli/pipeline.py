@@ -85,7 +85,8 @@ def ingest(exp: Experiment) -> Ingested:
     design = WellDesign(pd.concat(designs, ignore_index=True))
     observations = Observations(pd.concat(observed, ignore_index=True))
     id_rule = exp.doc.get("design", {}).get("id_rule", "exact")
-    policy = ReconcilePolicy({r["role"]: r["task_hint"] for r in exp.rules["control_roles"]}, id_rule)
+    hints = {r["role"]: r["task_hint"] for r in exp.rules["control_roles"] if "task_hint" in r}
+    policy = ReconcilePolicy(hints, id_rule)
     validated = reconcile(observations, design, policy)
     specimens: list[dict] = []
     if exp.assignment is not None:
