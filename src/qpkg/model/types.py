@@ -58,6 +58,7 @@ class Experiment(_Frozen):
     assignment: pd.DataFrame | None = None
     overrides: list[dict[str, Any]] = []
     files: list[Path] = []
+    documents: dict[str, Any] = {}
     resolved_sha256: str = ""
 
     @property

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import shutil
 from pathlib import Path
 
 import pandas as pd
@@ -11,9 +12,12 @@ import yaml
 
 from qpkg.cli.fixture import find_fixture_dir, load_tool
 from qpkg.cli.main import run
+from qpkg.cli.pipeline import load
+from qpkg.config.validate import VALIDATORS
 from qpkg.io.adapters import quantstudio_xlsx
 from qpkg.io.excel import read_workbook
 from qpkg.layout.compile import compile_layout
+from qpkg.layout.registry import get_layout
 from qpkg.model.errors import ConfigError, PlateMapError, SchemaViolation, UnreadableInput
 from qpkg.model.ids import normalise
 from qpkg.model.tables import Observations, WellDesign, read_table
@@ -239,3 +243,169 @@ def test_schema_check_reports_drift(tmp_path, capsys):
     (tmp_path / "well.schema.json").write_text("{}\n")
     assert run(["--log-json", "schema", "check", "--out", str(tmp_path)]) == 9
     assert "well.schema.json: differs" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("variant", ["syn-core", "syn-384", "syn-v1"])
+def test_fixture_variant_ingests_with_zero_mismatches(variant, tmp_path):
+    fixtures = find_fixture_dir()
+    load_tool(fixtures).generate(tmp_path / "data", variants=[variant])
+    config = tmp_path / "config"
+    plan = fixtures / "variants" / variant / "neutral_plan.json"
+    assert run(["--quiet", "plan", "compile", str(plan), "--out", str(config)]) == 0
+    local = {"data_root": str(tmp_path / "data" / variant / "plates")}
+    (config / "config.local.yaml").write_text(yaml.safe_dump(local))
+    assert run(["--quiet", "ingest", str(config / "experiment.yaml"), "--out", str(tmp_path / "out")]) == 0
+    assert set(read_table("plate_map_validation", tmp_path / "out" / "plate_map_validation.csv").status) == {"matched"}
+    key = ["plate_id", "well", "target_id"]
+    wells = read_table("well", tmp_path / "out" / "wells.csv").sort_values(key, ignore_index=True)
+    truth = pd.read_csv(fixtures / "variants" / variant / "ground_truth" / "wells_truth.csv")
+    truth = truth.rename(columns={"plate": "plate_id", "target": "target_id"}).sort_values(key, ignore_index=True)
+    assert wells[key].to_numpy().tolist() == truth[key].to_numpy().tolist()
+    assert list(wells.sample_id) == list(truth.sample_name)
+    standards = (truth.task == "STANDARD") & (truth.target_id != "IPC")
+    assert list(wells.quantity[standards]) == list(truth.true_copies[standards])
+
+
+def test_id_rule_matches_spellings_across_sources_and_aborts_collisions_within_one():
+    policy = ReconcilePolicy({"sample": "unknown"}, "strip_separators")
+    obs, design = _plate({"A1": "s-1", "B1": "S 2"})
+    assert {r["status"] for r in reconcile(obs, design, policy).validation} == {"matched"}
+    rows = reconcile_specimens(["S_1", "S.2"], pd.DataFrame({"sample": ["S1", "S2"]}), design.frame,
+                               "strip_separators")
+    assert [r["status"] for r in rows] == ["matched", "matched"]
+    with pytest.raises(ConfigError, match="collide"):
+        reconcile(*_plate({"A1": "S-1", "B1": "S1"}), policy)
+    with pytest.raises(ConfigError, match="collide"):
+        reconcile_specimens(["S-1", "S1"], pd.DataFrame({"sample": ["S1"]}), design.frame, "strip_separators")
+
+
+@pytest.fixture
+def config(generic, tmp_path) -> Path:
+    """A private, editable copy of the syn-generic config set."""
+    copy = shutil.copytree(generic / "config", tmp_path / "config")
+    return copy
+
+
+def _edit_yaml(path: Path, change) -> None:
+    doc = yaml.safe_load(path.read_text())
+    change(doc)
+    path.write_text(yaml.safe_dump(doc))
+
+
+def _edit_csv(path: Path, change) -> None:
+    frame = pd.read_csv(path, dtype=str, keep_default_na=False)
+    change(frame).to_csv(path, index=False)
+
+
+def _layout(root: Path) -> Path:
+    return next((root / "layouts").glob("*.yaml"))
+
+
+def _assay(root: Path) -> Path:
+    return root / "assays" / "assay.yaml"
+
+
+def _rules(change):
+    return lambda root: _edit_yaml(root / "rules.yaml", change)
+
+
+def _wells(change):
+    return lambda root: _edit_yaml(_layout(root), lambda d: change(d["wells"]))
+
+
+MUTATIONS = {
+    "unique_ids": (lambda r: _edit_yaml(_assay(r), lambda d: d["targets"].append(d["targets"][0])),
+                   "duplicate target_id"),
+    "targets_exist": (_wells(lambda w: w[0].update(target_id="Nope")), "unknown target Nope"),
+    "plates_and_layouts": (lambda r: _edit_csv(r / "plates.csv", lambda f: f.assign(layout="nope")),
+                           "unknown layout"),
+    "reporters": (lambda r: _edit_yaml(_assay(r), lambda d: d["targets"][0].update(reporter="ZZZ")),
+                  "not a dye"),
+    "expectation_coverage": (_rules(lambda d: d.update(expectations=[e for e in d["expectations"]
+                                                                     if e["role"] != "ntc"])),
+                             "no expectation row"),
+    "control_patterns_exclusive": (_rules(lambda d: d["control_roles"][0].update(pattern="_")),
+                                   "matches several"),
+    "thresholds": (lambda r: _edit_yaml(_assay(r), lambda d: d["targets"][0].update(
+                   thresholds={"positive_cq_max": 39})), "need a provenance"),
+    "ipc": (_rules(lambda d: d["ipc"].pop("ipc_cq_max")), "need ipc_cq_max"),
+    "registered_checks": (_rules(lambda d: d["qc"]["required_checks"].append("made_up")), "unknown check made_up"),
+    "assignment": (lambda r: _edit_csv(r / "assignment.csv", lambda f: f.assign(plate="Z99")), "unknown plate Z99"),
+    "overrides": (lambda r: _add_override(r, "Z99"), "no plate x target pair"),
+    "samples": (lambda r: _edit_csv(r / "samples.csv", lambda f: f.assign(sample_kind="bogus")), "bogus"),
+    "samples_schema": (lambda r: (r / "samples.schema.yaml").write_text("required: [site]\n"), "'site' is missing"),
+    "expected_controls": (lambda r: _edit_yaml(_layout(r), lambda d: d.update(expected_controls={"ntc": {"A": 9}})),
+                          "expected_controls says 9"),
+}
+
+
+def _add_override(root: Path, plate: str) -> None:
+    record = {"override_id": "O1", "plate_id": plate, "target_id": "A", "verdict_ids": ["x"], "author": "tester",
+              "reason": "r" * 40, "timestamp": "2026-01-01T00:00:00Z"}
+    (root / "overrides.yaml").write_text(yaml.safe_dump([record]))
+    _edit_yaml(root / "experiment.yaml", lambda d: d.update(overrides="overrides.yaml"))
+
+
+@pytest.mark.parametrize("mutate, message", MUTATIONS.values(), ids=MUTATIONS)
+def test_each_validator_reports_its_violation(config, capsys, mutate, message):
+    mutate(config)
+    assert run(["validate", str(config / "experiment.yaml")]) == 5
+    assert message in capsys.readouterr().err
+
+
+def test_every_cross_field_validator_has_a_mutation():
+    assert {v.__name__ for v in VALIDATORS} <= set(MUTATIONS)
+
+
+def test_per_well_override_replaces_the_generated_entry():
+    layout = get_layout("96_blocks")
+    layout["wells"] = [{"well": "A3", "target_id": "T1", "role": "positive", "sample_id": "Pos_T1"}]
+    wells = compile_layout(layout, "X").frame
+    assert list(wells[(wells.well == "A3") & (wells.target_id == "T1")].role) == ["positive"]
+    assert len(wells) == len(compile_layout("96_blocks", "X"))
+
+
+@pytest.mark.parametrize("name, change", {
+    "oligos": lambda r: _edit_yaml(_assay(r), lambda d: d["targets"][0].update(oligos={"lot": "2"})),
+    "dialect": lambda r: _edit_yaml(next((r / "instruments").glob("*.yaml")),
+                                    lambda d: d.update(export_dialect="quantstudio_xlsx_v2")),
+    "operator": lambda r: _edit_csv(r / "plates.csv", lambda f: f.assign(operator="someone")),
+    "lab_metadata": lambda r: ((r / "lab.yaml").write_text("kit: a\n"),
+                               _edit_yaml(r / "experiment.yaml", lambda d: d.update(lab_metadata="lab.yaml"))),
+}.items())
+def test_resolved_hash_sees_every_config_edit(config, name, change):
+    before = load(config / "experiment.yaml").resolved_sha256
+    change(config)
+    assert load(config / "experiment.yaml").resolved_sha256 != before
+
+
+def test_plan_control_cap_and_unknown_rule_keys(tmp_path, capsys):
+    source = find_fixture_dir() / "variants" / "syn-generic" / "neutral_plan.json"
+    plan = json.loads(source.read_text())
+
+    def compile_with(rules: dict, out: str) -> int:
+        path = tmp_path / f"{out}.json"
+        path.write_text(json.dumps(dict(plan, rules={**plan["rules"], **rules})))
+        return run(["--quiet", "plan", "compile", str(path), "--out", str(tmp_path / out)])
+
+    for out, rules, cap in (("default", {"positive_cq_max": 39}, 39), ("given", {"control_cq_cap": 43}, 43)):
+        assert compile_with(rules, out) == 0
+        compiled = yaml.safe_load((tmp_path / out / "rules.yaml").read_text())
+        assert compiled["qc"]["control_amplification_cq_max"] == cap
+    assert compile_with({"low_level_cq_min": 37}, "typo") == 5
+    assert "low_level_cq_min" in capsys.readouterr().err
+
+
+def test_failed_rerun_leaves_no_manifest_of_the_earlier_one(config, tmp_path):
+    exp = str(config / "experiment.yaml")
+    assert run(["--quiet", "ingest", exp, "--out", str(tmp_path / "out")]) == 0
+    local = config / "config.local.yaml"
+    original = local.read_text()
+    local.write_text(yaml.safe_dump({"data_root": str(tmp_path / "nowhere")}))
+    assert run(["ingest", exp, "--out", str(tmp_path / "out")]) == 4
+    assert not (tmp_path / "out" / "run_manifest.json").exists()
+    local.write_text(original)
+    _edit_csv(config / "assignment.csv", lambda f: f.assign(slot=f.slot.to_numpy()[::-1]))
+    assert run(["ingest", exp, "--out", str(tmp_path / "out")]) == 6
+    manifest = json.loads((tmp_path / "out" / "run_manifest.json").read_text())
+    assert len(manifest["inputs"]) == 2

@@ -29,6 +29,7 @@ class _Loader:
         self.root = path.parent
         self.problems: list[str] = []
         self.files: list[Path] = []
+        self.documents: dict[str, Any] = {}       # every config file as parsed; what the resolved hash covers
 
     def resolve(self, ref: str) -> Path | None:
         path = self.root / ref
@@ -43,10 +44,16 @@ class _Loader:
         if path is None:
             return default
         try:
-            return yaml.safe_load(path.read_text(encoding="utf-8"))
+            self.documents[ref] = yaml.safe_load(path.read_text(encoding="utf-8"))
+            return self.documents[ref]
         except yaml.YAMLError as exc:
             self.problems.append(f"{ref}: not valid YAML: {exc}")
             return default
+
+    def text_table(self, ref: str, path: Path) -> pd.DataFrame:
+        frame = read_csv_text(path)
+        self.documents[ref] = frame.to_dict("records")
+        return frame
 
     def checked(self, schema: str, instance: Any, where: str) -> bool:
         errors = schema_errors(schema, instance, where)
@@ -57,7 +64,7 @@ class _Loader:
         path = self.resolve(ref)
         if path is None:
             return None
-        frame = read_csv_text(path)
+        frame = self.text_table(ref, path)
         rows = [parse_row(schema, r) for r in frame.to_dict("records")]
         for i, row in enumerate(rows):
             self.checked(schema, row, f"{ref} row {i + 1}")
@@ -103,6 +110,14 @@ def _check_samples(loader: _Loader, ref: str, frame: pd.DataFrame, join_key: str
         loader.problems.append(f"{ref}: join key {join_key!r} is not a column; available columns: "
                                + ", ".join(frame.columns))
         return
+    for i, row in enumerate(frame.to_dict("records"), start=1):
+        sample = {"sample_id": row.pop(join_key)}
+        kind = row.pop("sample_kind", "")
+        if kind:
+            sample["sample_kind"] = kind
+        if not sample["sample_id"]:
+            loader.problems.append(f"{ref} row {i}: empty sample id")
+        loader.checked("sample", {**sample, "attributes": row}, f"{ref} row {i}")
     schema_ref = str(Path(ref).with_suffix(SAMPLES_SCHEMA_SUFFIX))
     if not (loader.root / schema_ref).is_file():
         return
@@ -125,21 +140,9 @@ def _check_samples(loader: _Loader, ref: str, frame: pd.DataFrame, join_key: str
                 loader.problems.append(f"{ref} row {i}: {column}={value!r} is not a {kind}")
 
 
-def _canonical(value: Any) -> Any:
-    if isinstance(value, pd.DataFrame):
-        return value.astype(object).where(value.notna(), None).to_dict("records")
-    return value
-
-
 def resolved_config_hash(exp: Experiment) -> str:
-    """sha256 of the canonical JSON of the merged config set; local paths are not part of it."""
-    merged = {
-        "experiment": exp.doc, "instrument": exp.instrument.model_dump(),
-        "targets": [t.model_dump() for t in exp.targets], "layouts": exp.layouts,
-        "plates": [p.model_dump() for p in exp.plates], "rules": exp.rules,
-        "samples": _canonical(exp.samples), "assignment": _canonical(exp.assignment), "overrides": exp.overrides,
-    }
-    text = json.dumps(merged, sort_keys=True, separators=(",", ":"), default=str)
+    """sha256 of the canonical JSON of every parsed config document; `config.local.yaml` is not one of them."""
+    text = json.dumps(exp.documents, sort_keys=True, separators=(",", ":"), default=str)
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
@@ -204,7 +207,7 @@ def load_experiment(path: Path, *, expand_layout: Callable | None = None,
     if "samples" in doc:
         samples_path = loader.resolve(doc["samples"])
         if samples_path is not None:
-            samples = read_csv_text(samples_path)
+            samples = loader.text_table(doc["samples"], samples_path)
             _check_samples(loader, doc["samples"], samples, join_key)
     if "assignment" in design:
         assignment = loader.table("assignment", design["assignment"])
@@ -217,13 +220,14 @@ def load_experiment(path: Path, *, expand_layout: Callable | None = None,
                 record["timestamp"] = record["timestamp"].isoformat()
             loader.checked("override", record, f"{doc['overrides']}[{i}]")
     if "lab_metadata" in doc:
-        loader.resolve(doc["lab_metadata"])  # hashed now; its schema arrives with the MIQE checklist
+        loader.yaml(doc["lab_metadata"])  # hashed now; its schema arrives with the MIQE checklist
 
     if not (instrument_ok and rules_ok and targets):
         raise ConfigError(loader.problems or ["no usable assay targets"])
     exp = Experiment(path=path, data_root=data_root, doc=doc, instrument=Instrument(**instrument), targets=targets,
                      layouts=layouts, plates=plates, rules=rules, rules_path=loader.root / rules_ref,
-                     samples=samples, assignment=assignment, overrides=overrides, files=loader.files)
+                     samples=samples, assignment=assignment, overrides=overrides,
+                     files=loader.files, documents=loader.documents)
     problems = loader.problems + validate_config_set(exp)
     if problems:
         raise ConfigError(problems)

@@ -468,6 +468,7 @@ def _plan() -> dict[str, Any]:
         "properties": {"plate_id": _ID, "class": _STR, "file": _STR,
                        "replicates": {"type": "integer", "minimum": 1}, "slots": _STRS},
     }
+    pair = {"type": "array", "items": _NUM, "minItems": 2, "maxItems": 2}
     return _schema("plan",
         ["plan_version", "instrument_profile", "assays", "standards", "layout", "control_expectations", "rules",
          "plates"],
@@ -484,13 +485,24 @@ def _plan() -> dict[str, Any]:
                 "type": "object",
                 "required": ["positive_cq_max", "r2_min", "slope_range", "efficiency_range_pct",
                              "plate_failure_consequence"],
-                "properties": {"plate_failure_consequence": {"const": "withhold_calls_for_plate_target"}},
+                "additionalProperties": False,
+                "properties": {
+                    "positive_cq_max": _NUM, "ipc_cq_max": _NUM, "r2_min": _NUM, "slope_range": pair,
+                    "efficiency_range_pct": pair,
+                    "plate_failure_consequence": {"const": "withhold_calls_for_plate_target"},
+                    # added by neutral-0.2
+                    "low_level_cq_min_exclusive": _NUM, "max_std_replicate_range_cq": _NUM,
+                    "control_amplification_cq_max": _NUM,
+                    "control_cq_cap": _NUM,     # the fixture plans' name for control_amplification_cq_max
+                },
             },
             "plates": {"type": "array", "items": plate, "minItems": 1},
             "claim": {"type": "object"},
             "replicate_policy": {"type": "object"},
             "design": {"type": "object", "properties": {"seed": _NULLABLE_INT, "primary": {"type": "object"}}},
-        })
+            "_label": _STR,
+            "synthetic_model": {"type": "object"},      # read by the fixture generator only (5.3)
+        }, additional=False)
 
 
 def _assignment() -> dict[str, Any]:

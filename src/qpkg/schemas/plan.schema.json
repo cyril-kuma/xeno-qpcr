@@ -13,6 +13,7 @@
     "rules",
     "plates"
   ],
+  "additionalProperties": false,
   "properties": {
     "plan_version": {
       "enum": [
@@ -122,9 +123,47 @@
         "efficiency_range_pct",
         "plate_failure_consequence"
       ],
+      "additionalProperties": false,
       "properties": {
+        "positive_cq_max": {
+          "type": "number"
+        },
+        "ipc_cq_max": {
+          "type": "number"
+        },
+        "r2_min": {
+          "type": "number"
+        },
+        "slope_range": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "efficiency_range_pct": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
         "plate_failure_consequence": {
           "const": "withhold_calls_for_plate_target"
+        },
+        "low_level_cq_min_exclusive": {
+          "type": "number"
+        },
+        "max_std_replicate_range_cq": {
+          "type": "number"
+        },
+        "control_amplification_cq_max": {
+          "type": "number"
+        },
+        "control_cq_cap": {
+          "type": "number"
         }
       }
     },
@@ -182,6 +221,12 @@
           "type": "object"
         }
       }
+    },
+    "_label": {
+      "type": "string"
+    },
+    "synthetic_model": {
+      "type": "object"
     }
   },
   "$defs": {

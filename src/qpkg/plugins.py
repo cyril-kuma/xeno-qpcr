@@ -12,4 +12,4 @@ GROUPS = tuple(f"{ENTRYPOINT_GROUP_PREFIX}.{name}" for name in
 
 
 def discover(group: str) -> list[Any]:
-    return todo(1, f"plugin discovery for {group}")
+    return todo(3, f"plugin discovery for {group}")

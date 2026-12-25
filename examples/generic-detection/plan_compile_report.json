@@ -3,6 +3,11 @@
   "plan_version": "neutral-0.2",
   "values": [
     {
+      "key": "experiment_id",
+      "value": "compiled-plan",
+      "source": "default"
+    },
+    {
       "key": "claim",
       "value": {
         "analyte_class": "nucleic_acid",

@@ -24,17 +24,26 @@ _PLAN_CONTROLS = {"NTC": "ntc"}
 class _Values:
     """Each compiled setting with where it came from."""
 
-    def __init__(self, plan: dict, defaults: dict):
-        self.plan, self.defaults, self.seen = plan, defaults, []
+    def __init__(self, defaults: dict):
+        self.defaults, self.seen = defaults, []
 
-    def get(self, key: str, section: dict | None = None, default_key: str | None = None) -> Any:
-        source = self.plan if section is None else section
-        if key in source:
-            value, origin = source[key], "plan"
-        else:
-            value, origin = self.defaults[default_key or key], "default"
-        self.seen.append({"key": key, "value": value, "source": origin})
+    def record(self, key: str, value: Any, source: str) -> Any:
+        self.seen.append({"key": key, "value": value, "source": source})
         return value
+
+    def default(self, key: str) -> Any:
+        """A value no plan key decides."""
+        return self.record(key, self.defaults[key], "default")
+
+    def get(self, key: str, section: dict) -> Any:
+        """A value the plan may decide."""
+        return self.record(key, section[key], "plan") if key in section else self.default(key)
+
+    def control_cap(self, given: dict) -> float:
+        for key in ("control_amplification_cq_max", "control_cq_cap"):
+            if key in given:
+                return self.record("control_amplification_cq_max", given[key], "plan")
+        return self.record("control_amplification_cq_max", given["positive_cq_max"], "default")   # design 2.6
 
 
 def _dialect_adapter(dialect: str) -> str:
@@ -57,7 +66,7 @@ def _expectations(plan: dict, defaults: dict, values: _Values, roles: set[str]) 
             elif outcome == "amplify_le_max":
                 row["max_cq"] = plan["rules"]["ipc_cq_max"]
             elif role == "positive" and outcome == "amplify":
-                row.update(outcome="within_window", window=values.get("positive_window", plan["rules"]))
+                row.update(outcome="within_window", window=values.default("positive_window"))
             rows.append(row)
     return rows
 
@@ -65,8 +74,8 @@ def _expectations(plan: dict, defaults: dict, values: _Values, roles: set[str]) 
 def _rules(plan: dict, values: _Values, ipc_scope: str, kinds: set[str]) -> dict:
     defaults, given = values.defaults, plan["rules"]
     has_ipc = "internal_control" in kinds
-    required = values.get("required_checks", given)
-    checks = dict(values.get("checks", given))
+    required = values.default("required_checks")
+    checks = dict(values.default("checks"))
     if not has_ipc:
         required = [c for c in required if c != "ipc_matrix_control"]
         checks.pop("ipc_matrix_control", None)
@@ -74,29 +83,29 @@ def _rules(plan: dict, values: _Values, ipc_scope: str, kinds: set[str]) -> dict
     if has_ipc:
         if "ipc_cq_max" not in given:
             raise ConfigError("plan rules: an internal control needs ipc_cq_max")
-        ipc.update(ipc_cq_max=given["ipc_cq_max"], provenance=values.get("ipc_provenance", given))
+        ipc.update(ipc_cq_max=given["ipc_cq_max"], provenance=values.default("ipc_provenance"))
     return {
         "schema": sid("rules"),
         "rules_version": f"{plan['plan_version']}+{values.get('rules_revision', given)}",
         "pinned_before_data": None,
-        "control_roles": values.get("control_roles", given),
+        "control_roles": values.default("control_roles"),
         "calling": {
             "positive_cq_max": given["positive_cq_max"],
             "low_level_cq_min_exclusive": values.get("low_level_cq_min_exclusive", given),
-            "replicate_policy": values.get("replicate_policy"),
-            "rules": values.get("calling_rules", given),
+            "replicate_policy": values.get("replicate_policy", plan),
+            "rules": values.default("calling_rules"),
         },
         "ipc": ipc,
         "qc": {
             "required_checks": required,
             "curve_fit": {"r2_min": given["r2_min"], "slope_range": given["slope_range"],
                           "efficiency_pct_range": given["efficiency_range_pct"],
-                          "min_levels": min(values.get("curve_min_levels", given), len(plan["standards"]["copies"]))},
-            "standards_complete": values.get("standards_complete", given),
+                          "min_levels": min(values.default("curve_min_levels"), len(plan["standards"]["copies"]))},
+            "standards_complete": values.default("standards_complete"),
             "replicate_dispersion": {"max_std_replicate_range_cq": values.get("max_std_replicate_range_cq", given)},
-            "control_amplification_cq_max": values.get("control_amplification_cq_max", given),
+            "control_amplification_cq_max": values.control_cap(given),
         },
-        "gate": {"not_evaluable_as": values.get("not_evaluable_as", given), "rerun_list": True},
+        "gate": {"not_evaluable_as": values.default("not_evaluable_as"), "rerun_list": True},
         "checks": checks,
         "expectations": _expectations(plan, defaults, values, kinds),
     }
@@ -180,7 +189,7 @@ def compile_plan(plan_path: Path, out_dir: Path, *, expand_layout: Callable) -> 
     if errors:
         raise ConfigError(errors)
     defaults = yaml.safe_load(DEFAULTS_FILE.read_text(encoding="utf-8"))
-    values = _Values(plan, defaults)
+    values = _Values(defaults)
     out = Path(out_dir)
     profile = plan["instrument_profile"]
     kinds = {a["role"] for a in plan["assays"]}
@@ -214,8 +223,8 @@ def compile_plan(plan_path: Path, out_dir: Path, *, expand_layout: Callable) -> 
     design = plan.get("design", {})
     experiment = {
         "schema": sid("experiment"),
-        "experiment_id": "compiled-plan",
-        "claim": values.get("claim"),
+        "experiment_id": values.default("experiment_id"),
+        "claim": values.get("claim", plan),
         "instrument_profile": instrument_ref,
         "assays": ["assays/assay.yaml"],
         "layouts": list(layouts),

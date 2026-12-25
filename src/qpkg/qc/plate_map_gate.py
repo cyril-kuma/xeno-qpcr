@@ -32,6 +32,7 @@ class ValidatedObservations(Table):
 
 
 def _ids(values: list[str], rule: str) -> dict[str, str]:
+    """raw -> normalised for the ids of ONE source; two of its ids becoming one aborts."""
     unique = pd.Series(sorted(set(values)), dtype=str)
     return dict(zip(unique, normalise(unique, rule), strict=True))
 
@@ -42,13 +43,14 @@ def reconcile(obs: Observations, design: WellDesign, policy: ReconcilePolicy) ->
     `obs` carries the export's `sample_name` and `task` beside the observation columns.
     """
     data, plan = obs.frame, design.frame
-    names = _ids([*data["sample_name"], *plan["sample_id"]], policy.id_rule)
+    exported = _ids(list(data["sample_name"]), policy.id_rule)
+    designed = _ids(list(plan["sample_id"]), policy.id_rule)
     observed = {tuple(r[k] for k in _KEY): r for r in data.to_dict("records")}
     if len(observed) != len(data):
         dup = data[data.duplicated(_KEY, keep=False)][_KEY].values.tolist()[:5]
         raise PlateMapError(f"the export holds several rows for one well x target: {dup}")
     expected = {tuple(r[k] for k in _KEY): r for r in plan.to_dict("records")}
-    elsewhere = {(r["plate_id"], names[r["sample_id"]]) for r in plan.to_dict("records") if r["role"] == "sample"}
+    elsewhere = {(r["plate_id"], designed[r["sample_id"]]) for r in plan.to_dict("records") if r["role"] == "sample"}
     rows = []
     for key in sorted(set(observed) | set(expected)):
         got, want = observed.get(key), expected.get(key)
@@ -61,8 +63,8 @@ def reconcile(obs: Observations, design: WellDesign, policy: ReconcilePolicy) ->
             row.update(status="absent", detail="declared in the layout, missing from the export")
         else:
             hint = policy.task_hints.get(want["role"], "")
-            if names[got["sample_name"]] != names[want["sample_id"]]:
-                moved = (key[0], names[got["sample_name"]]) in elsewhere and want["role"] == "sample"
+            if exported[got["sample_name"]] != designed[want["sample_id"]]:
+                moved = (key[0], exported[got["sample_name"]]) in elsewhere and want["role"] == "sample"
                 row.update(status="wrong_slot" if moved else "misplaced",
                            detail=f"expected {want['sample_id']}, export says {got['sample_name']!r}")
             elif str(got["task"]).casefold() != hint.casefold():
@@ -82,18 +84,19 @@ def reconcile_specimens(samples: list[str], assignment: pd.DataFrame, design: pd
                         id_rule: str = "exact") -> list[dict[str, Any]]:
     """Both directions: every listed specimen has wells, every sample well belongs to a listed specimen."""
     wells = design[design["role"] == "sample"]
-    assigned = list(assignment["sample"])
-    names = _ids([*samples, *assigned, *wells["sample_id"]], id_rule)
-    listed = {names[s]: s for s in samples}
-    per: dict[str, pd.DataFrame] = {k: g for k, g in wells.groupby(wells["sample_id"].map(names), sort=False)}
-    assigned_keys = {names[s] for s in assigned}
+    listed_ids = _ids(samples, id_rule)
+    assigned_ids = _ids(list(assignment["sample"]), id_rule)
+    well_ids = _ids(list(wells["sample_id"]), id_rule)
+    listed = {key: raw for raw, key in listed_ids.items()}
+    spelled = {key: raw for source in (well_ids, assigned_ids) for raw, key in source.items()}
+    per: dict[str, pd.DataFrame] = dict(list(wells.groupby(wells["sample_id"].map(well_ids), sort=False)))
+    assigned_keys = set(assigned_ids.values())
     rows = []
     for key in sorted(set(listed) | assigned_keys | set(per)):
         mine = per.get(key)
         n_wells = 0 if mine is None else len(mine.drop_duplicates(["plate_id", "well"]))
         status = "unlisted" if key not in listed else ("matched" if n_wells else "no_wells")
-        fallback = next((s for s in [*assigned, *wells["sample_id"]] if names[s] == key), key)
-        rows.append(dict(sample_id=listed.get(key, fallback), status=status, listed=key in listed,
+        rows.append(dict(sample_id=listed.get(key) or spelled[key], status=status, listed=key in listed,
                          assigned=key in assigned_keys, n_wells=n_wells,
                          n_plates=0 if mine is None else mine["plate_id"].nunique()))
     bad = [r for r in rows if r["status"] != "matched"]

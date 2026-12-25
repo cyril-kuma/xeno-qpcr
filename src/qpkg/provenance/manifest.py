@@ -79,9 +79,9 @@ class ManifestBuilder:
                               "sha256": sha256_file(p)} for p in exp.files]
         self.rules_sha256 = sha256_file(exp.rules_path)
 
-    def add_input(self, path: Path, role: str, adapter: str | None = None, sha256: str | None = None) -> None:
+    def add_input(self, path: Path, role: str, adapter: str | None = None) -> None:
         path = Path(path).resolve()
-        self.inputs.append({"path": str(path), "sha256": sha256 or sha256_file(path), "bytes": path.stat().st_size,
+        self.inputs.append({"path": str(path), "sha256": sha256_file(path), "bytes": path.stat().st_size,
                             "role": role, "adapter": adapter})
 
     def add_output(self, path: Path, schema: str) -> None:

@@ -1,6 +1,7 @@
 # Values a neutral plan does not decide. `plan compile` writes every one it uses into plan_compile_report.json
 # with `source: default`. Numeric acceptance values await bench confirmation (design Q5).
 claim: {analyte_class: unspecified, specimen_stage: unspecified, statement: not declared}
+experiment_id: compiled-plan
 rules_revision: r1
 low_level_cq_min_exclusive: 38
 replicate_policy: {positive_if: any, max_sample_replicate_range_cq: 1.5}
@@ -10,7 +11,6 @@ positive_window: {center: plate_median, half_width_cq: 2.0}
 curve_min_levels: 5
 standards_complete: {min_replicates_amplified: 1, routine_levels_required: all}
 max_std_replicate_range_cq: 1.0
-control_amplification_cq_max: 40
 not_evaluable_as: fail
 required_checks: [ntc_clean, extraction_blank_clean, positive_control, matrix_negative, ipc_matrix_control,
                   standards_complete, curve_fit, replicate_dispersion]

@@ -84,4 +84,9 @@ The design document is not edited; these are recorded for its next revision.
   `specimen_reconciliation`, `plan_compile_report`. The lab-metadata schema stays in Phase 3.
 - 3.2 places `config` below `layout` and `qc`, so layout expansion is passed into the loader and compiler by `cli`, and
   the registered check ids live in `model`.
+- The well table gains `slot`; the manifest's `git_dirty` is nullable (unknown outside a git checkout); `start_run`
+  takes no `rules` argument, since the experiment carries them.
+- `qc.well_state` reads the QuantStudio vocabulary when called without one (the T-S04 unit test does), although 3.2
+  allows `qc` only the types of `io`.
+- `generic_csv` and plugin discovery have no phase in section 9 and are not built; they are tagged Phase 3.
 - 7.1 says every command accepts `--out`; `validate` writes nothing and takes none.
