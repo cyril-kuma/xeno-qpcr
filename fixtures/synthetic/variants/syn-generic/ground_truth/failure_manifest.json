@@ -1,0 +1,9 @@
+{
+  "label": "SYNTHETIC - simulated data, never real",
+  "seed": 31337,
+  "plates": [
+    "G01",
+    "G02"
+  ],
+  "failures": []
+}

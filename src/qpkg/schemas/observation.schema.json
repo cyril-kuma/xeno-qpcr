@@ -1,0 +1,109 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "qpkg.observation/1",
+  "title": "qpkg.observation/1",
+  "type": "object",
+  "required": [
+    "plate_id",
+    "well",
+    "target_id",
+    "state",
+    "censored_at_cycle"
+  ],
+  "properties": {
+    "plate_id": {
+      "type": "string"
+    },
+    "well": {
+      "type": "string"
+    },
+    "target_id": {
+      "type": "string"
+    },
+    "cq_vendor": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "cq": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "cq_own": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "state": {
+      "enum": [
+        "amplified",
+        "no_signal",
+        "inconclusive",
+        "undetermined",
+        "excluded"
+      ]
+    },
+    "state_reason": {
+      "type": "string"
+    },
+    "vendor_flag": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "cq_confidence": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "threshold": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "threshold_mode": {
+      "enum": [
+        "auto",
+        "manual",
+        "unknown"
+      ]
+    },
+    "baseline_start": {
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "baseline_end": {
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "censored_at_cycle": {
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "vendor_stats": {
+      "type": [
+        "object",
+        "null"
+      ]
+    }
+  },
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.\\-]*$"
+    }
+  }
+}

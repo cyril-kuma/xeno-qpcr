@@ -1,0 +1,9 @@
+plate_id,target_id,gate,failing_checks,review_checks,rerun_required
+Q01,T1,open,,,false
+Q01,T2,open,,replicate_dispersion,false
+Q01,T3,open,,,false
+Q01,T4,open,,,false
+Q02,T1,open,,,false
+Q02,T2,open,,,false
+Q02,T3,closed,ntc_clean,,true
+Q02,T4,open,,,false

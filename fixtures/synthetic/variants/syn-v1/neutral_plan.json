@@ -1,0 +1,193 @@
+{
+  "_label": "SYNTHETIC - simulated data, never real",
+  "plan_version": "neutral-0.1",
+  "instrument_profile": {
+    "id": "generic_96",
+    "plate_rows": 8,
+    "plate_cols": 12,
+    "dyes": [
+      "FAM",
+      "VIC",
+      "NED"
+    ],
+    "passive_reference": "ROX",
+    "export_dialect": "quantstudio_xlsx_v1",
+    "n_cycles": 45
+  },
+  "assays": [
+    {
+      "id": "Pf",
+      "reporter": "FAM",
+      "chemistry": "hydrolysis_probe",
+      "role": "analyte",
+      "block_col": 0,
+      "shared_oligo_group": "G1"
+    },
+    {
+      "id": "Pm",
+      "reporter": "VIC",
+      "chemistry": "hydrolysis_probe",
+      "role": "analyte",
+      "block_col": 4,
+      "shared_oligo_group": "G1"
+    },
+    {
+      "id": "Po",
+      "reporter": "NED",
+      "chemistry": "hydrolysis_probe",
+      "role": "analyte",
+      "block_col": 8,
+      "shared_oligo_group": "G1"
+    }
+  ],
+  "standards": {
+    "levels": 6,
+    "copies": [
+      39200000.0,
+      3920000.0,
+      392000.0,
+      39200.0,
+      3920.0,
+      392.0
+    ],
+    "replicates": 2,
+    "dilution_factor": 10
+  },
+  "layout": {
+    "kind": "target_blocks",
+    "controls_per_target": {
+      "NTC": 2,
+      "extraction_blank": 2,
+      "positive": 2,
+      "negative_matrix": 2
+    },
+    "sample_slots_per_plate": 12,
+    "sample_replicates_per_target": 1
+  },
+  "control_expectations": {
+    "NTC": {
+      "analyte": "undetermined",
+      "internal_control": "undetermined"
+    },
+    "extraction_blank": {
+      "analyte": "undetermined",
+      "internal_control": "undetermined"
+    },
+    "standard": {
+      "analyte": "amplify",
+      "internal_control": "undetermined"
+    },
+    "positive": {
+      "analyte": "amplify",
+      "internal_control": "undetermined"
+    },
+    "negative_matrix": {
+      "analyte": "undetermined",
+      "internal_control": "amplify_le_max"
+    },
+    "sample": {
+      "analyte": "any",
+      "internal_control": "amplify_le_max_else_invalid_if_analyte_negative"
+    }
+  },
+  "rules": {
+    "positive_cq_max": 40,
+    "ipc_cq_max": 32,
+    "r2_min": 0.99,
+    "slope_range": [
+      -3.58,
+      -3.1
+    ],
+    "efficiency_range_pct": [
+      90,
+      110
+    ],
+    "plate_failure_consequence": "withhold_calls_for_plate_target"
+  },
+  "plates": [
+    {
+      "plate_id": "W01",
+      "class": "routine",
+      "file": "W01.xlsx",
+      "replicates": 1,
+      "slots": [
+        "SYN_001",
+        "SYN_002",
+        "SYN_003",
+        "SYN_004",
+        "SYN_005",
+        "SYN_006",
+        "SYN_007",
+        "SYN_008",
+        "SYN_009",
+        "SYN_010",
+        "SYN_011",
+        "SYN_012"
+      ]
+    },
+    {
+      "plate_id": "W02",
+      "class": "routine",
+      "file": "W02.xlsx",
+      "replicates": 1,
+      "slots": [
+        "SYN_013",
+        "SYN_014",
+        "SYN_015",
+        "SYN_016",
+        "SYN_017",
+        "SYN_018",
+        "SYN_019",
+        "SYN_020",
+        "SYN_021",
+        "SYN_022",
+        "SYN_023",
+        "SYN_024"
+      ]
+    },
+    {
+      "plate_id": "W03",
+      "class": "routine",
+      "file": "W03.xlsx",
+      "replicates": 1,
+      "slots": [
+        "SYN_025",
+        "SYN_026",
+        "SYN_027",
+        "SYN_028",
+        "SYN_029",
+        "SYN_030",
+        "SYN_031",
+        "SYN_032",
+        "SYN_033",
+        "SYN_034",
+        "SYN_035",
+        "SYN_036"
+      ]
+    },
+    {
+      "plate_id": "W04",
+      "class": "routine",
+      "file": "W04.xlsx",
+      "replicates": 1,
+      "slots": [
+        "SYN_037",
+        "SYN_038",
+        "SYN_039",
+        "SYN_040",
+        "SYN_041",
+        "SYN_042",
+        "SYN_043",
+        "SYN_044",
+        "SYN_045",
+        "SYN_046",
+        "SYN_047",
+        "SYN_048"
+      ]
+    }
+  ],
+  "design": {
+    "seed": null,
+    "primary": {}
+  }
+}

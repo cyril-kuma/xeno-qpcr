@@ -1,0 +1,66 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+# Working name: a placeholder, not a proposal (design Q1). Renaming is mechanical:
+# scripts/rename_package.py <new>; every identity constant lives in src/qpkg/_identity.py.
+name = "qpkg"
+dynamic = ["version"]
+description = "General-purpose, FAIR-oriented, MIQE-informed qPCR analysis package (Phase 0: foundation and oracle)."
+readme = "docs/package-overview.md"
+requires-python = ">=3.11"
+# Licence and repository ownership are open (F9): the LICENSE file is referenced, never edited here,
+# and no SPDX expression, author or URL is declared until F9 is decided.
+license-files = ["LICENSE"]
+dependencies = [
+  "numpy>=1.26",
+  "pandas>=2.2",
+  "openpyxl>=3.1",
+  "jsonschema>=4.21",
+  "pyyaml>=6.0",
+]
+
+[project.optional-dependencies]
+# The frozen legacy scripts and their 75 cases need these (environment.yml); `dev` includes them so that a bare
+# `pytest` in a fresh `pip install -e ".[dev]"` collects and runs the whole repository.
+legacy = ["scipy>=1.13", "statsmodels>=0.14", "python-calamine>=0.2", "tabulate>=0.9"]
+dev = ["qpkg[legacy]", "pytest>=8.2", "ruff>=0.6"]
+plots = ["matplotlib"]
+models = ["statsmodels"]
+
+[project.scripts]
+qpkg = "qpkg.cli.main:console"
+
+[tool.setuptools.dynamic]
+version = {attr = "qpkg._version.VERSION"}
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+qpkg = ["schemas/*.schema.json", "miqe_items.yaml"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra --strict-markers --strict-config"
+xfail_strict = true
+markers = [
+  "phase(n): the roadmap phase that converts this strict-xfail stub into a passing test",
+]
+filterwarnings = ["error::pytest.PytestUnraisableExceptionWarning"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+extend-exclude = ["bin", "modules", "tests/fixtures", "tests/test_calls.py", "tests/test_plate_maps.py",
+                  "tests/test_qc.py", "tests/test_roles.py", "tests/test_sample_sheet.py",
+                  "fixtures/synthetic/core/generate_synthetic.py"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["E501"]
+"fixtures/**" = ["E501", "E741", "B007", "B905"]
+"scripts/**" = ["E501"]

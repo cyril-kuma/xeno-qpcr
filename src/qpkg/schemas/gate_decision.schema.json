@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "qpkg.gate_decision/1",
+  "title": "qpkg.gate_decision/1",
+  "type": "object",
+  "required": [
+    "plate_id",
+    "target_id",
+    "gate",
+    "failing_checks",
+    "rules_hash"
+  ],
+  "properties": {
+    "plate_id": {
+      "type": "string"
+    },
+    "target_id": {
+      "type": "string"
+    },
+    "gate": {
+      "enum": [
+        "open",
+        "closed",
+        "open_override"
+      ]
+    },
+    "failing_checks": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "review_checks": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "override_ids": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "rerun_required": {
+      "type": "boolean"
+    },
+    "rules_hash": {
+      "type": "string"
+    }
+  },
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.\\-]*$"
+    }
+  }
+}

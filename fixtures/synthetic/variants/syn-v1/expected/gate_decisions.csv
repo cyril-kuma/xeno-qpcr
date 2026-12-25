@@ -1,0 +1,13 @@
+plate_id,target_id,gate,failing_checks,review_checks,rerun_required
+W01,Pf,open,,,false
+W01,Pm,open,,,false
+W01,Po,open,,,false
+W02,Pf,closed,ntc_clean,,true
+W02,Pm,open,,,false
+W02,Po,open,,,false
+W03,Pf,open,,,false
+W03,Pm,open,,,false
+W03,Po,open,,,false
+W04,Pf,open,,,false
+W04,Pm,open,,,false
+W04,Po,open,,,false

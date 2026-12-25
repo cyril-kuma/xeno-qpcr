@@ -1,0 +1,112 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "qpkg.call/1",
+  "title": "qpkg.call/1",
+  "type": "object",
+  "required": [
+    "plate_id",
+    "sample_id",
+    "target_id",
+    "call",
+    "reasons",
+    "n_wells"
+  ],
+  "properties": {
+    "plate_id": {
+      "type": "string"
+    },
+    "sample_id": {
+      "type": "string"
+    },
+    "target_id": {
+      "type": "string"
+    },
+    "call": {
+      "enum": [
+        "positive",
+        "negative",
+        "invalid",
+        "withheld"
+      ]
+    },
+    "tier": {
+      "enum": [
+        "standard",
+        "low_level",
+        null
+      ]
+    },
+    "cq": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "quantity": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "quantity_ci": {
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "n_wells": {
+      "type": "integer"
+    },
+    "n_amplified": {
+      "type": "integer"
+    },
+    "replicate_flags": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "discordant",
+          "high_dispersion"
+        ]
+      }
+    },
+    "ipc": {
+      "type": "object"
+    },
+    "reasons": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "gate": {
+      "enum": [
+        "open",
+        "open_override"
+      ]
+    },
+    "withheld_by": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "override_ids": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "rule_trace": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.\\-]*$"
+    }
+  }
+}

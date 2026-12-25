@@ -1,0 +1,39 @@
+{
+  "label": "SYNTHETIC - simulated data, never real",
+  "seed": 20261228,
+  "plates": [
+    "D01",
+    "D02",
+    "D03",
+    "D04"
+  ],
+  "failures": [
+    {
+      "failure_id": "F-DUP-1",
+      "plate": "D02",
+      "kind": "replicate_dropout",
+      "target": "T1",
+      "wells": "SYN_013 replicate 2 (T1)",
+      "expected_pipeline_behaviour": "replicate flag discordant; call positive (policy any)",
+      "note": ""
+    },
+    {
+      "failure_id": "F-DUP-2",
+      "plate": "D03",
+      "kind": "replicate_dispersion",
+      "target": "T1",
+      "wells": "SYN_019 replicate 2 (T1)",
+      "expected_pipeline_behaviour": "replicate flag high_dispersion; call positive",
+      "note": ""
+    },
+    {
+      "failure_id": "F-DUP-3",
+      "plate": "D04",
+      "kind": "std_outlier",
+      "target": "T2",
+      "wells": "STD4 rep 2 (T2)",
+      "expected_pipeline_behaviour": "standards dispersion review; curve still passes",
+      "note": ""
+    }
+  ]
+}

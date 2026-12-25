@@ -1,0 +1,114 @@
+{
+  "label": "SYNTHETIC - simulated data, never real",
+  "seed": 20261225,
+  "plates": [
+    "R01",
+    "R02",
+    "R03",
+    "R04",
+    "R05",
+    "R06",
+    "V01"
+  ],
+  "failures": [
+    {
+      "failure_id": "F01a",
+      "plate": "R03",
+      "kind": "inhibition",
+      "target": "all",
+      "wells": "SYN_013 (Pf block IPC)",
+      "expected_pipeline_behaviour": "all three targets INVALID (negative + IPC fail)",
+      "note": "IPC Ct 35.5 > 32; no parasite DNA"
+    },
+    {
+      "failure_id": "F01b",
+      "plate": "R03",
+      "kind": "inhibition",
+      "target": "Pf",
+      "wells": "SYN_014",
+      "expected_pipeline_behaviour": "Pf POS stands despite IPC fail; Pm/Po INVALID",
+      "note": "Pf Ct delayed 2.5; IPC 33.2"
+    },
+    {
+      "failure_id": "F02a",
+      "plate": "R04",
+      "kind": "contamination",
+      "target": "Pf",
+      "wells": "A3 (NTC_Pf)",
+      "expected_pipeline_behaviour": "plate x Pf FAIL_pcr_reagent_contamination",
+      "note": "Ct 34.2"
+    },
+    {
+      "failure_id": "F02b",
+      "plate": "R04",
+      "kind": "contamination",
+      "target": "Pm",
+      "wells": "C7 (ExB_Pm)",
+      "expected_pipeline_behaviour": "plate x Pm FAIL_extraction_contamination",
+      "note": "Ct 36.6"
+    },
+    {
+      "failure_id": "F03a",
+      "plate": "R02",
+      "kind": "outlier replicate",
+      "target": "Pf",
+      "wells": "D2 (STD4 rep2)",
+      "expected_pipeline_behaviour": "curve R2/eff degrade or flagged by replicate SD; ideally flagged",
+      "note": "+1.9 Ct"
+    },
+    {
+      "failure_id": "F03b",
+      "plate": "R01+R05",
+      "kind": "inter-plate replicate discordance",
+      "target": "Pf",
+      "wells": "SYN_020",
+      "expected_pipeline_behaviour": "replicate_concordance reports a POS/NEG discordant pair",
+      "note": "6 copies: Poisson dropout on one plate"
+    },
+    {
+      "failure_id": "F04",
+      "plate": "R05",
+      "kind": "failed standard curve",
+      "target": "Pm",
+      "wells": "STD3-6",
+      "expected_pipeline_behaviour": "plate x Pm curve FAIL (slope/efficiency/R2); calls from this plate must be withheld",
+      "note": "slope -2.55"
+    },
+    {
+      "failure_id": "F05",
+      "plate": "R06",
+      "kind": "positive control dropout",
+      "target": "Po",
+      "wells": "H9",
+      "expected_pipeline_behaviour": "FAIL_no_amplification for one Pos_Po well",
+      "note": "one of two duplicates"
+    },
+    {
+      "failure_id": "F06",
+      "plate": "R03",
+      "kind": "host stock degraded",
+      "target": "IPC",
+      "wells": "H2 (Neg_Ctl Cy5)",
+      "expected_pipeline_behaviour": "IPC Neg_Ctl criterion fails",
+      "note": "plan s8 criterion; pipeline has no IPC control check"
+    },
+    {
+      "failure_id": "F07",
+      "plate": "R06",
+      "kind": "host cross-reactivity",
+      "target": "Po",
+      "wells": "G10 (Neg_Ctl Po)",
+      "expected_pipeline_behaviour": "FAIL_host_cross_reactivity",
+      "note": "Ct 37.4"
+    },
+    {
+      "failure_id": "F08",
+      "plate": "V01",
+      "kind": "inter-assay bleed",
+      "target": "Pm",
+      "wells": "VAL_01 VIC",
+      "expected_pipeline_behaviour": "cross_reactivity verdict not clean",
+      "note": "Pf high template gives VIC Ct 33.5"
+    }
+  ]
+}

@@ -1,0 +1,212 @@
+{
+  "label": "SYNTHETIC - simulated data, never real",
+  "variant": "syn-dup",
+  "seed": 20261228,
+  "n_cycles": 45,
+  "model": {
+    "intercept": 37.6,
+    "slope": -3.33,
+    "ipc_mean": 25.0,
+    "ipc_sd": 1.2
+  },
+  "rules": {
+    "positive_cq_max": 40,
+    "low_level_cq_min_exclusive": 38,
+    "ipc_cq_max": 32,
+    "positive_window_cq": 2.0,
+    "r2_min": 0.99,
+    "slope_range": [
+      -3.58,
+      -3.1
+    ],
+    "efficiency_range_pct": [
+      90,
+      110
+    ],
+    "std_range_max": 1.0,
+    "sample_range_flag": 1.5,
+    "min_std_levels": 5,
+    "min_host_negative_wells": 1,
+    "min_own_positive_wells": 1
+  },
+  "standards": {
+    "copies": [
+      39200000.0,
+      3920000.0,
+      392000.0,
+      39200.0,
+      3920.0,
+      392.0
+    ],
+    "replicates": 2
+  },
+  "ipc": {
+    "scope": "per_sample",
+    "target_id": "IPC",
+    "reporter": "Cy5"
+  },
+  "geometry": "96_blocks",
+  "targets": [
+    {
+      "id": "T1",
+      "reporter": "FAM",
+      "role": "analyte"
+    },
+    {
+      "id": "T2",
+      "reporter": "VIC",
+      "role": "analyte"
+    },
+    {
+      "id": "T3",
+      "reporter": "NED",
+      "role": "analyte"
+    }
+  ],
+  "samples": [
+    "SYN_001",
+    "SYN_002",
+    "SYN_003",
+    "SYN_004",
+    "SYN_005",
+    "SYN_006",
+    "SYN_007",
+    "SYN_008",
+    "SYN_009",
+    "SYN_010",
+    "SYN_011",
+    "SYN_012",
+    "SYN_013",
+    "SYN_014",
+    "SYN_015",
+    "SYN_016",
+    "SYN_017",
+    "SYN_018",
+    "SYN_019",
+    "SYN_020",
+    "SYN_021",
+    "SYN_022",
+    "SYN_023",
+    "SYN_024",
+    "SYN_025",
+    "SYN_026",
+    "SYN_027",
+    "SYN_028"
+  ],
+  "prevalence": {
+    "T1": 0.3,
+    "T2": 0.15,
+    "T3": 0.2
+  },
+  "pinned": [
+    {
+      "sample": "SYN_013",
+      "target": "T1",
+      "copies": 5000.0
+    },
+    {
+      "sample": "SYN_019",
+      "target": "T1",
+      "copies": 2000.0
+    }
+  ],
+  "plates": [
+    {
+      "plate_id": "D01",
+      "class": "routine",
+      "replicates": 1,
+      "file": "D01.xlsx",
+      "samples": [
+        "SYN_001",
+        "SYN_002",
+        "SYN_003",
+        "SYN_004",
+        "SYN_005",
+        "SYN_006",
+        "SYN_007",
+        "SYN_008",
+        "SYN_009",
+        "SYN_010",
+        "SYN_011",
+        "SYN_012"
+      ],
+      "failures": []
+    },
+    {
+      "plate_id": "D02",
+      "class": "routine",
+      "replicates": 2,
+      "file": "D02.xlsx",
+      "samples": [
+        "SYN_013",
+        "SYN_014",
+        "SYN_015",
+        "SYN_016",
+        "SYN_017",
+        "SYN_018"
+      ],
+      "failures": [
+        {
+          "id": "F-DUP-1",
+          "kind": "replicate_dropout",
+          "target": "T1",
+          "sample": "SYN_013",
+          "rep": 1,
+          "where": "SYN_013 replicate 2 (T1)",
+          "expected": "replicate flag discordant; call positive (policy any)"
+        }
+      ]
+    },
+    {
+      "plate_id": "D03",
+      "class": "routine",
+      "replicates": 2,
+      "file": "D03.xlsx",
+      "samples": [
+        "SYN_019",
+        "SYN_020",
+        "SYN_021",
+        "SYN_022",
+        "SYN_023",
+        "SYN_024"
+      ],
+      "failures": [
+        {
+          "id": "F-DUP-2",
+          "kind": "replicate_dispersion",
+          "target": "T1",
+          "sample": "SYN_019",
+          "rep": 1,
+          "delta": 2.2,
+          "where": "SYN_019 replicate 2 (T1)",
+          "expected": "replicate flag high_dispersion; call positive"
+        }
+      ]
+    },
+    {
+      "plate_id": "D04",
+      "class": "routine",
+      "replicates": 3,
+      "file": "D04.xlsx",
+      "samples": [
+        "SYN_025",
+        "SYN_026",
+        "SYN_027",
+        "SYN_028"
+      ],
+      "failures": [
+        {
+          "id": "F-DUP-3",
+          "kind": "std_outlier",
+          "target": "T2",
+          "level": 4,
+          "rep": 1,
+          "delta": 1.7,
+          "where": "STD4 rep 2 (T2)",
+          "expected": "standards dispersion review; curve still passes"
+        }
+      ]
+    }
+  ],
+  "withheld_truth": []
+}

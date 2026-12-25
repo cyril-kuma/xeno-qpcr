@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "qpkg.sample/1",
+  "title": "qpkg.sample/1",
+  "type": "object",
+  "required": [
+    "sample_id"
+  ],
+  "properties": {
+    "sample_id": {
+      "type": "string"
+    },
+    "sample_kind": {
+      "enum": [
+        "specimen",
+        "standard",
+        "control",
+        "calibrator"
+      ]
+    },
+    "attributes": {
+      "type": "object"
+    }
+  },
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.\\-]*$"
+    }
+  }
+}

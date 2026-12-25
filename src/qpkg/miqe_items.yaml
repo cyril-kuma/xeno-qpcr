@@ -1,0 +1,18 @@
+# MIQE-informed evidence checklist scaffold (design 6.1-6.3). INTENTIONALLY EMPTY.
+#
+# The full text of the MIQE 2.0 guideline (the edition fixed by decision K15) could not be retrieved when the
+# design was written, and no item list is reproduced from memory. Until a maintainer reads the text (design Q4,
+# Phase 4) every export prints `item_list_verified: false` and the item list below stays empty.
+#
+# Planned item record (one list entry each):
+#   - id: <provisional id>              # replaced by the MIQE 2.0 id once verified
+#     section: <guideline section>
+#     label: <short wording>
+#     class: essential | desirable
+#     evidence: software | bench | absent   # who can evidence it (design 6.2)
+#
+# The checklist states, per item, whether the software evidences it, the bench supplied it, or it is absent.
+# It is a reporting aid: nothing in this package certifies or claims compliance with any guideline.
+edition: "MIQE 2.0"
+item_list_verified: false
+items: []

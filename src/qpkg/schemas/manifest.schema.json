@@ -1,0 +1,145 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "qpkg.manifest/1",
+  "title": "qpkg.manifest/1",
+  "type": "object",
+  "required": [
+    "schema",
+    "run_id",
+    "created",
+    "package",
+    "inputs",
+    "config",
+    "rules",
+    "environment",
+    "commands",
+    "outputs"
+  ],
+  "properties": {
+    "schema": {
+      "const": "qpkg.manifest/1"
+    },
+    "run_id": {
+      "type": "string"
+    },
+    "created": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "package": {
+      "type": "object",
+      "properties": {
+        "name": {},
+        "version": {},
+        "git_revision": {},
+        "git_dirty": {
+          "type": "boolean"
+        },
+        "schema_versions": {
+          "type": "object"
+        }
+      }
+    },
+    "inputs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "path",
+          "sha256",
+          "bytes"
+        ],
+        "properties": {
+          "role": {},
+          "adapter": {}
+        }
+      }
+    },
+    "config": {
+      "type": "object",
+      "properties": {
+        "resolved_sha256": {},
+        "files": {
+          "type": "array"
+        }
+      }
+    },
+    "rules": {
+      "type": "object",
+      "properties": {
+        "sha256": {},
+        "version": {},
+        "pinned_before_data": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        }
+      }
+    },
+    "environment": {
+      "type": "object",
+      "properties": {
+        "python": {},
+        "platform": {},
+        "dependencies": {
+          "type": "object"
+        },
+        "locale": {},
+        "timezone": {}
+      }
+    },
+    "seeds": {
+      "type": "object"
+    },
+    "commands": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "argv": {},
+          "exit_code": {},
+          "started": {},
+          "finished": {}
+        }
+      }
+    },
+    "overrides": {
+      "type": "array"
+    },
+    "gate": {
+      "type": "object",
+      "properties": {
+        "closed": {
+          "type": "integer"
+        },
+        "open_override": {
+          "type": "integer"
+        },
+        "rerun_list": {
+          "type": "string"
+        }
+      }
+    },
+    "outputs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "path",
+          "sha256",
+          "schema"
+        ]
+      }
+    },
+    "notes": {
+      "type": "array"
+    }
+  },
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.\\-]*$"
+    }
+  }
+}

@@ -1,0 +1,5 @@
+plate_id,target_id,gate,failing_checks,review_checks,rerun_required
+G01,A,open,,,false
+G01,B,open,,,false
+G02,A,open,,,false
+G02,B,open,,,false
