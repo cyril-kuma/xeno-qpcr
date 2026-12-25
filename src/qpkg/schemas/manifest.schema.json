@@ -33,7 +33,10 @@
         "version": {},
         "git_revision": {},
         "git_dirty": {
-          "type": "boolean"
+          "type": [
+            "boolean",
+            "null"
+          ]
         },
         "schema_versions": {
           "type": "object"

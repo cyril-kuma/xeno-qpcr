@@ -46,6 +46,15 @@ def acceptance(test_id: str, phase: int) -> Callable:
     return deco
 
 
+def converted(test_id: str, phase: int) -> Callable:
+    """A design test that now passes: keeps its id and phase for the registry, without the xfail."""
+    def deco(fn):
+        fn = pytest.mark.phase(phase)(fn)
+        fn.acceptance_id = test_id
+        return fn
+    return deco
+
+
 @dataclass
 class CliResult:
     returncode: int

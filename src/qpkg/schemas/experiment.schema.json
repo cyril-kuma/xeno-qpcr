@@ -92,6 +92,18 @@
           "items": {
             "type": "string"
           }
+        },
+        "join_key": {
+          "type": "string"
+        },
+        "id_rule": {
+          "type": "string"
+        },
+        "seed": {
+          "type": [
+            "integer",
+            "null"
+          ]
         }
       }
     }

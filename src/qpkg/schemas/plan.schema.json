@@ -1,0 +1,193 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "qpkg.plan/1",
+  "title": "qpkg.plan/1",
+  "type": "object",
+  "required": [
+    "plan_version",
+    "instrument_profile",
+    "assays",
+    "standards",
+    "layout",
+    "control_expectations",
+    "rules",
+    "plates"
+  ],
+  "properties": {
+    "plan_version": {
+      "enum": [
+        "neutral-0.1",
+        "neutral-0.2"
+      ]
+    },
+    "instrument_profile": {
+      "type": "object",
+      "required": [
+        "id",
+        "plate_rows",
+        "plate_cols",
+        "dyes",
+        "n_cycles"
+      ]
+    },
+    "assays": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "reporter",
+          "chemistry",
+          "role"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/$defs/id"
+          },
+          "reporter": {
+            "type": "string"
+          },
+          "chemistry": {
+            "type": "string"
+          },
+          "role": {
+            "enum": [
+              "analyte",
+              "internal_control",
+              "reference",
+              "calibrator"
+            ]
+          },
+          "block_col": {
+            "type": "integer"
+          },
+          "block_row": {
+            "type": "integer"
+          },
+          "shared_oligo_group": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "multiplexed_with": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "scope": {
+            "enum": [
+              "per_well",
+              "per_sample",
+              "per_plate"
+            ]
+          }
+        }
+      },
+      "minItems": 1
+    },
+    "standards": {
+      "type": "object",
+      "required": [
+        "copies",
+        "replicates"
+      ]
+    },
+    "layout": {
+      "type": "object",
+      "required": [
+        "kind",
+        "controls_per_target"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "target_blocks",
+            "target_rows",
+            "multiplex_wells"
+          ]
+        }
+      }
+    },
+    "control_expectations": {
+      "type": "object"
+    },
+    "rules": {
+      "type": "object",
+      "required": [
+        "positive_cq_max",
+        "r2_min",
+        "slope_range",
+        "efficiency_range_pct",
+        "plate_failure_consequence"
+      ],
+      "properties": {
+        "plate_failure_consequence": {
+          "const": "withhold_calls_for_plate_target"
+        }
+      }
+    },
+    "plates": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "plate_id",
+          "class",
+          "file",
+          "replicates",
+          "slots"
+        ],
+        "properties": {
+          "plate_id": {
+            "$ref": "#/$defs/id"
+          },
+          "class": {
+            "type": "string"
+          },
+          "file": {
+            "type": "string"
+          },
+          "replicates": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "slots": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "minItems": 1
+    },
+    "claim": {
+      "type": "object"
+    },
+    "replicate_policy": {
+      "type": "object"
+    },
+    "design": {
+      "type": "object",
+      "properties": {
+        "seed": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "primary": {
+          "type": "object"
+        }
+      }
+    }
+  },
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.\\-]*$"
+    }
+  }
+}

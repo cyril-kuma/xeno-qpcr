@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "qpkg.assignment/1",
+  "title": "qpkg.assignment/1",
+  "type": "object",
+  "required": [
+    "sample",
+    "plate",
+    "role"
+  ],
+  "properties": {
+    "sample": {
+      "type": "string"
+    },
+    "plate": {
+      "type": "string"
+    },
+    "slot": {
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "wells": {
+      "type": "string"
+    },
+    "role": {
+      "enum": [
+        "primary",
+        "replicate"
+      ]
+    },
+    "replicate_of": {
+      "type": "string"
+    }
+  },
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.\\-]*$"
+    }
+  }
+}

@@ -1,0 +1,19 @@
+# Three side-by-side column blocks on 96 wells. Target ids are placeholders; a real layout names its own.
+schema: qpkg.layout/1
+layout_id: "96_blocks"
+rows: 8
+cols: 12
+wells: []
+generator:
+  kind: target_blocks
+  params:
+    targets:
+      - {target_id: T1, row: 0, col: 0}
+      - {target_id: T2, row: 0, col: 4}
+      - {target_id: T3, row: 0, col: 8}
+    block_width: 4
+    sample_slots: 12
+    replicates: 1
+    standards: [39200000.0, 3920000.0, 392000.0, 39200.0, 3920.0, 392.0]
+    standard_replicates: 2
+    controls: {ntc: 2, extraction_blank: 2, positive: 2, negative_matrix: 2}

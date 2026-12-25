@@ -10,6 +10,7 @@ import copy
 from typing import Any
 
 from .._identity import SCHEMA_PREFIX
+from .states import RECONCILE_STATUSES, SPECIMEN_STATUSES
 
 DIALECT = "https://json-schema.org/draft/2020-12/schema"
 ID_PATTERN = r"^[A-Za-z0-9][A-Za-z0-9_.\-]*$"
@@ -70,7 +71,8 @@ def _experiment() -> dict[str, Any]:
             "overrides": _STR,
             "design": {
                 "type": "object",
-                "properties": {"assignment": _STR, "group_by": _STRS},
+                "properties": {"assignment": _STR, "group_by": _STRS, "join_key": _STR, "id_rule": _STR,
+                               "seed": _NULLABLE_INT},
             },
         }, additional=False)
 
@@ -161,6 +163,7 @@ def _well() -> dict[str, Any]:
         "replicate_index": {"type": "integer", "minimum": 1},
         "quantity": _NULLABLE_NUM,
         "level_index": _NULLABLE_INT,
+        "slot": _NULLABLE_INT,
     })
 
 
@@ -302,7 +305,7 @@ def _manifest() -> dict[str, Any]:
             "package": {
                 "type": "object",
                 "properties": {
-                    "name": {}, "version": {}, "git_revision": {}, "git_dirty": {"type": "boolean"},
+                    "name": {}, "version": {}, "git_revision": {}, "git_dirty": {"type": ["boolean", "null"]},
                     "schema_versions": {"type": "object"},
                 },
             },
@@ -333,6 +336,224 @@ def _manifest() -> dict[str, Any]:
         })
 
 
+def _rules() -> dict[str, Any]:
+    pair = {"type": "array", "items": _NUM, "minItems": 2, "maxItems": 2}
+    consequence = {
+        "type": "object",
+        "required": ["on_fail", "withholds"],
+        "additionalProperties": False,
+        "properties": {
+            "on_fail": {"enum": ["withhold", "review"]},
+            "withholds": {"type": "array", "items": {"enum": ["this_target", "dependents", "plate"]}},
+        },
+    }
+    role = {
+        "type": "object",
+        "required": ["role", "task_hint"],
+        "additionalProperties": False,
+        "properties": {"role": _STR, "rdes_type": _STR, "pattern": _STR, "task_hint": _STR},
+    }
+    return _schema("rules",
+        ["schema", "rules_version", "control_roles", "calling", "ipc", "qc", "gate", "checks", "expectations"],
+        {
+            "schema": {"const": sid("rules")},
+            "rules_version": _STR,
+            "pinned_before_data": {"type": ["boolean", "null"]},
+            "control_roles": {"type": "array", "items": role, "minItems": 1},
+            "calling": {
+                "type": "object",
+                "required": ["positive_cq_max", "low_level_cq_min_exclusive", "replicate_policy", "rules"],
+                "additionalProperties": False,
+                "properties": {
+                    "positive_cq_max": _NUM,
+                    "low_level_cq_min_exclusive": _NUM,
+                    "replicate_policy": {
+                        "type": "object",
+                        "required": ["positive_if"],
+                        "additionalProperties": False,
+                        "properties": {"positive_if": {"enum": ["any", "majority", "all"]},
+                                       "max_sample_replicate_range_cq": _NUM},
+                    },
+                    "rules": _STRS,
+                },
+            },
+            "ipc": {
+                "type": "object",
+                "required": ["scope"],
+                "additionalProperties": False,
+                "properties": {"scope": {"enum": ["per_well", "per_sample", "per_plate", "none"]},
+                               "ipc_cq_max": _NUM, "provenance": _STR},
+            },
+            "qc": {
+                "type": "object",
+                "required": ["required_checks"],
+                "additionalProperties": False,
+                "properties": {
+                    "required_checks": _STRS,
+                    "curve_fit": {
+                        "type": "object",
+                        "additionalProperties": False,
+                        "properties": {"r2_min": _NUM, "slope_range": pair, "efficiency_pct_range": pair,
+                                       "min_levels": _INT},
+                    },
+                    "standards_complete": {
+                        "type": "object",
+                        "additionalProperties": False,
+                        "properties": {"min_replicates_amplified": _INT,
+                                       "routine_levels_required": {"enum": ["all"]}},
+                    },
+                    "replicate_dispersion": {
+                        "type": "object",
+                        "additionalProperties": False,
+                        "properties": {"max_std_replicate_range_cq": _NUM},
+                    },
+                    "control_amplification_cq_max": _NUM,
+                },
+            },
+            "gate": {
+                "type": "object",
+                "additionalProperties": False,
+                "properties": {"not_evaluable_as": {"enum": ["fail", "pass"]}, "rerun_list": {"const": True}},
+            },
+            "checks": {"type": "object", "additionalProperties": consequence},
+            "expectations": {"type": "array", "items": {"$ref": "#/$defs/expectation"}},
+        }, additional=False, defs={"expectation": {k: v for k, v in _expectation().items()
+                                                  if k not in ("$schema", "$id", "title", "$defs")}})
+
+
+def _layout() -> dict[str, Any]:
+    well = {
+        "type": "object",
+        "required": ["well", "role", "sample_id", "target_id"],
+        "additionalProperties": False,
+        "properties": {
+            "well": {"type": "string", "pattern": "^[A-P][1-9][0-9]?$"},
+            "role": _STR, "sample_id": _STR, "target_id": _ID, "quantity": _NULLABLE_NUM,
+            "level_index": _NULLABLE_INT, "replicate_group": _STR, "replicate_index": {"type": "integer", "minimum": 1},
+            "slot": _INT,
+        },
+    }
+    return _schema("layout", ["layout_id", "rows", "cols", "wells"], {
+        "schema": {"const": sid("layout")},
+        "layout_id": _ID,
+        "rows": {"type": "integer", "enum": [8, 16]},
+        "cols": {"type": "integer", "enum": [12, 24]},
+        "generator": {
+            "type": "object",
+            "required": ["kind"],
+            "properties": {"kind": {"enum": ["target_blocks", "target_rows", "multiplex_wells", "custom"]},
+                           "params": {"type": "object"}},
+        },
+        "wells": {"type": "array", "items": well},
+        "slots": {"type": "array", "items": {
+            "type": "object", "required": ["slot", "wells"],
+            "properties": {"slot": _INT, "wells": _STRS}}},
+        "expected_controls": {"type": "object"},
+    }, additional=False)
+
+
+def _plan() -> dict[str, Any]:
+    """The neutral plan `plan compile` reads: neutral-0.1, plus the additive keys of neutral-0.2."""
+    assay = {
+        "type": "object",
+        "required": ["id", "reporter", "chemistry", "role"],
+        "properties": {"id": _ID, "reporter": _STR, "chemistry": _STR,
+                       "role": {"enum": ["analyte", "internal_control", "reference", "calibrator"]},
+                       "block_col": _INT, "block_row": _INT, "shared_oligo_group": _NULLABLE_STR,
+                       "multiplexed_with": _NULLABLE_STR, "scope": {"enum": ["per_well", "per_sample", "per_plate"]}},
+    }
+    plate = {
+        "type": "object",
+        "required": ["plate_id", "class", "file", "replicates", "slots"],
+        "properties": {"plate_id": _ID, "class": _STR, "file": _STR,
+                       "replicates": {"type": "integer", "minimum": 1}, "slots": _STRS},
+    }
+    return _schema("plan",
+        ["plan_version", "instrument_profile", "assays", "standards", "layout", "control_expectations", "rules",
+         "plates"],
+        {
+            "plan_version": {"enum": ["neutral-0.1", "neutral-0.2"]},
+            "instrument_profile": {"type": "object",
+                                   "required": ["id", "plate_rows", "plate_cols", "dyes", "n_cycles"]},
+            "assays": {"type": "array", "items": assay, "minItems": 1},
+            "standards": {"type": "object", "required": ["copies", "replicates"]},
+            "layout": {"type": "object", "required": ["kind", "controls_per_target"],
+                       "properties": {"kind": {"enum": ["target_blocks", "target_rows", "multiplex_wells"]}}},
+            "control_expectations": {"type": "object"},
+            "rules": {
+                "type": "object",
+                "required": ["positive_cq_max", "r2_min", "slope_range", "efficiency_range_pct",
+                             "plate_failure_consequence"],
+                "properties": {"plate_failure_consequence": {"const": "withhold_calls_for_plate_target"}},
+            },
+            "plates": {"type": "array", "items": plate, "minItems": 1},
+            "claim": {"type": "object"},
+            "replicate_policy": {"type": "object"},
+            "design": {"type": "object", "properties": {"seed": _NULLABLE_INT, "primary": {"type": "object"}}},
+        })
+
+
+def _assignment() -> dict[str, Any]:
+    return _schema("assignment", ["sample", "plate", "role"], {
+        "sample": _STR,
+        "plate": _STR,
+        "slot": _NULLABLE_INT,
+        "wells": _STR,
+        "role": {"enum": ["primary", "replicate"]},
+        "replicate_of": _STR,
+    })
+
+
+def _ingest_audit() -> dict[str, Any]:
+    return _schema("ingest_audit",
+        ["plate_id", "source_file", "adapter", "sha256", "n_rows", "coerced_values", "independent_reread"], {
+            "plate_id": _STR,
+            "source_file": _STR,
+            "adapter": _STR,
+            "sha256": _STR,
+            "n_rows": _INT,
+            "coerced_values": _INT,
+            "independent_reread": {"type": "boolean"},
+            "status_sha256": _NULLABLE_STR,
+        })
+
+
+def _plate_map_validation() -> dict[str, Any]:
+    return _schema("plate_map_validation", ["plate_id", "well", "target_id", "status"], {
+        "plate_id": _STR,
+        "well": _STR,
+        "target_id": _STR,
+        "status": {"enum": list(RECONCILE_STATUSES)},
+        "expected_sample_id": _NULLABLE_STR,
+        "observed_sample_id": _NULLABLE_STR,
+        "expected_role": _NULLABLE_STR,
+        "observed_task": _NULLABLE_STR,
+        "detail": _NULLABLE_STR,
+    })
+
+
+def _specimen_reconciliation() -> dict[str, Any]:
+    return _schema("specimen_reconciliation", ["sample_id", "status", "listed", "assigned", "n_plates", "n_wells"], {
+        "sample_id": _STR,
+        "status": {"enum": list(SPECIMEN_STATUSES)},
+        "listed": {"type": "boolean"},
+        "assigned": {"type": "boolean"},
+        "n_plates": _INT,
+        "n_wells": _INT,
+    })
+
+
+def _plan_compile_report() -> dict[str, Any]:
+    return _schema("plan_compile_report", ["plan_sha256", "plan_version", "values", "files"], {
+        "plan_sha256": _STR,
+        "plan_version": _STR,
+        "values": {"type": "array", "items": {
+            "type": "object", "required": ["key", "value", "source"],
+            "properties": {"source": {"enum": ["plan", "default"]}}}},
+        "files": _STRS,
+    })
+
+
 _BUILDERS = {
     "experiment": _experiment,
     "plate": _plate,
@@ -347,6 +568,14 @@ _BUILDERS = {
     "override": _override,
     "call": _call,
     "manifest": _manifest,
+    "rules": _rules,
+    "layout": _layout,
+    "plan": _plan,
+    "assignment": _assignment,
+    "ingest_audit": _ingest_audit,
+    "plate_map_validation": _plate_map_validation,
+    "specimen_reconciliation": _specimen_reconciliation,
+    "plan_compile_report": _plan_compile_report,
 }
 
 SCHEMA_NAMES: tuple[str, ...] = tuple(_BUILDERS)

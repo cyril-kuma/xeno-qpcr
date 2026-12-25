@@ -1,0 +1,20 @@
+# Four 96-well quadrants of a 384-well plate. Target ids are placeholders; a real layout names its own.
+schema: qpkg.layout/1
+layout_id: "384_quadrant"
+rows: 16
+cols: 24
+wells: []
+generator:
+  kind: target_blocks
+  params:
+    targets:
+      - {target_id: T1, row: 0, col: 0}
+      - {target_id: T2, row: 0, col: 12}
+      - {target_id: T3, row: 8, col: 0}
+      - {target_id: T4, row: 8, col: 12}
+    block_width: 12
+    sample_slots: 24
+    replicates: 1
+    standards: [39200000.0, 3920000.0, 392000.0, 39200.0, 3920.0, 392.0]
+    standard_replicates: 2
+    controls: {ntc: 2, extraction_blank: 2, positive: 2, negative_matrix: 2}

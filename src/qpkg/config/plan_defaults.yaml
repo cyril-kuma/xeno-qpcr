@@ -1,0 +1,59 @@
+# Values a neutral plan does not decide. `plan compile` writes every one it uses into plan_compile_report.json
+# with `source: default`. Numeric acceptance values await bench confirmation (design Q5).
+claim: {analyte_class: unspecified, specimen_stage: unspecified, statement: not declared}
+rules_revision: r1
+low_level_cq_min_exclusive: 38
+replicate_policy: {positive_if: any, max_sample_replicate_range_cq: 1.5}
+calling_rules: [positive_cut, low_level_tier, ipc_protects_negatives, replicate_policy]
+ipc_provenance: taken from the neutral plan
+positive_window: {center: plate_median, half_width_cq: 2.0}
+curve_min_levels: 5
+standards_complete: {min_replicates_amplified: 1, routine_levels_required: all}
+max_std_replicate_range_cq: 1.0
+control_amplification_cq_max: 40
+not_evaluable_as: fail
+required_checks: [ntc_clean, extraction_blank_clean, positive_control, matrix_negative, ipc_matrix_control,
+                  standards_complete, curve_fit, replicate_dispersion]
+checks:
+  ntc_clean: {on_fail: withhold, withholds: [this_target]}
+  extraction_blank_clean: {on_fail: withhold, withholds: [this_target]}
+  positive_control: {on_fail: withhold, withholds: [this_target]}
+  matrix_negative: {on_fail: withhold, withholds: [this_target]}
+  standards_complete: {on_fail: withhold, withholds: [this_target]}
+  curve_fit: {on_fail: withhold, withholds: [this_target]}
+  replicate_dispersion: {on_fail: review, withholds: []}
+  ipc_matrix_control: {on_fail: review, withholds: []}
+  specificity: {on_fail: withhold, withholds: [dependents]}
+control_roles:
+  - {role: ntc, rdes_type: ntc, pattern: "^NTC_", task_hint: ntc}
+  - {role: extraction_blank, rdes_type: nac, pattern: "^ExB_", task_hint: ntc}
+  - {role: standard, rdes_type: std, pattern: "_STD_", task_hint: standard}
+  - {role: positive, rdes_type: pos, pattern: "^Pos_", task_hint: positive control}
+  - {role: negative_matrix, rdes_type: ntp, pattern: "^Neg_Ctl", task_hint: negative}
+  - {role: sample, rdes_type: unkn, task_hint: unknown}
+# Verdict code, consequence and corrective action per (role, target_role) of the plan's control_expectations.
+plan_roles: {NTC: ntc}
+expectation_rows:
+  ntc:
+    analyte: {verdict_code: FAIL_ntc_contamination, on_fail: withhold,
+              corrective_action: "Decontaminate, renew reagents and re-run the plate for this target."}
+    internal_control: {verdict_code: FAIL_ntc_contamination, on_fail: review}
+  extraction_blank:
+    analyte: {verdict_code: FAIL_extraction_contamination, on_fail: withhold,
+              corrective_action: "Repeat the extraction batch and re-run."}
+    internal_control: {verdict_code: FAIL_extraction_contamination, on_fail: review}
+  standard:
+    analyte: {verdict_code: FAIL_standards_incomplete, on_fail: withhold}
+    internal_control: {verdict_code: FAIL_unexpected_amplification, on_fail: review}
+  positive:
+    analyte: {verdict_code: FAIL_positive_no_amplification, on_fail: withhold,
+              corrective_action: "Check the positive-control material and re-run."}
+    internal_control: {verdict_code: FAIL_unexpected_amplification, on_fail: review}
+  negative_matrix:
+    analyte: {verdict_code: FAIL_host_cross_reactivity, on_fail: withhold,
+              corrective_action: "Investigate matrix cross-reactivity before re-running."}
+    internal_control: {verdict_code: FAIL_ipc_matrix_control, on_fail: review,
+                       corrective_action: "Replace the matrix-control material."}
+  sample:
+    analyte: {verdict_code: INFO_sample, on_fail: review}
+    internal_control: {verdict_code: INFO_sample_ipc, on_fail: review}

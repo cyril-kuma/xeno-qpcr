@@ -1,0 +1,337 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "qpkg.rules/1",
+  "title": "qpkg.rules/1",
+  "type": "object",
+  "required": [
+    "schema",
+    "rules_version",
+    "control_roles",
+    "calling",
+    "ipc",
+    "qc",
+    "gate",
+    "checks",
+    "expectations"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema": {
+      "const": "qpkg.rules/1"
+    },
+    "rules_version": {
+      "type": "string"
+    },
+    "pinned_before_data": {
+      "type": [
+        "boolean",
+        "null"
+      ]
+    },
+    "control_roles": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "role",
+          "task_hint"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "role": {
+            "type": "string"
+          },
+          "rdes_type": {
+            "type": "string"
+          },
+          "pattern": {
+            "type": "string"
+          },
+          "task_hint": {
+            "type": "string"
+          }
+        }
+      },
+      "minItems": 1
+    },
+    "calling": {
+      "type": "object",
+      "required": [
+        "positive_cq_max",
+        "low_level_cq_min_exclusive",
+        "replicate_policy",
+        "rules"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "positive_cq_max": {
+          "type": "number"
+        },
+        "low_level_cq_min_exclusive": {
+          "type": "number"
+        },
+        "replicate_policy": {
+          "type": "object",
+          "required": [
+            "positive_if"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "positive_if": {
+              "enum": [
+                "any",
+                "majority",
+                "all"
+              ]
+            },
+            "max_sample_replicate_range_cq": {
+              "type": "number"
+            }
+          }
+        },
+        "rules": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "ipc": {
+      "type": "object",
+      "required": [
+        "scope"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "scope": {
+          "enum": [
+            "per_well",
+            "per_sample",
+            "per_plate",
+            "none"
+          ]
+        },
+        "ipc_cq_max": {
+          "type": "number"
+        },
+        "provenance": {
+          "type": "string"
+        }
+      }
+    },
+    "qc": {
+      "type": "object",
+      "required": [
+        "required_checks"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "required_checks": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "curve_fit": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "r2_min": {
+              "type": "number"
+            },
+            "slope_range": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 2,
+              "maxItems": 2
+            },
+            "efficiency_pct_range": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 2,
+              "maxItems": 2
+            },
+            "min_levels": {
+              "type": "integer"
+            }
+          }
+        },
+        "standards_complete": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "min_replicates_amplified": {
+              "type": "integer"
+            },
+            "routine_levels_required": {
+              "enum": [
+                "all"
+              ]
+            }
+          }
+        },
+        "replicate_dispersion": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "max_std_replicate_range_cq": {
+              "type": "number"
+            }
+          }
+        },
+        "control_amplification_cq_max": {
+          "type": "number"
+        }
+      }
+    },
+    "gate": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "not_evaluable_as": {
+          "enum": [
+            "fail",
+            "pass"
+          ]
+        },
+        "rerun_list": {
+          "const": true
+        }
+      }
+    },
+    "checks": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "required": [
+          "on_fail",
+          "withholds"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "on_fail": {
+            "enum": [
+              "withhold",
+              "review"
+            ]
+          },
+          "withholds": {
+            "type": "array",
+            "items": {
+              "enum": [
+                "this_target",
+                "dependents",
+                "plate"
+              ]
+            }
+          }
+        }
+      }
+    },
+    "expectations": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/expectation"
+      }
+    }
+  },
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.\\-]*$"
+    },
+    "expectation": {
+      "type": "object",
+      "required": [
+        "role",
+        "outcome",
+        "verdict_code"
+      ],
+      "properties": {
+        "role": {
+          "type": "string"
+        },
+        "target_role": {
+          "enum": [
+            "analyte",
+            "internal_control",
+            "reference",
+            "calibrator",
+            "*"
+          ]
+        },
+        "target_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "outcome": {
+          "enum": [
+            "undetermined",
+            "amplify",
+            "amplify_le_max",
+            "within_window",
+            "any"
+          ]
+        },
+        "max_cq": {
+          "type": "number"
+        },
+        "window": {
+          "type": "object",
+          "properties": {
+            "center": {
+              "enum": [
+                "plate_median",
+                "run_median",
+                "reference_series"
+              ]
+            },
+            "half_width_cq": {
+              "type": "number"
+            }
+          }
+        },
+        "aggregation": {
+          "enum": [
+            "all_wells",
+            "any_well",
+            "min_fraction"
+          ],
+          "default": "all_wells"
+        },
+        "min_fraction": {
+          "type": "number"
+        },
+        "verdict_code": {
+          "type": "string"
+        },
+        "on_fail": {
+          "enum": [
+            "withhold",
+            "review"
+          ]
+        },
+        "withholds": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "this_target",
+              "dependents",
+              "plate"
+            ]
+          }
+        },
+        "corrective_action": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}

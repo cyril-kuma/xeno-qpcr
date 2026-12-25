@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "qpkg.ingest_audit/1",
+  "title": "qpkg.ingest_audit/1",
+  "type": "object",
+  "required": [
+    "plate_id",
+    "source_file",
+    "adapter",
+    "sha256",
+    "n_rows",
+    "coerced_values",
+    "independent_reread"
+  ],
+  "properties": {
+    "plate_id": {
+      "type": "string"
+    },
+    "source_file": {
+      "type": "string"
+    },
+    "adapter": {
+      "type": "string"
+    },
+    "sha256": {
+      "type": "string"
+    },
+    "n_rows": {
+      "type": "integer"
+    },
+    "coerced_values": {
+      "type": "integer"
+    },
+    "independent_reread": {
+      "type": "boolean"
+    },
+    "status_sha256": {
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  },
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.\\-]*$"
+    }
+  }
+}

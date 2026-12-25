@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "qpkg.plan_compile_report/1",
+  "title": "qpkg.plan_compile_report/1",
+  "type": "object",
+  "required": [
+    "plan_sha256",
+    "plan_version",
+    "values",
+    "files"
+  ],
+  "properties": {
+    "plan_sha256": {
+      "type": "string"
+    },
+    "plan_version": {
+      "type": "string"
+    },
+    "values": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "key",
+          "value",
+          "source"
+        ],
+        "properties": {
+          "source": {
+            "enum": [
+              "plan",
+              "default"
+            ]
+          }
+        }
+      }
+    },
+    "files": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.\\-]*$"
+    }
+  }
+}

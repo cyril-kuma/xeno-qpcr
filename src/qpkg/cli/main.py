@@ -1,4 +1,4 @@
-"""Entry point `qpkg`. Real commands in Phase 0: `fixture generate|verify` and `schema emit`.
+"""Entry point `qpkg`. Implemented: `validate`, `plan compile`, `ingest`, `schema`, `fixture`.
 
 Every other command of design 7.1 is parsed so `--help` shows the whole surface, then raises
 `NotImplementedInPhase` from `main()`; the console wrapper turns that into exit code 1 and a message.
@@ -7,6 +7,7 @@ Every other command of design 7.1 is parsed so `--help` shows the whole surface,
 from __future__ import annotations
 
 import argparse
+import json
 import sys
 from collections.abc import Sequence
 from pathlib import Path
@@ -14,12 +15,10 @@ from pathlib import Path
 from .._identity import CLI_NAME
 from .._unimplemented import NotImplementedInPhase, todo
 from ..exit_codes import Exit
+from ..model.errors import QpkgError
 
 # command -> (phase that implements it, one-line summary from design 7.1)
 PLANNED: dict[str, tuple[int, str]] = {
-    "validate": (1, "schema + cross-field validation of a config set"),
-    "plan": (1, "plan compile: neutral plan -> config set"),
-    "ingest": (1, "S1-S2: adapters, well-state, layout join, plate-map gate"),
     "qc": (2, "S3: verdict table, curve fits"),
     "gate": (2, "S4: gate decisions and re-run list"),
     "call": (2, "S5-S6: calls, specimen results, prevalence, replicates"),
@@ -42,20 +41,35 @@ class _Parser(argparse.ArgumentParser):
 
 
 def build_parser() -> argparse.ArgumentParser:
-    p = _Parser(prog=CLI_NAME, description="General-purpose qPCR analysis (Phase 0 skeleton).")
-    p.add_argument("--quiet", action="store_true", help="suppress informational output")
+    common = argparse.ArgumentParser(add_help=False)          # accepted before or after the command (7.1)
+    common.add_argument("--quiet", action="store_true", default=argparse.SUPPRESS, help="suppress informational output")
+    common.add_argument("--log-json", action="store_true", default=argparse.SUPPRESS,
+                        help="print informational and error messages as JSON lines")
+    p = _Parser(prog=CLI_NAME, description="General-purpose qPCR analysis.", parents=[common])
     sub = p.add_subparsers(dest="command", required=True)
 
-    fx = sub.add_parser("fixture", help="seeded synthetic dataset, ground truth and oracle expectations")
+    fx = sub.add_parser("fixture", parents=[common], help="seeded synthetic dataset, ground truth and expectations")
     fx.add_argument("action", choices=["generate", "verify"])
     fx.add_argument("--variant", action="append", help="variant id (repeatable); default: all")
     fx.add_argument("--plan", help="plan file; only valid with a single variant that takes one")
     fx.add_argument("--seed", type=int, help="seed override; only valid with a single variant")
     fx.add_argument("--out", help="generate: output directory (required)")
 
-    sc = sub.add_parser("schema", help="write the committed JSON Schemas")
+    sc = sub.add_parser("schema", parents=[common], help="write or verify the committed JSON Schemas")
     sc.add_argument("action", choices=["emit", "check"])
     sc.add_argument("--out", help="emit: output directory (default: the committed schema directory)")
+
+    va = sub.add_parser("validate", parents=[common], help="schema + cross-field validation of a config set")
+    va.add_argument("experiment", metavar="EXP")
+
+    pl = sub.add_parser("plan", parents=[common], help="plan compile: neutral plan -> config set")
+    pl.add_argument("action", choices=["compile"])
+    pl.add_argument("plan_file", metavar="PLAN")
+    pl.add_argument("--out", required=True)
+
+    ig = sub.add_parser("ingest", parents=[common], help="S1-S2: adapters, well-state, layout join, plate-map gate")
+    ig.add_argument("experiment", metavar="EXP")
+    ig.add_argument("--out", required=True)
 
     for name, (phase, summary) in PLANNED.items():
         sp = sub.add_parser(name, help=f"[Phase {phase}] {summary}")
@@ -63,9 +77,13 @@ def build_parser() -> argparse.ArgumentParser:
     return p
 
 
-def main(argv: Sequence[str] | None = None) -> int:
-    parser = build_parser()
-    args = parser.parse_args(list(argv) if argv is not None else None)
+def _say(args: argparse.Namespace, message: str) -> None:
+    if args.quiet:
+        return
+    print(json.dumps({"level": "info", "message": message}) if args.log_json else message)
+
+
+def _dispatch(args: argparse.Namespace, parser: argparse.ArgumentParser, argv: list[str]) -> int:
     if args.command == "fixture":
         if args.action == "generate" and not args.out:
             parser.error("fixture generate requires --out")
@@ -73,16 +91,51 @@ def main(argv: Sequence[str] | None = None) -> int:
 
         return fixture.run(args)
     if args.command == "schema":
-        if args.action == "check":
-            todo(1, "`schema check`")
-        from ..model.emit import emit
+        from ..model.emit import emit, stale
 
+        if args.action == "check":
+            problems = stale(Path(args.out) if args.out else None)
+            for line in problems:
+                print(line, file=sys.stderr)
+            if not problems:
+                _say(args, "schema check: OK")
+            return int(Exit.SCHEMA_VIOLATION if problems else Exit.OK)
         paths = emit(Path(args.out) if args.out else None)
-        if not args.quiet:
-            print(f"wrote {len(paths)} schemas to {paths[0].parent}")
-        return int(Exit.OK)
-    phase, summary = PLANNED[args.command]
-    return todo(phase, f"`{CLI_NAME} {args.command}` ({summary})")
+        _say(args, f"wrote {len(paths)} schemas to {paths[0].parent}")
+    elif args.command == "validate":
+        from .pipeline import load
+
+        load(Path(args.experiment))
+        _say(args, f"{args.experiment}: valid")
+    elif args.command == "plan":
+        from ..config.plan_compile import compile_plan
+        from ..layout.generate import expand
+
+        report = compile_plan(Path(args.plan_file), Path(args.out), expand_layout=expand)
+        _say(args, f"wrote {len(report['files']) + 1} files to {args.out}")
+    elif args.command == "ingest":
+        from . import ingest
+
+        ingest.run(Path(args.experiment), Path(args.out), [CLI_NAME, *argv])
+        _say(args, f"ingest complete: {args.out}")
+    else:
+        phase, summary = PLANNED[args.command]
+        return todo(phase, f"`{CLI_NAME} {args.command}` ({summary})")
+    return int(Exit.OK)
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    argv = list(argv) if argv is not None else sys.argv[1:]
+    parser = build_parser()
+    args = parser.parse_args(argv, argparse.Namespace(quiet=False, log_json=False))
+    try:
+        return _dispatch(args, parser, argv)
+    except QpkgError as exc:
+        code = int(exc.exit_code)
+        message = json.dumps({"level": "error", "exit_code": code, "message": str(exc)}) \
+            if args.log_json else f"{CLI_NAME}: {exc}"
+        print(message, file=sys.stderr)
+        return code
 
 
 def run(argv: Sequence[str] | None = None) -> int:

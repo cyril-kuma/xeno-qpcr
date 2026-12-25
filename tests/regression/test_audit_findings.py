@@ -15,6 +15,7 @@ from ._support import (
     cli,
     codes,
     compile_config,
+    converted,
     edit_workbook,
     oracle,
     run_config,
@@ -97,7 +98,7 @@ def test_T_S03_curve_qc_without_vendor_stats(tmp_path):
         assert (diffs[column].abs() <= tolerance).all(), column                # each reported, none exceeds its tol
 
 
-@acceptance("T-S04", 1)
+@converted("T-S04", 1)
 def test_T_S04_well_state_unit():
     from qpkg.qc.well_state import assign_states
 

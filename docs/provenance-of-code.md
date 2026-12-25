@@ -10,7 +10,12 @@ new. The one vendored file is the synthetic-data generator `fixtures/synthetic/c
 `neutral_plan.json`, produced by this project's wet-lab simulation (three small edits are listed in its docstring); it
 contains no third-party code.
 
-## Planned reuse (design 3.5; none started)
+## Phase 1
+
+**Nothing is reused.** Configuration, layout, adapter, ingest QC, reconciliation and manifest code are written from the
+design. The block layout preset describes the plate arrangement of the synthetic fixture.
+
+## Planned reuse (design 3.5; none copied)
 
 | Legacy routine | Package home | Treatment |
 |---|---|---|

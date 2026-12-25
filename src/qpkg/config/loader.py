@@ -1,18 +1,230 @@
-"""Experiment loader (design 3.3).
-
-Phase 1 (design section 9). Phase 0 ships the signature only.
-"""
+"""Experiment loader (design 3.3, 5.1): read every referenced file, schema-check it, cross-check the set."""
 
 from __future__ import annotations
 
+import datetime as dt
+import hashlib
+import json
+from collections import Counter
+from collections.abc import Callable
+from pathlib import Path
 from typing import Any
 
-from .._unimplemented import todo
+import pandas as pd
+import yaml
+
+from ..model.checks import schema_errors
+from ..model.errors import ConfigError, DuplicatePlateId
+from ..model.tables import parse_row, read_csv_text
+from ..model.types import Experiment, Instrument, PlateRow, Target
+from .validate import validate_config_set
+
+LOCAL_FILE = "config.local.yaml"
+SAMPLES_SCHEMA_SUFFIX = ".schema.yaml"
 
 
-def load_experiment(path: Any) -> Any:
-    return todo(1, "config.load_experiment")
+class _Loader:
+    def __init__(self, path: Path):
+        self.path = path
+        self.root = path.parent
+        self.problems: list[str] = []
+        self.files: list[Path] = []
+
+    def resolve(self, ref: str) -> Path | None:
+        path = self.root / ref
+        if not path.is_file():
+            self.problems.append(f"{ref}: referenced file not found under {self.root}")
+            return None
+        self.files.append(path)
+        return path
+
+    def yaml(self, ref: str, default: Any = None) -> Any:
+        path = self.resolve(ref)
+        if path is None:
+            return default
+        try:
+            return yaml.safe_load(path.read_text(encoding="utf-8"))
+        except yaml.YAMLError as exc:
+            self.problems.append(f"{ref}: not valid YAML: {exc}")
+            return default
+
+    def checked(self, schema: str, instance: Any, where: str) -> bool:
+        errors = schema_errors(schema, instance, where)
+        self.problems += errors
+        return not errors
+
+    def table(self, schema: str, ref: str) -> pd.DataFrame | None:
+        path = self.resolve(ref)
+        if path is None:
+            return None
+        frame = read_csv_text(path)
+        rows = [parse_row(schema, r) for r in frame.to_dict("records")]
+        for i, row in enumerate(rows):
+            self.checked(schema, row, f"{ref} row {i + 1}")
+        columns = list(frame.columns)
+        missing = [c for c in _required(schema) if c not in columns]
+        if missing:
+            self.problems.append(f"{ref}: missing column(s) {', '.join(missing)}; available: {', '.join(columns)}")
+        return pd.DataFrame(rows, columns=columns, dtype=object)
 
 
-def resolved_config_hash(exp: Any) -> Any:
-    return todo(1, "config.resolved_config_hash")
+def _required(schema: str) -> list[str]:
+    from ..model.schema_defs import build_schema
+
+    return build_schema(schema)["required"]
+
+
+def _plate_rows(loader: _Loader, ref: str) -> list[PlateRow]:
+    frame = loader.table("plate", ref)
+    if frame is None or "plate_id" not in frame.columns:
+        return []
+    duplicates = sorted(k for k, n in Counter(frame["plate_id"]).items() if n > 1)
+    if duplicates:
+        raise DuplicatePlateId(f"{ref}: duplicate plate_id {', '.join(duplicates)}")
+    rows = []
+    for record in frame.to_dict("records"):
+        record = {k: v for k, v in record.items() if not (v is None or (isinstance(v, float) and pd.isna(v)))}
+        if not schema_errors("plate", record):
+            rows.append(PlateRow(**record))
+    return rows
+
+
+_TYPES: dict[str, Callable[[str, str], Any]] = {
+    "str": lambda v, _: v,
+    "int": lambda v, _: int(v),
+    "float": lambda v, _: float(v),
+    "date": lambda v, fmt: dt.datetime.strptime(v, fmt),
+}
+
+
+def _check_samples(loader: _Loader, ref: str, frame: pd.DataFrame, join_key: str) -> None:
+    """The optional study-specific `samples.schema.yaml`: required columns, types, date format."""
+    if join_key not in frame.columns:
+        loader.problems.append(f"{ref}: join key {join_key!r} is not a column; available columns: "
+                               + ", ".join(frame.columns))
+        return
+    schema_ref = str(Path(ref).with_suffix(SAMPLES_SCHEMA_SUFFIX))
+    if not (loader.root / schema_ref).is_file():
+        return
+    spec = loader.yaml(schema_ref, {}) or {}
+    for column in spec.get("required", []):
+        if column not in frame.columns:
+            loader.problems.append(f"{ref}: required column {column!r} is missing; available: "
+                                   + ", ".join(frame.columns))
+        elif (frame[column].fillna("") == "").any():
+            loader.problems.append(f"{ref}: column {column!r} has empty values")
+    for column, kind in (spec.get("types") or {}).items():
+        if kind not in _TYPES:
+            loader.problems.append(f"{schema_ref}: unknown type {kind!r}; known: {', '.join(_TYPES)}")
+            continue
+        for i, value in enumerate(frame[column] if column in frame.columns else [], start=1):
+            try:
+                if value not in (None, ""):
+                    _TYPES[kind](str(value), spec.get("date_format", "%Y-%m-%d"))
+            except ValueError:
+                loader.problems.append(f"{ref} row {i}: {column}={value!r} is not a {kind}")
+
+
+def _canonical(value: Any) -> Any:
+    if isinstance(value, pd.DataFrame):
+        return value.astype(object).where(value.notna(), None).to_dict("records")
+    return value
+
+
+def resolved_config_hash(exp: Experiment) -> str:
+    """sha256 of the canonical JSON of the merged config set; local paths are not part of it."""
+    merged = {
+        "experiment": exp.doc, "instrument": exp.instrument.model_dump(),
+        "targets": [t.model_dump() for t in exp.targets], "layouts": exp.layouts,
+        "plates": [p.model_dump() for p in exp.plates], "rules": exp.rules,
+        "samples": _canonical(exp.samples), "assignment": _canonical(exp.assignment), "overrides": exp.overrides,
+    }
+    text = json.dumps(merged, sort_keys=True, separators=(",", ":"), default=str)
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def load_experiment(path: Path, *, expand_layout: Callable | None = None,
+                    check_layout: Callable | None = None) -> Experiment:
+    """Load and validate a config set; raises `ConfigError` listing every violation.
+
+    `expand_layout` / `check_layout` are `layout.generate.expand` / `validate`, passed in because `config`
+    sits below `layout`.
+    """
+    path = Path(path).resolve()
+    loader = _Loader(path)
+    if not path.is_file():
+        raise ConfigError(f"{path}: experiment file not found")
+    doc = loader.yaml(path.name, {}) or {}
+    if not loader.checked("experiment", doc, path.name):
+        raise ConfigError(loader.problems)
+    local_path = loader.root / LOCAL_FILE
+    try:
+        local = (yaml.safe_load(local_path.read_text(encoding="utf-8")) or {}) if local_path.is_file() else {}
+    except yaml.YAMLError as exc:
+        raise ConfigError(f"{LOCAL_FILE}: not valid YAML: {exc}") from exc
+    unknown = sorted(set(local) - {"data_root"})
+    if unknown:
+        loader.problems.append(f"{LOCAL_FILE}: only local paths belong here; unknown key(s) {', '.join(unknown)}")
+    data_root = (loader.root / local.get("data_root", ".")).resolve()
+
+    plates = _plate_rows(loader, doc["plates"])
+    instrument = loader.yaml(doc["instrument_profile"], {})
+    instrument_ok = loader.checked("instrument", instrument, doc["instrument_profile"])
+    targets: list[Target] = []
+    for ref in doc["assays"]:
+        assay = loader.yaml(ref, {})
+        if loader.checked("assay", assay, ref):
+            targets += [Target(**{k: v for k, v in t.items() if v is not None}) for t in assay["targets"]]
+    layouts: dict[str, dict] = {}
+    for ref in doc["layouts"]:
+        layout = loader.yaml(ref, {})
+        if not loader.checked("layout", layout, ref):
+            continue
+        if layout.get("generator", {}).get("kind", "custom") != "custom":
+            if expand_layout is None:
+                loader.problems.append(f"{ref}: a generator layout needs an expander")
+                continue
+            try:
+                layout = expand_layout(layout)
+            except ConfigError as exc:
+                loader.problems += exc.violations
+                continue
+        if layout["layout_id"] in layouts:
+            loader.problems.append(f"{ref}: duplicate layout_id {layout['layout_id']}")
+        layouts[layout["layout_id"]] = layout
+        if check_layout is not None:
+            loader.problems += check_layout(layout)
+    rules_ref = doc["rules"]
+    rules = loader.yaml(rules_ref, {})
+    rules_ok = loader.checked("rules", rules, rules_ref)
+
+    design = doc.get("design", {})
+    join_key = design.get("join_key", "sample_id")
+    samples = assignment = None
+    if "samples" in doc:
+        samples_path = loader.resolve(doc["samples"])
+        if samples_path is not None:
+            samples = read_csv_text(samples_path)
+            _check_samples(loader, doc["samples"], samples, join_key)
+    if "assignment" in design:
+        assignment = loader.table("assignment", design["assignment"])
+    overrides: list[dict] = []
+    if "overrides" in doc:
+        overrides = loader.yaml(doc["overrides"], []) or []
+        for i, record in enumerate(overrides):
+            # YAML turns an unquoted timestamp into a datetime; the schema sees its ISO form
+            if isinstance(record, dict) and isinstance(record.get("timestamp"), dt.datetime):
+                record["timestamp"] = record["timestamp"].isoformat()
+            loader.checked("override", record, f"{doc['overrides']}[{i}]")
+    if "lab_metadata" in doc:
+        loader.resolve(doc["lab_metadata"])  # hashed now; its schema arrives with the MIQE checklist
+
+    if not (instrument_ok and rules_ok and targets):
+        raise ConfigError(loader.problems or ["no usable assay targets"])
+    exp = Experiment(path=path, data_root=data_root, doc=doc, instrument=Instrument(**instrument), targets=targets,
+                     layouts=layouts, plates=plates, rules=rules, rules_path=loader.root / rules_ref,
+                     samples=samples, assignment=assignment, overrides=overrides, files=loader.files)
+    problems = loader.problems + validate_config_set(exp)
+    if problems:
+        raise ConfigError(problems)
+    return exp.model_copy(update={"resolved_sha256": resolved_config_hash(exp)})

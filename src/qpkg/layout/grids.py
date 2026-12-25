@@ -1,14 +1,24 @@
-"""96 and 384 plate geometry.
-
-Phase 1 (design section 9). Phase 0 ships the signature only.
-"""
+"""Plate geometry: well names on 8 x 12, 16 x 24 or any grid up to 16 rows."""
 
 from __future__ import annotations
 
-from typing import Any
+import re
 
-from .._unimplemented import todo
+ROW_LETTERS = "ABCDEFGHIJKLMNOP"
+_WELL = re.compile(r"^([A-P])0*([1-9][0-9]?)$")
 
 
-def grid(rows: Any, cols: Any) -> Any:
-    return todo(1, "plate grids")
+def well_name(row: int, col: int) -> str:
+    """Zero-based (row, col) to `A1`."""
+    return f"{ROW_LETTERS[row]}{col + 1}"
+
+
+def position(well: str) -> tuple[int, int]:
+    match = _WELL.match(well)
+    if not match:
+        raise ValueError(f"not a well name: {well!r}")
+    return ROW_LETTERS.index(match[1]), int(match[2]) - 1
+
+
+def grid(rows: int, cols: int) -> list[str]:
+    return [well_name(r, c) for r in range(rows) for c in range(cols)]

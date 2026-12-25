@@ -1,0 +1,44 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "qpkg.specimen_reconciliation/1",
+  "title": "qpkg.specimen_reconciliation/1",
+  "type": "object",
+  "required": [
+    "sample_id",
+    "status",
+    "listed",
+    "assigned",
+    "n_plates",
+    "n_wells"
+  ],
+  "properties": {
+    "sample_id": {
+      "type": "string"
+    },
+    "status": {
+      "enum": [
+        "matched",
+        "no_wells",
+        "unlisted"
+      ]
+    },
+    "listed": {
+      "type": "boolean"
+    },
+    "assigned": {
+      "type": "boolean"
+    },
+    "n_plates": {
+      "type": "integer"
+    },
+    "n_wells": {
+      "type": "integer"
+    }
+  },
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.\\-]*$"
+    }
+  }
+}

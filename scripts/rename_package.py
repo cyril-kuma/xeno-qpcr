@@ -21,7 +21,7 @@ NAME_RE = re.compile(r"^[a-z][a-z0-9_]{1,30}$")
 INCLUDE = ["pyproject.toml", "CONTRIBUTING.md", "src/**/*", "scripts/*.py", "tests/unit/**/*", "tests/contract/**/*",
            "tests/regression/**/*", "tests/golden/**/*", "tests/schema/**/*", "tests/realdata/**/*",
            "tests/oracle/**/*", "fixtures/synthetic/*.py", "fixtures/synthetic/*.md", "fixtures/CHANGES.md",
-           "docs/package-*.md", "docs/provenance-of-code.md", ".github/workflows/*.yml"]
+           "docs/package-*.md", "examples/**/*", "docs/provenance-of-code.md", ".github/workflows/*.yml"]
 SKIP_PARTS = {"__pycache__", ".pytest_cache", "variants"}
 TEXT_SUFFIXES = {".py", ".toml", ".md", ".json", ".yml", ".yaml", ".txt", ".cfg", ""}
 

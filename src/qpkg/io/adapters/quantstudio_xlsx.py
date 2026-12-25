@@ -1,14 +1,125 @@
-"""QuantStudio xlsx adapter.
-
-Phase 1 (design section 9). Phase 0 ships the signature only.
-"""
+"""QuantStudio xlsx results export. Column names, status vocabulary and tasks are data (the .yaml beside this)."""
 
 from __future__ import annotations
 
+import math
+import zipfile
+from pathlib import Path
 from typing import Any
 
-from ..._unimplemented import todo
+import pandas as pd
+import yaml
+
+from ...model.errors import ConfigError, IngestIntegrityError, UnreadableInput
+from ..excel import read_workbook
+from .base import Capabilities, RawRun, VendorVocabulary
+
+name = "quantstudio_xlsx"
+capabilities = Capabilities(cq=True, flags=True, curves=False, vendor_curve_stats=True, thresholds=True,
+                            multicomponent=False)
+DIALECT_FILE = Path(__file__).with_suffix(".yaml")
 
 
-def read(path: Any, options: Any) -> Any:
-    return todo(1, "quantstudio_xlsx adapter")
+def dialect(options: dict[str, Any] | None = None) -> dict[str, Any]:
+    doc = yaml.safe_load(DIALECT_FILE.read_text(encoding="utf-8"))
+    for key, value in (options or {}).items():
+        if key not in doc:
+            raise ConfigError(f"adapter {name}: unknown option {key!r}; known: {', '.join(doc)}")
+        doc[key] = {**doc[key], **value} if isinstance(doc[key], dict) else value
+    return doc
+
+
+def vocabulary(options: dict[str, Any] | None = None) -> VendorVocabulary:
+    words = dialect(options)["vocabulary"]
+    return VendorVocabulary(**{key: frozenset(values) for key, values in words.items()})
+
+
+def sniff(path: Path) -> bool:
+    try:
+        with zipfile.ZipFile(path) as archive:
+            return f'name="{dialect()["sheet"]}"' in archive.read("xl/workbook.xml").decode("utf-8", "replace")
+    except (OSError, KeyError, zipfile.BadZipFile):
+        return False
+
+
+def _text(value: Any) -> str | None:
+    if value is None:
+        return None
+    if isinstance(value, float) and value.is_integer():
+        value = int(value)
+    return str(value).strip() or None
+
+
+def _well(value: Any) -> str:
+    text = str(value or "").strip().upper()
+    return text[:1] + text[1:].lstrip("0")
+
+
+class _Coercer:
+    """Cells to numbers; a numeric string is accepted and counted, anything else aborts the run."""
+
+    def __init__(self, path: Path, no_cq: set[str]):
+        self.path, self.no_cq, self.count = path, no_cq, 0
+
+    def number(self, value: Any, where: str) -> float:
+        if value is None or (isinstance(value, str) and (value.strip() == "" or value.strip() in self.no_cq)):
+            return math.nan
+        if isinstance(value, (int, float)) and not isinstance(value, bool):
+            return float(value)
+        try:
+            number = float(str(value))
+        except ValueError:
+            raise IngestIntegrityError(f"{self.path}: {where}: {value!r} is not a number") from None
+        self.count += 1
+        return number
+
+
+def _flag_value(value: Any) -> bool | None:
+    text = str(value).strip().lower() if value is not None else ""
+    return {"true": True, "1": True, "1.0": True, "false": False, "0": False, "0.0": False}.get(text)
+
+
+def read(path: Path, options: dict[str, Any]) -> RawRun:
+    spec = dialect(options)
+    sheets = read_workbook(Path(path))
+    if spec["sheet"] not in sheets:
+        raise UnreadableInput(f"{path}: no sheet {spec['sheet']!r}; sheets: {', '.join(sheets)}")
+    rows = sheets[spec["sheet"]]
+    columns, required = spec["columns"], {spec["columns"][k] for k in spec["required"]}
+    header_at = next((i for i, row in enumerate(rows) if required <= {_text(v) for v in row}), None)
+    if header_at is None:
+        raise UnreadableInput(f"{path}: no header row with the columns {', '.join(sorted(required))}")
+    header = {_text(v): j for j, v in enumerate(rows[header_at]) if _text(v)}
+    coerce = _Coercer(Path(path), set(spec["no_cq"]))
+    out = []
+    for line, row in enumerate(rows[header_at + 1:], start=header_at + 2):
+        def cell(title: str, row=row) -> Any:
+            j = header.get(title)
+            return row[j] if j is not None and j < len(row) else None
+
+        if all(v is None for v in row):
+            continue
+        task = _text(cell(columns["task"]))
+        stats = {key: coerce.number(cell(title), f"row {line} {title}")
+                 for key, title in spec["vendor_stats"].items() if task in spec["tasks"]
+                 and spec["tasks"][task] == "standard"}
+        stats = {k: v for k, v in stats.items() if not math.isnan(v)}
+        auto = _flag_value(cell(columns["threshold_auto"]))
+        numbers = {key: coerce.number(cell(columns[key]), f"row {line} {columns[key]}")
+                   for key in ("cq_vendor", "cq_confidence", "threshold", "baseline_start", "baseline_end")}
+        out.append({
+            "well": _well(cell(columns["well"])),
+            "sample_name": _text(cell(columns["sample_name"])) or "",
+            "target_id": _text(cell(columns["target_id"])) or "",
+            "task": spec["tasks"].get(task, task),
+            "vendor_flag": _text(cell(columns["vendor_flag"])),
+            "omitted": bool(_flag_value(cell(columns["omitted"]))),
+            "threshold_mode": "unknown" if auto is None else ("auto" if auto else "manual"),
+            "vendor_stats": stats or None,
+            **numbers,
+        })
+    if not out:
+        raise UnreadableInput(f"{path}: the {spec['sheet']!r} sheet has no result rows")
+    frame = pd.DataFrame(out)
+    frame.attrs["coerced_values"] = coerce.count
+    return frame

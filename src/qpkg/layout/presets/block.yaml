@@ -1,0 +1,19 @@
+# Positions inside one target block, zero-based [row, column] from the block origin.
+standard_columns: [0, 1]            # one column per standard replicate
+standard_rows: [0, 1, 2, 3, 4, 5]   # one row per level, highest quantity first
+controls:
+  ntc: [[0, 2], [1, 2]]
+  extraction_blank: [[2, 2], [3, 2]]
+  positive: [[6, 0], [7, 0]]
+  negative_matrix: [[6, 1], [7, 1]]
+# Sample positions, in slot order: the listed cells, then whole columns from `fill_from_column` to the block edge.
+sample_cells: [[4, 2], [5, 2], [6, 2], [7, 2]]
+fill_from_column: 3
+fill_rows: [0, 1, 2, 3, 4, 5, 6, 7]
+# Control sample names as they appear in the plate export.
+names:
+  standard: "{target}_STD_{level}"
+  ntc: "NTC_{target}"
+  extraction_blank: "ExB_{target}"
+  positive: "Pos_{target}"
+  negative_matrix: "Neg_Ctl"
