@@ -401,6 +401,22 @@ def test_plan_control_cap_and_unknown_rule_keys(tmp_path, capsys):
     assert compile_with({"control_cq_cap": 43}, "alias") == 5
 
 
+@pytest.mark.parametrize("abort, code", [(False, 0), (True, 6)])
+def test_unquoted_yaml_extras_reach_the_manifest_as_json(config, tmp_path, abort, code):
+    _add_override(config, "G01")
+    path = config / "overrides.yaml"
+    path.write_text(path.read_text() + "  expires: 2026-12-31\n  2026-01-02: {on: 2026-01-03, 7: x}\n")
+    (config / "metadata.yaml").write_text("2026-01-01: a\nb: 2\n3: c\n")
+    _edit_yaml(config / "experiment.yaml", lambda d: d.update(lab_metadata="metadata.yaml"))
+    if abort:
+        _edit_csv(config / "assignment.csv", lambda f: f.assign(slot=f.slot.to_numpy()[::-1]))
+    out = tmp_path / "out"
+    assert run(["ingest", str(config / "experiment.yaml"), "--out", str(out)]) == code
+    record, = json.loads((out / "run_manifest.json").read_text())["overrides"]
+    assert record["expires"] == "2026-12-31"
+    assert record["2026-01-02"] == {"True": "2026-01-03", "7": "x"}
+
+
 def test_failed_rerun_leaves_no_manifest_of_the_earlier_one(config, tmp_path):
     exp = str(config / "experiment.yaml")
     assert run(["--quiet", "ingest", exp, "--out", str(tmp_path / "out")]) == 0

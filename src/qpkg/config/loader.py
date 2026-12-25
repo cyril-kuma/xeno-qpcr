@@ -159,9 +159,20 @@ def _check_samples(loader: _Loader, ref: str, frame: pd.DataFrame, join_key: str
                 loader.problems.append(f"{ref} row {i}: {column}={value!r} is not a {kind}")
 
 
+def _json_safe(value: Any) -> Any:
+    """Parsed YAML as JSON can hold it: string keys, dates as ISO text."""
+    if isinstance(value, dict):
+        return {str(k): _json_safe(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_json_safe(v) for v in value]
+    if isinstance(value, dt.date):
+        return value.isoformat()
+    return value if value is None or isinstance(value, (str, int, float)) else str(value)
+
+
 def resolved_config_hash(exp: Experiment) -> str:
     """sha256 of the canonical JSON of every parsed config document; `config.local.yaml` is not one of them."""
-    text = json.dumps(exp.documents, sort_keys=True, separators=(",", ":"), default=str)
+    text = json.dumps(_json_safe(exp.documents), sort_keys=True, separators=(",", ":"))
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
@@ -243,9 +254,7 @@ def load_experiment(path: Path, *, expand_layout: Callable | None = None, check_
             loader.problems.append(f"{doc['overrides']}: must be a list of override records")
             records = []
         for i, record in enumerate(records):
-            # YAML turns an unquoted timestamp into a datetime; the schema sees its ISO form
-            if isinstance(record, dict) and isinstance(record.get("timestamp"), dt.datetime):
-                record["timestamp"] = record["timestamp"].isoformat()
+            records[i] = record = _json_safe(record)
             if loader.checked("override", record, f"{doc['overrides']}[{i}]"):
                 overrides.append(record)
     if "lab_metadata" in doc:
