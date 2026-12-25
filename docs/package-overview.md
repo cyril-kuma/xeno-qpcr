@@ -8,22 +8,30 @@ not reported.** Calling accepts only observations that have passed a gate, so a 
 positive or negative calls, only `withheld` ones and a re-run list. This repository's legacy scripts do not do that
 (see the banner in `README.md`).
 
-## Status: Phase 0 (foundation and oracle)
+## Status: Phase 1 (contracts, configuration, ingest, layout)
 
 | Exists and works | Scheduled (raises `NotImplementedInPhase`) |
 |---|---|
-| `qpkg schema emit`: the 13 JSON Schemas of the data model, committed in `src/qpkg/schemas/` | `validate`, `plan compile`, `ingest` (Phase 1) |
-| `qpkg fixture generate` / `verify`: nine synthetic variants, ground truth, independent oracle | `qc`, `gate`, `call`, `run`, `override` (Phase 2) |
-| Package skeleton with the module layout and dependency direction of the design | `report`, `export`, `import`, `compare-legacy`, `miqe` (Phase 3) |
-| A red acceptance suite: every test id of the design as a strict-xfail stub | |
+| `qpkg validate`: schema and cross-field validation of a config set, every violation listed | `qc`, `gate`, `call`, `run`, `override` (Phase 2) |
+| `qpkg plan compile`: neutral plan (`neutral-0.1` / `0.2`) to a config set, defaults reported | `report`, `export`, `import`, `compare-legacy`, `miqe` (Phase 3) |
+| `qpkg ingest`: QuantStudio xlsx to validated observations, wells, audit, reconciliation and `run_manifest.json` | plugin discovery, `generic_csv` |
+| `qpkg schema emit` / `check`; `qpkg fixture generate` / `verify` | |
+| `examples/generic-detection`: a neutral two-target config set | |
 
-Run `pytest`: the new tiers pass, `tests/regression` reports every acceptance stub as an expected failure (`xfail`), each because the entry
-point it calls says which phase implements it.
+In `tests/regression`, converted tests carry `@converted`; the rest are strict xfails naming their phase.
+
+## Ingest in brief
+
+`config.local.yaml` beside `experiment.yaml` names `data_root`; it holds local paths only and is not part of the
+resolved-config hash. The export dialect (sheet, column headers, status vocabulary, task names) is
+`src/qpkg/io/adapters/quantstudio_xlsx.yaml`, overridable per plate through `plates.csv` `adapter_options`. The status
+column is read twice, the second time straight from the worksheet XML, and any difference aborts (exit 2). A plate-map
+or specimen mismatch writes the reconciliation table and the manifest, no observations, and exits 6.
 
 ## Layout
 
 ```
-src/qpkg/            package skeleton; _identity.py holds every identity constant
+src/qpkg/            the package;        _identity.py holds every identity constant
 src/qpkg/schemas/    committed *.schema.json (generated: qpkg schema emit)
 fixtures/synthetic/  generators, derivations, the independent oracle, committed variants/ (all synthetic)
 tests/{unit,contract,schema,golden,oracle,regression,realdata}/   new tiers; tests/test_*.py are the legacy suite
@@ -59,3 +67,36 @@ prerequisite first exists, and a test that also checks a later output is split i
 
 Not tests: the README banner and the documentation corrections are reviewed by reading; the legacy suite itself
 includes one case that reads the tracked legacy sample sheet (`tests/test_sample_sheet.py`); no package test does.
+
+## Design follow-ups found in Phase 1
+
+The design document is not edited; these are recorded for its next revision.
+
+- **T-META is narrower than design 8.5 until F9 is decided.** The Phase 1 test covers this package's own metadata
+  only (`pyproject.toml`, `_identity`, the installed version and the referenced licence file). The rest of 8.5
+  (version, licence, repository URL and citation agreeing with `CITATION.cff`, `LICENSE` and the docs) is carried by
+  the Phase 5 stub `test_T_META_legacy_metadata_agrees`, a strict xfail that fails today because they disagree.
+- `plan.layout.sample_slots_per_plate` and `sample_replicates_per_target` are per-plate defaults. A plate that omits
+  `slots` or `replicates` inherits them; a different explicit value overrides with a warning. A layout key is "unused",
+  and an error, when every plate gives a different value; a plate repeating the default does not override it.
+- Experiment `design` gains `join_key`, `id_rule` and `seed` (the tests of 8.4/8.5 need them; 2.1 lists none).
+- A status of amplified without a Cq, and a Cq without a status, are not in the 2.5 table; both are `undetermined`
+  with the reason recorded.
+- Specimen reconciliation (4.2) states no consequence; a listed specimen without wells, or a sample well of an
+  unlisted specimen, aborts like a plate-map mismatch.
+- Schemas beyond section 2: `rules`, `layout`, `plan`, `assignment`, `ingest_audit`, `plate_map_validation`,
+  `specimen_reconciliation`, `plan_compile_report`. The lab-metadata schema stays in Phase 3.
+- 3.2 places `config` below `layout` and `qc`, so layout expansion is passed into the loader and compiler by `cli`, and
+  the registered check ids live in `model`.
+- The well table gains `slot`; the manifest's `git_dirty` is nullable (unknown outside a git checkout); `start_run`
+  takes no `rules` argument, since the experiment carries them.
+- `qc.well_state` reads the QuantStudio vocabulary when called without one (the T-S04 unit test does), although 3.2
+  allows `qc` only the types of `io`.
+- `generic_csv` and plugin discovery have no phase in section 9 and are not built; they are tagged Phase 3.
+- 7.1 says every command accepts `--out`; `validate` writes nothing and takes none.
+
+## Known follow-ups
+
+- A plan placing one sample in two slots of one plate no longer compiles: the compiler marks both rows `primary`, and
+  load rejects two `primary` rows for one sample.
+- Two plate rows naming one workbook ingest cleanly, so one run's data can be counted as two replicate plates.

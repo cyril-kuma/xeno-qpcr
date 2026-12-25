@@ -1,14 +1,14 @@
-"""SHA-256 helpers for inputs, configs and rules.
-
-Phase 1 (design section 9). Phase 0 ships the signature only.
-"""
+"""SHA-256 of inputs, configs and outputs."""
 
 from __future__ import annotations
 
-from typing import Any
+import hashlib
+from pathlib import Path
 
-from .._unimplemented import todo
 
-
-def sha256_file(path: Any) -> Any:
-    return todo(1, "provenance.hashing")
+def sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with Path(path).open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1 << 20), b""):
+            digest.update(chunk)
+    return digest.hexdigest()

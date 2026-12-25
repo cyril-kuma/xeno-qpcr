@@ -1,0 +1,68 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "qpkg.plate_map_validation/1",
+  "title": "qpkg.plate_map_validation/1",
+  "type": "object",
+  "required": [
+    "plate_id",
+    "well",
+    "target_id",
+    "status"
+  ],
+  "properties": {
+    "plate_id": {
+      "type": "string"
+    },
+    "well": {
+      "type": "string"
+    },
+    "target_id": {
+      "type": "string"
+    },
+    "status": {
+      "enum": [
+        "matched",
+        "misplaced",
+        "unexpected",
+        "absent",
+        "wrong_slot"
+      ]
+    },
+    "expected_sample_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "observed_sample_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "expected_role": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "observed_task": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "detail": {
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  },
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.\\-]*$"
+    }
+  }
+}

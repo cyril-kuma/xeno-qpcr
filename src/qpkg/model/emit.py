@@ -31,3 +31,17 @@ def emit(out_dir: Path | None = None) -> list[Path]:
         path.write_text(render(build_schema(name)), encoding="utf-8")
         written.append(path)
     return written
+
+
+def stale(out_dir: Path | None = None) -> list[str]:
+    """The differences between a schema directory (default: the committed one) and the model."""
+    target = Path(out_dir) if out_dir is not None else default_schema_dir()
+    wanted = {f"{name}{SUFFIX}": render(build_schema(name)) for name in SCHEMA_NAMES}
+    found = {p.name for p in target.glob(f"*{SUFFIX}")}
+    problems = [f"{name}: not a schema of the model" for name in sorted(found - set(wanted))]
+    for name, text in wanted.items():
+        if name not in found:
+            problems.append(f"{name}: missing")
+        elif (target / name).read_text(encoding="utf-8") != text:
+            problems.append(f"{name}: differs from the model")
+    return problems

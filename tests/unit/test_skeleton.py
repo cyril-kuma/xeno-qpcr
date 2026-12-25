@@ -1,10 +1,9 @@
-"""Phase 0 skeleton behaviour: identity, version, CLI surface, and that everything unbuilt says so honestly."""
+"""Skeleton behaviour: identity, version, CLI surface, and that everything unbuilt says so honestly."""
 
 from __future__ import annotations
 
 import importlib
 import inspect
-import pkgutil
 
 import pytest
 
@@ -35,37 +34,32 @@ def test_every_planned_command_is_listed_and_raises_not_implemented():
         assert err.value.phase == PLANNED[command][0]
 
 
-def test_schema_check_is_not_part_of_phase_0():
-    with pytest.raises(NotImplementedInPhase):
-        run(["schema", "check"])
-
-
 def test_usage_errors_exit_1_not_2(capsys):
     assert run(["fixture", "generate"]) == 1            # argparse's own 2 would collide with "ingest integrity"
     assert run(["no-such-command"]) == 1
     assert "requires --out" in capsys.readouterr().err
 
 
-IMPLEMENTED = {f"qpkg.model.schema_defs.{name}" for name in ("all_schemas", "build_schema", "sid")}
+# Entry points that later phases implement; each must say so rather than return something.
+PENDING = """calling.collapse calling.engine calling.sensitivity cq.estimator io.adapters.generic_csv io.adapters.rdes
+io.adapters.rdml io.export.rdes io.export.rdml_v13 io.export.tables plugins provenance.overrides qc.controls
+qc.dispersion qc.gate qc.ipc qc.specificity qc.standard_curve qc.verdicts quant.absolute report.html report.markdown
+report.miqe report.rerun stats.balance stats.prevalence stats.replicates""".split()
 
 
-def test_every_skeleton_function_raises_not_implemented_in_phase():
+def test_every_pending_function_raises_not_implemented_in_phase():
     checked = 0
-    for mod in pkgutil.walk_packages(qpkg.__path__, "qpkg."):
-        if mod.name.split(".")[-1] in {"__main__", "main", "fixture", "emit"}:
-            continue
-        module = importlib.import_module(mod.name)
-        for name, fn in inspect.getmembers(module, inspect.isfunction):
-            if fn.__module__ != module.__name__ or name.startswith("_"):
-                continue
-            if f"{module.__name__}.{name}" in IMPLEMENTED:
+    for name in PENDING:
+        module = importlib.import_module(f"qpkg.{name}")
+        for fn_name, fn in inspect.getmembers(module, inspect.isfunction):
+            if fn.__module__ != module.__name__ or fn_name.startswith("_"):
                 continue
             params = inspect.signature(fn).parameters
             args = [None] * sum(1 for p in params.values() if p.default is inspect.Parameter.empty)
             with pytest.raises(NotImplementedInPhase):
                 fn(*args)
             checked += 1
-    assert checked >= 30
+    assert checked >= 25
 
 
 def test_phase_message_names_the_phase():

@@ -45,6 +45,12 @@
         "integer",
         "null"
       ]
+    },
+    "slot": {
+      "type": [
+        "integer",
+        "null"
+      ]
     }
   },
   "$defs": {

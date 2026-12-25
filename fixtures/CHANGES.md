@@ -44,3 +44,6 @@ No committed `expected/` file changes.
   levels; `curve_fit` is `not_evaluable` below that minimum (design 4.3).
 - The control contamination cap defaults to `positive_cq_max` (design 2.6), so `control_cq_cap` left the default rules
   and therefore `variant.json` and the generated variants' `plan.json`.
+
+The control contamination cap override is now spelled `control_amplification_cq_max` (design 5.3) in the oracle and
+variant builder. No committed `expected/` file changes.

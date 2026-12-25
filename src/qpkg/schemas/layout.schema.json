@@ -1,0 +1,200 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "qpkg.layout/1",
+  "title": "qpkg.layout/1",
+  "type": "object",
+  "required": [
+    "layout_id",
+    "rows",
+    "cols",
+    "wells"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema": {
+      "const": "qpkg.layout/1"
+    },
+    "layout_id": {
+      "$ref": "#/$defs/id"
+    },
+    "rows": {
+      "type": "integer",
+      "enum": [
+        8,
+        16
+      ]
+    },
+    "cols": {
+      "type": "integer",
+      "enum": [
+        12,
+        24
+      ]
+    },
+    "generator": {
+      "type": "object",
+      "required": [
+        "kind"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "target_blocks",
+            "target_rows",
+            "multiplex_wells",
+            "custom"
+          ]
+        },
+        "params": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "targets": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "target_id"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "target_id": {
+                    "$ref": "#/$defs/id"
+                  },
+                  "row": {
+                    "type": "integer"
+                  },
+                  "col": {
+                    "type": "integer"
+                  },
+                  "companions": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/id"
+                    }
+                  }
+                }
+              }
+            },
+            "block_width": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "sample_slots": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "replicates": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "standards": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              }
+            },
+            "standard_replicates": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "controls": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          }
+        }
+      }
+    },
+    "wells": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "well",
+          "role",
+          "sample_id",
+          "target_id"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "well": {
+            "type": "string",
+            "pattern": "^[A-P][1-9][0-9]?$"
+          },
+          "role": {
+            "type": "string"
+          },
+          "sample_id": {
+            "type": "string"
+          },
+          "target_id": {
+            "$ref": "#/$defs/id"
+          },
+          "quantity": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "level_index": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "replicate_group": {
+            "type": "string"
+          },
+          "replicate_index": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "slot": {
+            "type": "integer"
+          }
+        }
+      }
+    },
+    "slots": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "slot",
+          "wells"
+        ],
+        "properties": {
+          "slot": {
+            "type": "integer"
+          },
+          "wells": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "expected_controls": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    }
+  },
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.\\-]*$"
+    }
+  }
+}

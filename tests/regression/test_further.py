@@ -18,6 +18,7 @@ from ._support import (
     cli,
     codes,
     compile_config,
+    converted,
     edit_workbook,
     ingest_package,
     oracle,
@@ -28,7 +29,7 @@ from ._support import (
 )
 
 
-@acceptance("T-V01", 1)
+@converted("T-V01", 1)
 def test_T_V01_status_drift_aborts_ingest(tmp_path, monkeypatch):
     exp = compile_config("syn-core", tmp_path)
     from qpkg.io.adapters import quantstudio_xlsx
@@ -53,20 +54,20 @@ def test_T_V01_weaker_guarantee_is_reported(tmp_path):
     assert "independent_reread: false" in run_config(exp, tmp_path / "results").text("report.md")
 
 
-@acceptance("T-ROLE", 1)
+@converted("T-ROLE", 1)
 def test_T_ROLE_design_role_must_agree_with_instrument_task(tmp_path):
     exp = _experiment_with_renamed_control(tmp_path, plate="R01", well="A3", new_role="positive")
     proc = cli("ingest", str(exp), "--out", str(tmp_path / "out"))
     assert proc.returncode == 6 and "A3" in proc.stderr
 
 
-@acceptance("T-DUPID", 1)
+@converted("T-DUPID", 1)
 def test_T_DUPID_two_inputs_same_plate_id(tmp_path):
     exp = _experiment_with_duplicate_plate_id(tmp_path, plate="R01")
     assert cli("ingest", str(exp), "--out", str(tmp_path / "out")).returncode == 3
 
 
-@acceptance("T-SLOT", 1)
+@converted("T-SLOT", 1)
 def test_T_SLOT_out_of_range_layout_slots(tmp_path):
     for slot in (0, 13):
         exp = _experiment_with_slot(tmp_path / f"s{slot}", slot=slot, n_slots=12)
@@ -74,7 +75,7 @@ def test_T_SLOT_out_of_range_layout_slots(tmp_path):
         assert proc.returncode == 5                                        # ConfigError; no silent wells
 
 
-@acceptance("T-COLL", 1)
+@converted("T-COLL", 1)
 def test_T_COLL_id_normalisation_collision():
     from qpkg.model.ids import normalise
 
@@ -83,7 +84,7 @@ def test_T_COLL_id_normalisation_collision():
     assert "NS_003" in str(err.value) and "NS003" in str(err.value)
 
 
-@acceptance("T-V02", 1)
+@converted("T-V02", 1)
 def test_T_V02_misspelled_join_key_lists_columns(tmp_path):
     exp = _experiment_with_join_key(tmp_path, key="smpl_key")
     proc = cli("validate", str(exp))
@@ -166,6 +167,23 @@ def _set_primary(exp: Path, sample: str, plate: str) -> None:
     frame.to_csv(table, index=False)
 
 
+@converted("T-DET", 1)
+def test_T_DET_ingest_outputs_are_byte_identical(tmp_path):
+    exp = compile_config("syn-core", tmp_path)
+    for name in ("a", "b"):
+        assert cli("ingest", str(exp), "--out", str(tmp_path / name)).returncode == 0
+    a, b = Results(tmp_path / "a"), Results(tmp_path / "b")
+    tables = sorted(p.name for p in a.root.glob("*.csv"))
+    assert tables == ["ingest_audit.csv", "observations.csv", "plate_map_validation.csv",
+                      "specimen_reconciliation.csv", "wells.csv"]
+    for name in tables:
+        assert (a.root / name).read_bytes() == (b.root / name).read_bytes(), name
+    ma, mb = a.manifest, b.manifest
+    for key in ("run_id", "created", "commands"):
+        ma.pop(key), mb.pop(key)
+    assert ma == mb                                                         # differ only in run_id, time, commands
+
+
 @acceptance("T-DET", 2)
 def test_T_DET_byte_identical_outputs(tmp_path):
     exp = compile_config("syn-core", tmp_path)
@@ -179,7 +197,7 @@ def test_T_DET_byte_identical_outputs(tmp_path):
     assert ma == mb                                                         # differ only in run_id, time, commands
 
 
-@acceptance("T-MANIFEST", 1)
+@converted("T-MANIFEST", 1)
 def test_T_MANIFEST_validates_and_hashes(tmp_path):
     import jsonschema
 
@@ -195,7 +213,7 @@ def test_T_MANIFEST_validates_and_hashes(tmp_path):
     assert {"design", "bootstrap"} <= set(manifest["seeds"])                # keys present, null allowed
 
 
-@acceptance("T-384", 1)
+@converted("T-384", 1)
 def test_T_384_layout_validates(tmp_path):
     from qpkg.layout.compile import compile_layout
 
@@ -256,20 +274,20 @@ def _observations(variant: str, tmp_path: Path) -> pd.DataFrame:
     return ingest_package(variant, tmp_path).table("observations")
 
 
-@acceptance("T-QUIRK-1", 1)
+@converted("T-QUIRK-1", 1)
 def test_T_QUIRK_1_cq_reported_for_no_amp_wells(tmp_path):
     obs = _observations("syn-s04", tmp_path)
     row = obs[(obs.plate_id == "R01") & (obs.well == "A7") & (obs.target_id == "Pm")].iloc[0]
     assert row.state == "no_signal" and pd.isna(row.cq) and row.cq_vendor == pytest.approx(22.71)
 
 
-@acceptance("T-QUIRK-2", 1)
+@converted("T-QUIRK-2", 1)
 def test_T_QUIRK_2_ct_mean_sd_ignored(tmp_path):
     obs = _observations("syn-core", tmp_path)
     assert "ct_mean" not in obs.columns and "ct_sd" not in obs.columns       # never an input to any statistic
 
 
-@acceptance("T-QUIRK-3", 1)
+@converted("T-QUIRK-3", 1)
 def test_T_QUIRK_3_threshold_unit_mismatch(tmp_path):
     obs = _observations("syn-core", tmp_path)
     assert obs.threshold_mode.isin(["auto", "manual", "unknown"]).all()
@@ -281,7 +299,7 @@ def test_T_QUIRK_3_report_states_units_are_not_comparable(tmp_path):
     assert "threshold" in report.lower() and "not comparable" in report
 
 
-@acceptance("T-QUIRK-4", 1)
+@converted("T-QUIRK-4", 1)
 def test_T_QUIRK_4_fit_stats_only_from_standard_rows(tmp_path):
     r = ingest_package("syn-core", tmp_path)
     obs = r.table("observations")
@@ -291,7 +309,7 @@ def test_T_QUIRK_4_fit_stats_only_from_standard_rows(tmp_path):
     assert {roles[k] for k in keyed} == {"standard"}
 
 
-@acceptance("T-QUIRK-5", 1)
+@converted("T-QUIRK-5", 1)
 def test_T_QUIRK_5_numeric_strings_are_coerced_and_counted(tmp_path):
     exp = compile_config("syn-core", tmp_path / "ok")
     set_data_root(exp, _make_numeric_strings(tmp_path / "ok"))
@@ -343,7 +361,7 @@ def test_T_PARITY_cli_vs_nextflow(tmp_path):
         assert (cli.root / name).read_bytes() == (tmp_path / "nf" / name).read_bytes()
 
 
-@acceptance("T-GRAPH", 1)
+@converted("T-GRAPH", 1)
 def test_T_GRAPH_import_graph_has_no_upward_edge():
     from qpkg.testing import import_graph
 
@@ -352,14 +370,35 @@ def test_T_GRAPH_import_graph_has_no_upward_edge():
     assert graph.imports_of("qpkg.provenance") <= {"qpkg.model"}
 
 
-@acceptance("T-META", 1)
+@converted("T-META", 1)
 def test_T_META_metadata_agrees():
     from qpkg.testing import metadata_view
 
     view = metadata_view()
-    assert len({view.pyproject_version, view.package_version, view.citation_version}) == 1
-    assert len({view.pyproject_license, view.license_file_spdx, view.identity_license}) == 1
-    assert len({view.pyproject_repository, view.citation_repository, view.identity_repository}) == 1
+    assert view.pyproject_version == view.package_version
+    assert (view.pyproject_license or "TBD-F9") == view.identity_license    # nothing declared means undecided
+    assert (view.pyproject_repository or "TBD-F9") == view.identity_repository
+    assert view.license_files and all(path.is_file() for path in view.license_files)
+
+
+@acceptance("T-META", 5, needs="F9", raises=AssertionError)
+def test_T_META_legacy_metadata_agrees():
+    from qpkg.testing import metadata_view
+
+    view = metadata_view()
+    root = Path(__file__).resolve().parents[2]
+    citation = yaml.safe_load((root / "CITATION.cff").read_text(encoding="utf-8"))
+    licence_title = view.license_files[0].read_text(encoding="utf-8").splitlines()[0]
+    documented = re.search(r"\*\*Version (\S+?)\.\*\*", (root / "README.md").read_text(encoding="utf-8"))
+    assert {
+        "CITATION.cff": (citation.get("version"), citation.get("license"), citation.get("repository-code")),
+        "LICENSE": licence_title.removesuffix(" License"),
+        "README.md": documented and documented[1],
+    } == {
+        "CITATION.cff": (view.package_version, view.identity_license, view.identity_repository),
+        "LICENSE": view.identity_license,
+        "README.md": view.package_version,
+    }
 
 
 # Builders for corrupted inputs. They describe the exact input each test needs; the Phase 1 builder adapts

@@ -1,0 +1,54 @@
+"""`qpkg ingest EXP --out DIR` (design 7.1): S1-S2 and the run manifest."""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+from pathlib import Path
+
+import pandas as pd
+
+from ..model.errors import PlateMapError
+from ..model.tables import columns_of, write_table
+from ..provenance.manifest import MANIFEST_NAME, start_run
+from .pipeline import ingest, load
+
+# file stem -> schema
+OUTPUTS = {"observations": "observation", "wells": "well", "ingest_audit": "ingest_audit",
+           "plate_map_validation": "plate_map_validation", "specimen_reconciliation": "specimen_reconciliation"}
+
+
+def _frame(name: str, rows: list[dict]) -> pd.DataFrame:
+    return pd.DataFrame(rows, columns=columns_of(name), dtype=object)
+
+
+def run(experiment: Path, out: Path, argv: Sequence[str]) -> list[Path]:
+    # a re-used directory must not keep tables or a manifest of an earlier run
+    for stale in [MANIFEST_NAME, *(f"{name}.csv" for name in OUTPUTS)]:
+        (out / stale).unlink(missing_ok=True)
+    exp = load(experiment)
+    manifest = start_run(argv, exp)
+    out.mkdir(parents=True, exist_ok=True)
+    for plate in exp.plates:                      # registered first, so an aborted run still names its inputs
+        if exp.source_path(plate).is_file():
+            manifest.add_input(exp.source_path(plate), "plate", plate.adapter)
+
+    def emit(name: str, frame: pd.DataFrame) -> None:
+        manifest.add_output(write_table(OUTPUTS[name], frame, out / f"{name}.csv"), OUTPUTS[name])
+
+    try:
+        result = ingest(exp)
+    except PlateMapError as exc:
+        if exc.rows:
+            emit("plate_map_validation", _frame("plate_map_validation", exc.rows))
+        if exc.specimens:
+            emit("specimen_reconciliation", _frame("specimen_reconciliation", exc.specimens))
+        manifest.notes.append("aborted: plate-map or specimen reconciliation mismatch")
+        manifest.write(out, exit_code=int(exc.exit_code))
+        raise
+    emit("observations", result.validated.frame)
+    emit("wells", result.design.frame)
+    emit("ingest_audit", _frame("ingest_audit", result.audit))
+    emit("plate_map_validation", _frame("plate_map_validation", result.validated.validation))
+    emit("specimen_reconciliation", _frame("specimen_reconciliation", result.specimens))
+    manifest.write(out)
+    return [out / f"{name}.csv" for name in OUTPUTS]

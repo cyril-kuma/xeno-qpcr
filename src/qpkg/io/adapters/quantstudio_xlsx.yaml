@@ -1,0 +1,34 @@
+# Export dialect of the quantstudio_xlsx adapter. Any key can be overridden per plate in plates.csv
+# `adapter_options` (a JSON object); mappings are merged key by key.
+sheet: Results
+independent_reread: true
+columns:                      # field: header text in the export
+  well: Well Position
+  sample_name: Sample Name
+  target_id: Target Name
+  task: Task
+  vendor_flag: Amp Status
+  cq_vendor: CT
+  cq_confidence: Cq Conf
+  omitted: Omit
+  threshold: Ct Threshold
+  threshold_auto: Automatic Ct Threshold
+  baseline_start: Baseline Start
+  baseline_end: Baseline End
+required: [well, sample_name, target_id, task, vendor_flag, cq_vendor]
+vendor_stats:                 # cross-check only; absence is never an error
+  slope: Slope
+  intercept: Y-Intercept
+  r2: R(superscript 2)
+  efficiency_pct: Efficiency
+no_cq: [Undetermined]
+vocabulary:                   # vendor status string -> well-state evidence
+  amplified: [Amp]
+  no_amplification: [No Amp]
+  inconclusive: [Inconclusive]
+tasks:                        # instrument task -> task hint of rules.control_roles
+  STANDARD: standard
+  NTC: ntc
+  UNKNOWN: unknown
+  Positive control: positive control
+  NEGATIVE: negative

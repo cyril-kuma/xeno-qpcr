@@ -1,0 +1,3 @@
+plate_id,plate_class,layout,source_file,adapter
+G01,routine,blocks_12x1,G01.xlsx,quantstudio_xlsx
+G02,routine,blocks_12x1,G02.xlsx,quantstudio_xlsx

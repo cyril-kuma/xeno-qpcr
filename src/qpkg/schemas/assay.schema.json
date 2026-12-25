@@ -22,6 +22,7 @@
           "chemistry",
           "target_role"
         ],
+        "additionalProperties": false,
         "properties": {
           "target_id": {
             "$ref": "#/$defs/id"
@@ -63,6 +64,7 @@
           },
           "thresholds": {
             "type": "object",
+            "additionalProperties": false,
             "properties": {
               "positive_cq_max": {
                 "type": "number"

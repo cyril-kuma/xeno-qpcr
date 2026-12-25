@@ -144,7 +144,7 @@ def core_plan() -> dict[str, Any]:
 
 
 def rules_of(plan_rules: dict[str, Any]) -> dict[str, Any]:
-    return {**RULES, **{k: v for k, v in plan_rules.items() if k in RULES or k == "control_cq_cap"}}
+    return {**RULES, **{k: v for k, v in plan_rules.items() if k in RULES or k == "control_amplification_cq_max"}}
 
 
 def descriptor(vid: str, spec: dict[str, Any] | None = None) -> dict[str, Any]:
@@ -226,7 +226,7 @@ def neutral_plan(desc: dict[str, Any], base: dict[str, Any], standards: dict[str
         "layout": layout,
         "control_expectations": base["control_expectations"],
         "rules": {**{k: rules.get(k, v) for k, v in base["rules"].items()},
-                  **{k: v for k, v in rules.items() if k == "control_cq_cap"}},
+                  **{k: v for k, v in rules.items() if k == "control_amplification_cq_max"}},
         "plates": plates,
         "design": {"seed": desc.get("design_seed"),
                    "primary": {name: on[0] for name, on in seen.items() if len(on) > 1}},

@@ -33,7 +33,7 @@ are the ones in the workbooks: the vendored core plan's `T1`, `T2`, `T3` appear 
 the variants derived from it. Beyond the `neutral-0.1` keys it carries what a config set also needs:
 
 - `assays[].block_row`: row offset of a target's quadrant on a 384-well plate;
-- `plates[]` (its `replicates` overrides `layout.sample_replicates_per_target` for that plate): `plate_id`, `class`, `file`, `replicates` and `slots` (sample ids in slot order);
+- `plates[]`: `plate_id`, `class`, `file`, `replicates` and `slots` (sample ids in slot order); `replicates` and the number of slots default to `layout.sample_replicates_per_target` and `sample_slots_per_plate`, and override them for that plate;
 - `design.seed` (`null` when not recorded) and `design.primary` (primary plate of each replicate specimen).
 
 `composition.csv`, where a variant has one, belongs in the compiled config set.

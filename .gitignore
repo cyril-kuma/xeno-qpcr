@@ -40,3 +40,4 @@ dist/
 tests/_spec_cache/
 fixtures/synthetic/_build/
 fixtures/synthetic/variants/*/plates/
+config.local.yaml

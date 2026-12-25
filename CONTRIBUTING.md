@@ -28,16 +28,16 @@ This repository holds two things that must not be confused.
 ```bash
 pip install -e ".[dev]"
 ruff check .
-python -m pytest tests/unit tests/contract tests/schema tests/golden tests/oracle tests/regression   # ~1 min
+python -m pytest tests/unit tests/contract tests/schema tests/golden tests/oracle tests/regression   # ~3 min
 qpkg fixture verify                       # regenerate every variant, compare with fixtures/synthetic/variants
 python -m pytest tests/test_*.py          # the legacy suite, needs the legacy dependencies (environment.yml)
 ```
 
-### The acceptance suite is red on purpose
+### The acceptance suite is red until a phase delivers
 
 Every test id of design sections 8.3-8.5 exists in `tests/regression/` as `@acceptance(id, phase)`, a **strict
 xfail** that expects `NotImplementedError`. They are converted deliberately, in the phase named in the decorator:
-remove the decorator, make the test pass. A stub that starts passing while still decorated breaks CI (strict), and
+replace `@acceptance` with `@converted(id, phase)` (which keeps the id in the registry) and make the test pass. A stub that starts passing while still decorated breaks CI (strict), and
 a stub that fails for any other reason than "not implemented" is a real failure. Never loosen `raises=`.
 
 ### Changing the fixture or the oracle

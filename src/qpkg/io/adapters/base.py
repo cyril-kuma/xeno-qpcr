@@ -1,9 +1,16 @@
-"""Adapter protocol and capabilities (design 3.3). Types only; concrete adapters arrive in Phase 1."""
+"""Adapter protocol, capabilities and vendor vocabulary (design 3.3, 3.4)."""
 
 from __future__ import annotations
 
 from pathlib import Path
 from typing import Any, NamedTuple, Protocol
+
+import pandas as pd
+
+from ...model.errors import ConfigError
+
+# One row per (well, target) with the vendor's strings preserved; run metadata is in `.attrs`.
+RawRun = pd.DataFrame
 
 
 class Capabilities(NamedTuple):
@@ -15,12 +22,30 @@ class Capabilities(NamedTuple):
     multicomponent: bool
 
 
+class VendorVocabulary(NamedTuple):
+    """Which vendor strings are which well-state evidence; `flags` is False for formats without a status column."""
+
+    amplified: frozenset[str]
+    no_amplification: frozenset[str]
+    inconclusive: frozenset[str]
+    flags: bool = True
+
+
 class Adapter(Protocol):
     name: str
     capabilities: Capabilities
 
     def sniff(self, path: Path) -> bool: ...
 
-    def read(self, path: Path, options: dict[str, Any]) -> Any: ...
+    def read(self, path: Path, options: dict[str, Any]) -> RawRun: ...
 
-    def vocabulary(self) -> Any: ...
+    def vocabulary(self, options: dict[str, Any] | None = None) -> VendorVocabulary: ...
+
+
+def get_adapter(name: str) -> Adapter:
+    from . import quantstudio_xlsx
+
+    adapters = {quantstudio_xlsx.name: quantstudio_xlsx}
+    if name not in adapters:
+        raise ConfigError(f"adapter {name!r} is not available; available: {', '.join(adapters)}")
+    return adapters[name]
