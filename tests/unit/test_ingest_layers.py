@@ -388,12 +388,13 @@ def test_plan_control_cap_and_unknown_rule_keys(tmp_path, capsys):
         path.write_text(json.dumps(dict(plan, rules={**plan["rules"], **rules})))
         return run(["--quiet", "plan", "compile", str(path), "--out", str(tmp_path / out)])
 
-    for out, rules, cap in (("default", {"positive_cq_max": 39}, 39), ("given", {"control_cq_cap": 43}, 43)):
+    for out, rules, cap in (("default", {"positive_cq_max": 39}, 39), ("given", {"control_amplification_cq_max": 43}, 43)):
         assert compile_with(rules, out) == 0
         compiled = yaml.safe_load((tmp_path / out / "rules.yaml").read_text())
         assert compiled["qc"]["control_amplification_cq_max"] == cap
     assert compile_with({"low_level_cq_min": 37}, "typo") == 5
     assert "low_level_cq_min" in capsys.readouterr().err
+    assert compile_with({"control_cq_cap": 43}, "alias") == 5
 
 
 def test_failed_rerun_leaves_no_manifest_of_the_earlier_one(config, tmp_path):
@@ -409,3 +410,138 @@ def test_failed_rerun_leaves_no_manifest_of_the_earlier_one(config, tmp_path):
     assert run(["ingest", exp, "--out", str(tmp_path / "out")]) == 6
     manifest = json.loads((tmp_path / "out" / "run_manifest.json").read_text())
     assert len(manifest["inputs"]) == 2
+
+
+def _compile_plan(tmp_path, change, variant: str = "syn-generic") -> tuple[int, Path]:
+    plan = json.loads((find_fixture_dir() / "variants" / variant / "neutral_plan.json").read_text())
+    change(plan)
+    path = tmp_path / "plan.json"
+    path.write_text(json.dumps(plan))
+    return run(["--quiet", "plan", "compile", str(path), "--out", str(tmp_path / "compiled")]), tmp_path / "compiled"
+
+
+def _sample_wells(root: Path, plate: str) -> pd.DataFrame:
+    exp = load(root / "experiment.yaml")
+    row = next(p for p in exp.plates if p.plate_id == plate)
+    wells = compile_layout(exp.layouts[row.layout], row).frame
+    return wells[(wells.role == "sample") & (wells.target_id == exp.targets[0].target_id)]
+
+
+def test_plate_without_shape_inherits_the_layout_keys(tmp_path):
+    def change(plan):
+        del plan["plates"][0]["replicates"], plan["plates"][0]["slots"]
+        plan["layout"].update(sample_replicates_per_target=2, sample_slots_per_plate=5)
+        plan["plates"][1].update(replicates=2, slots=plan["plates"][1]["slots"][:5])
+
+    code, out = _compile_plan(tmp_path, change)
+    assert code == 0
+    wells = _sample_wells(out, pd.read_csv(out / "plates.csv").plate_id[0])
+    assert (wells.sample_id.nunique(), len(wells)) == (5, 10)
+
+
+def test_plate_override_is_warned(tmp_path, capsys):
+    code, out = _compile_plan(tmp_path, lambda p: p["plates"][1].update(replicates=2,
+                                                                       slots=p["plates"][1]["slots"][:4]))
+    assert code == 0
+    second = pd.read_csv(out / "plates.csv").plate_id[1]
+    err = capsys.readouterr().err
+    assert f"plate {second}: slots gives 4" in err and f"plate {second}: replicates gives 2" in err
+    assert len(_sample_wells(out, second)) == 8
+
+
+@pytest.mark.parametrize("change, message", [
+    (lambda p: p["plates"][0].update(replicates=0), "replicates"),
+    (lambda p: p["plates"][0].update(slots=[]), "slots"),
+    (lambda p: p["layout"].update(sample_slots_per_plate=0), "sample_slots_per_plate"),
+    (lambda p: p["plates"][0].update(replicates=9), "do not fit"),
+    (lambda p: p["plates"][0].update(slots=[f"extra{i}" for i in range(90)]), "90 slots x 1 replicates do not fit"),
+    (lambda p: p["layout"].update(sample_replicates_per_target=2), "sample_replicates_per_target: 2 is unused"),
+    (lambda p: (p["layout"].pop("sample_replicates_per_target"), p["plates"][0].pop("replicates")),
+     "needs replicates or layout"),
+    (lambda p: p["assays"][-1].pop("scope"), "needs a scope"),
+    (lambda p: p["assays"][-1].update(scop="per_well"), "scop"),
+    (lambda p: p["layout"].update(sample_replicate=2), "sample_replicate"),
+    (lambda p: p["standards"].update(replicate=2), "replicate"),
+    (lambda p: p.setdefault("design", {}).update(primry={}), "primry"),
+    (lambda p: p["plates"][0].update(replicate=2), "replicate"),
+    (lambda p: p["instrument_profile"].update(export_dialet="x"), "export_dialet"),
+    (lambda p: p["control_expectations"]["NTC"].update(analtye="undetermined"), "analtye"),
+    (lambda p: p["plates"][0].update({"class": "Validation"}), "plate_class"),
+])
+def test_plan_compile_rejects_what_it_would_ignore_or_miswrite(tmp_path, capsys, change, message):
+    code, out = _compile_plan(tmp_path, change)
+    assert code == 5 and not out.exists()
+    assert message in capsys.readouterr().err
+
+
+def test_amplify_le_max_without_ipc_cq_max_is_a_config_error(tmp_path, capsys):
+    def change(plan):
+        del plan["rules"]["ipc_cq_max"]
+        plan["control_expectations"]["NTC"]["analyte"] = "amplify_le_max"
+
+    assert _compile_plan(tmp_path, change, "syn-v1")[0] == 5
+    assert "needs rules.ipc_cq_max" in capsys.readouterr().err
+
+
+def test_compile_report_records_the_values_written(tmp_path):
+    def change(plan):
+        plan["standards"].update(copies=plan["standards"]["copies"][:3], levels=3)
+
+    code, out = _compile_plan(tmp_path, change, "syn-v1")
+    assert code == 0
+    values = {v["key"]: v for v in json.loads((out / "plan_compile_report.json").read_text())["values"]}
+    rules = yaml.safe_load((out / "rules.yaml").read_text())
+    assert (values["curve_min_levels"]["value"], values["curve_min_levels"]["source"]) == (3, "plan")
+    assert "ipc_matrix_control" not in values["required_checks"]["value"] + list(values["checks"]["value"])
+    for row in rules["expectations"]:
+        filled = values[f"expectation_rows.{row['role']}.{row['target_role']}"]["value"]
+        assert filled.items() <= row.items()
+
+
+def test_misspelled_assay_threshold_is_rejected(config, capsys):
+    _edit_yaml(_assay(config), lambda d: d["targets"][0].update(thresholds={"positive_cq_mx": 39, "provenance": "x"}))
+    assert run(["validate", str(config / "experiment.yaml")]) == 5
+    assert "positive_cq_mx" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("change, message", [
+    (lambda r: _edit_yaml(_assay(r), lambda d: d["targets"][0].update(threshold={})), "threshold"),
+    (lambda r: _edit_yaml(r / "experiment.yaml", lambda d: d["design"].update(assigment="x.csv")), "assigment"),
+    (lambda r: _edit_yaml(r / "rules.yaml", lambda d: d["expectations"][0].update(on_fial="review")), "on_fial"),
+])
+def test_misspelled_config_key_is_rejected(config, capsys, change, message):
+    change(config)
+    assert run(["validate", str(config / "experiment.yaml")]) == 5
+    assert message in capsys.readouterr().err
+
+
+def test_blank_wells_cell_falls_back_to_the_slot(config, tmp_path, capsys):
+    table = config / "assignment.csv"
+    exp = load(config / "experiment.yaml")
+    plate = next(p for p in exp.plates if p.plate_id == pd.read_csv(table).plate[0])
+    wells = compile_layout(exp.layouts[plate.layout], plate).frame
+    listed = ";".join(sorted(set(wells[(wells.role == "sample") & (wells.slot == 1)].well)))
+    _edit_csv(table, lambda f: f.assign(wells=[listed] + [""] * (len(f) - 1)))
+    assert run(["--quiet", "ingest", str(config / "experiment.yaml"), "--out", str(tmp_path / "out")]) == 0
+    _edit_csv(table, lambda f: f.assign(slot=["99"] * len(f)))
+    assert run(["validate", str(config / "experiment.yaml")]) == 5
+    assert "slot 99" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("kind", ["control", "standard", "calibrator"])
+def test_non_specimen_samples_need_no_wells(config, tmp_path, kind):
+    _edit_csv(config / "samples.csv", lambda f: pd.concat(
+        [f, pd.DataFrame([{"sample_id": "Pos_extra", "sample_kind": kind}])]))
+    assert run(["--quiet", "ingest", str(config / "experiment.yaml"), "--out", str(tmp_path / "out")]) == 0
+
+
+@pytest.mark.parametrize("break_config, code", [
+    (lambda r: (r / "rules.yaml").write_text("{}"), 5),
+    (lambda r: _edit_csv(r / "plates.csv", lambda f: pd.concat([f, f])), 3),
+])
+def test_config_load_failure_leaves_no_earlier_outputs(config, tmp_path, break_config, code):
+    args = ["--quiet", "ingest", str(config / "experiment.yaml"), "--out", str(tmp_path / "out")]
+    assert run(args) == 0
+    break_config(config)
+    assert run(args) == code
+    assert not list((tmp_path / "out").iterdir())

@@ -111,7 +111,10 @@ def _dispatch(args: argparse.Namespace, parser: argparse.ArgumentParser, argv: l
         from ..config.plan_compile import compile_plan
         from ..layout.generate import expand
 
-        report = compile_plan(Path(args.plan_file), Path(args.out), expand_layout=expand)
+        report, warnings = compile_plan(Path(args.plan_file), Path(args.out), expand_layout=expand)
+        for warning in warnings:
+            print(json.dumps({"level": "warning", "message": warning}) if args.log_json
+                  else f"{CLI_NAME}: warning: {warning}", file=sys.stderr)
         _say(args, f"wrote {len(report['files']) + 1} files to {args.out}")
     elif args.command == "ingest":
         from . import ingest

@@ -12,8 +12,6 @@ import pandas as pd
 import pytest
 import yaml
 
-from qpkg._unimplemented import NotImplementedInPhase
-
 from ._support import (
     Results,
     acceptance,
@@ -383,9 +381,24 @@ def test_T_META_metadata_agrees():
     assert view.license_files and all(path.is_file() for path in view.license_files)
 
 
-@acceptance("T-META", 5, needs="F9")
+@acceptance("T-META", 5, needs="F9", raises=AssertionError)
 def test_T_META_legacy_metadata_agrees():
-    raise NotImplementedInPhase(5, "agreement of CITATION.cff and nextflow.config with the package metadata")
+    from qpkg.testing import metadata_view
+
+    view = metadata_view()
+    root = Path(__file__).resolve().parents[2]
+    citation = yaml.safe_load((root / "CITATION.cff").read_text(encoding="utf-8"))
+    licence_title = view.license_files[0].read_text(encoding="utf-8").splitlines()[0]
+    documented = re.search(r"\*\*Version (\S+?)\.\*\*", (root / "README.md").read_text(encoding="utf-8"))
+    assert {
+        "CITATION.cff": (citation.get("version"), citation.get("license"), citation.get("repository-code")),
+        "LICENSE": licence_title.removesuffix(" License"),
+        "README.md": documented and documented[1],
+    } == {
+        "CITATION.cff": (view.package_version, view.identity_license, view.identity_repository),
+        "LICENSE": view.identity_license,
+        "README.md": view.package_version,
+    }
 
 
 # Builders for corrupted inputs. They describe the exact input each test needs; the Phase 1 builder adapts

@@ -3,6 +3,16 @@
   "plan_version": "neutral-0.2",
   "values": [
     {
+      "key": "block_row.A",
+      "value": 0,
+      "source": "default"
+    },
+    {
+      "key": "block_row.B",
+      "value": 0,
+      "source": "default"
+    },
+    {
       "key": "experiment_id",
       "value": "compiled-plan",
       "source": "default"
@@ -87,6 +97,11 @@
       "source": "default"
     },
     {
+      "key": "curve_min_levels",
+      "value": 5,
+      "source": "default"
+    },
+    {
       "key": "ipc_provenance",
       "value": "taken from the neutral plan",
       "source": "default"
@@ -161,11 +176,6 @@
       "source": "default"
     },
     {
-      "key": "curve_min_levels",
-      "value": 5,
-      "source": "default"
-    },
-    {
       "key": "standards_complete",
       "value": {
         "min_replicates_amplified": 1,
@@ -189,12 +199,118 @@
       "source": "default"
     },
     {
+      "key": "expectation_rows.ntc.analyte",
+      "value": {
+        "verdict_code": "FAIL_ntc_contamination",
+        "on_fail": "withhold",
+        "corrective_action": "Decontaminate, renew reagents and re-run the plate for this target."
+      },
+      "source": "default"
+    },
+    {
+      "key": "expectation_rows.ntc.internal_control",
+      "value": {
+        "verdict_code": "FAIL_ntc_contamination",
+        "on_fail": "review"
+      },
+      "source": "default"
+    },
+    {
+      "key": "expectation_rows.extraction_blank.analyte",
+      "value": {
+        "verdict_code": "FAIL_extraction_contamination",
+        "on_fail": "withhold",
+        "corrective_action": "Repeat the extraction batch and re-run."
+      },
+      "source": "default"
+    },
+    {
+      "key": "expectation_rows.extraction_blank.internal_control",
+      "value": {
+        "verdict_code": "FAIL_extraction_contamination",
+        "on_fail": "review"
+      },
+      "source": "default"
+    },
+    {
+      "key": "expectation_rows.standard.analyte",
+      "value": {
+        "verdict_code": "FAIL_standards_incomplete",
+        "on_fail": "withhold"
+      },
+      "source": "default"
+    },
+    {
+      "key": "expectation_rows.standard.internal_control",
+      "value": {
+        "verdict_code": "FAIL_unexpected_amplification",
+        "on_fail": "review"
+      },
+      "source": "default"
+    },
+    {
+      "key": "expectation_rows.positive.analyte",
+      "value": {
+        "verdict_code": "FAIL_positive_no_amplification",
+        "on_fail": "withhold",
+        "corrective_action": "Check the positive-control material and re-run."
+      },
+      "source": "default"
+    },
+    {
       "key": "positive_window",
       "value": {
         "center": "plate_median",
         "half_width_cq": 2.0
       },
       "source": "default"
+    },
+    {
+      "key": "expectation_rows.positive.internal_control",
+      "value": {
+        "verdict_code": "FAIL_unexpected_amplification",
+        "on_fail": "review"
+      },
+      "source": "default"
+    },
+    {
+      "key": "expectation_rows.negative_matrix.analyte",
+      "value": {
+        "verdict_code": "FAIL_host_cross_reactivity",
+        "on_fail": "withhold",
+        "corrective_action": "Investigate matrix cross-reactivity before re-running."
+      },
+      "source": "default"
+    },
+    {
+      "key": "expectation_rows.negative_matrix.internal_control",
+      "value": {
+        "verdict_code": "FAIL_ipc_matrix_control",
+        "on_fail": "review",
+        "corrective_action": "Replace the matrix-control material."
+      },
+      "source": "default"
+    },
+    {
+      "key": "expectation_rows.sample.analyte",
+      "value": {
+        "verdict_code": "INFO_sample",
+        "on_fail": "review"
+      },
+      "source": "default"
+    },
+    {
+      "key": "expectation_rows.sample.internal_control",
+      "value": {
+        "verdict_code": "INFO_sample_ipc",
+        "on_fail": "review"
+      },
+      "source": "default"
+    },
+    {
+      "key": "export_dialect",
+      "value": "quantstudio_xlsx_v1",
+      "source": "plan"
     }
   ],
   "files": [

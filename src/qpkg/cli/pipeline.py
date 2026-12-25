@@ -55,5 +55,8 @@ def ingest(exp: Experiment) -> Ingested:
     specimens: list[dict] = []
     if exp.assignment is not None and exp.samples is not None:
         key = exp.doc.get("design", {}).get("join_key", "sample_id")
-        specimens = reconcile_specimens(list(exp.samples[key]), exp.assignment, design.frame, id_rule)
+        listed = exp.samples
+        if "sample_kind" in listed.columns:
+            listed = listed[listed["sample_kind"].isin(["", "specimen"])]
+        specimens = reconcile_specimens(list(listed[key]), exp.assignment, design.frame, id_rule)
     return Ingested(validated, design, audit, specimens)

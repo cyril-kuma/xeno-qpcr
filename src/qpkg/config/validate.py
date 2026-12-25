@@ -138,7 +138,8 @@ def assignment(exp: Experiment) -> list[str]:
             out.append(f"assignment: unknown plate {plate} for sample {row['sample']}")
             continue
         layout = layouts[plate]
-        if layout is None or slot is None or slot != slot or row.get("wells"):
+        listed = row.get("wells")
+        if layout is None or slot is None or slot != slot or (isinstance(listed, str) and listed.strip()):
             continue
         slots = {e["slot"] for e in layout["wells"] if "slot" in e} | {s["slot"] for s in layout.get("slots", [])}
         if slot not in slots:

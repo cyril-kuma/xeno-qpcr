@@ -28,7 +28,9 @@ class _Values:
         self.defaults, self.seen = defaults, []
 
     def record(self, key: str, value: Any, source: str) -> Any:
-        self.seen.append({"key": key, "value": value, "source": source})
+        entry = {"key": key, "value": value, "source": source}
+        if entry not in self.seen:
+            self.seen.append(entry)
         return value
 
     def default(self, key: str) -> Any:
@@ -40,10 +42,9 @@ class _Values:
         return self.record(key, section[key], "plan") if key in section else self.default(key)
 
     def control_cap(self, given: dict) -> float:
-        for key in ("control_amplification_cq_max", "control_cq_cap"):
-            if key in given:
-                return self.record("control_amplification_cq_max", given[key], "plan")
-        return self.record("control_amplification_cq_max", given["positive_cq_max"], "default")   # design 2.6
+        source = "plan" if "control_amplification_cq_max" in given else "default"
+        cap = given.get("control_amplification_cq_max", given["positive_cq_max"])   # design 2.6
+        return self.record("control_amplification_cq_max", cap, source)
 
 
 def _dialect_adapter(dialect: str) -> str:
@@ -60,10 +61,13 @@ def _expectations(plan: dict, defaults: dict, values: _Values, roles: set[str]) 
             meta = defaults["expectation_rows"].get(role, {}).get(kind)
             if meta is None:
                 raise ConfigError(f"plan control_expectations: no rule for role {plan_role!r} x {kind!r}")
+            values.record(f"expectation_rows.{role}.{kind}", meta, "default")
             row: dict[str, Any] = {"role": role, "target_role": kind, "outcome": outcome, **meta}
             if outcome == "amplify_le_max_else_invalid_if_analyte_negative":
                 row["outcome"] = "any"      # the sample IPC rule of rules.ipc applies instead
             elif outcome == "amplify_le_max":
+                if "ipc_cq_max" not in plan["rules"]:
+                    raise ConfigError(f"plan control_expectations: {outcome} of {plan_role!r} needs rules.ipc_cq_max")
                 row["max_cq"] = plan["rules"]["ipc_cq_max"]
             elif role == "positive" and outcome == "amplify":
                 row.update(outcome="within_window", window=values.default("positive_window"))
@@ -74,11 +78,14 @@ def _expectations(plan: dict, defaults: dict, values: _Values, roles: set[str]) 
 def _rules(plan: dict, values: _Values, ipc_scope: str, kinds: set[str]) -> dict:
     defaults, given = values.defaults, plan["rules"]
     has_ipc = "internal_control" in kinds
-    required = values.default("required_checks")
-    checks = dict(values.default("checks"))
+    required, checks = defaults["required_checks"], dict(defaults["checks"])
     if not has_ipc:
         required = [c for c in required if c != "ipc_matrix_control"]
         checks.pop("ipc_matrix_control", None)
+    values.record("required_checks", required, "default")
+    values.record("checks", checks, "default")
+    levels, n_levels = defaults["curve_min_levels"], len(plan["standards"]["copies"])
+    min_levels = values.record("curve_min_levels", min(levels, n_levels), "default" if levels <= n_levels else "plan")
     ipc: dict[str, Any] = {"scope": ipc_scope}
     if has_ipc:
         if "ipc_cq_max" not in given:
@@ -100,7 +107,7 @@ def _rules(plan: dict, values: _Values, ipc_scope: str, kinds: set[str]) -> dict
             "required_checks": required,
             "curve_fit": {"r2_min": given["r2_min"], "slope_range": given["slope_range"],
                           "efficiency_pct_range": given["efficiency_range_pct"],
-                          "min_levels": min(values.default("curve_min_levels"), len(plan["standards"]["copies"]))},
+                          "min_levels": min_levels},
             "standards_complete": values.default("standards_complete"),
             "replicate_dispersion": {"max_std_replicate_range_cq": values.get("max_std_replicate_range_cq", given)},
             "control_amplification_cq_max": values.control_cap(given),
@@ -111,7 +118,28 @@ def _rules(plan: dict, values: _Values, ipc_scope: str, kinds: set[str]) -> dict
     }
 
 
-def _layout(plan: dict, layout_id: str, slots: int, replicates: int) -> dict:
+def _plate_shapes(plan: dict) -> tuple[list[tuple[int, int]], list[str]]:
+    """(sample slots, replicates) of each plate, the layout keys being the defaults; and the override warnings."""
+    columns, problems, warnings = [], [], []
+    for key, field, size in (("sample_slots_per_plate", "slots", len),
+                             ("sample_replicates_per_target", "replicates", int)):
+        default = plan["layout"].get(key)
+        own = [size(p[field]) if field in p else None for p in plan["plates"]]
+        if default is None:
+            problems += [f"plan plate {p['plate_id']}: needs {field} or layout.{key}"
+                         for p, value in zip(plan["plates"], own, strict=True) if value is None]
+        elif all(value is not None and value != default for value in own):
+            problems.append(f"plan layout.{key}: {default} is unused because every plate overrides it")
+        else:
+            warnings += [f"plan plate {p['plate_id']}: {field} gives {value}, overriding layout.{key} = {default}"
+                         for p, value in zip(plan["plates"], own, strict=True) if value not in (None, default)]
+        columns.append([default if value is None else value for value in own])
+    if problems:
+        raise ConfigError(problems)
+    return list(zip(*columns, strict=True)), warnings
+
+
+def _layout(plan: dict, values: _Values, layout_id: str, slots: int, replicates: int) -> dict:
     profile = plan["instrument_profile"]
     blocks = [a for a in plan["assays"] if a.get("block_col") is not None]
     if not blocks:
@@ -127,7 +155,9 @@ def _layout(plan: dict, layout_id: str, slots: int, replicates: int) -> dict:
             companions.setdefault(partner, []).append(assay["id"])
     targets = []
     for assay in blocks:
-        entry = {"target_id": assay["id"], "row": assay.get("block_row", 0), "col": assay["block_col"]}
+        row = values.record(f"block_row.{assay['id']}", assay.get("block_row", values.defaults["block_row"]),
+                            "plan" if "block_row" in assay else "default")
+        entry = {"target_id": assay["id"], "row": row, "col": assay["block_col"]}
         if assay["id"] in companions:
             entry["companions"] = companions[assay["id"]]
         targets.append(entry)
@@ -146,7 +176,7 @@ def _assignment(plan: dict) -> list[dict]:
     primary = plan.get("design", {}).get("primary", {})
     on: dict[str, list[str]] = {}
     for plate in plan["plates"]:
-        for sample in plate["slots"]:
+        for sample in plate.get("slots", []):
             on.setdefault(sample, []).append(plate["plate_id"])
     ambiguous = sorted(s for s, plates in on.items() if len(plates) > 1 and primary.get(s) not in plates)
     if ambiguous:
@@ -154,7 +184,7 @@ def _assignment(plan: dict) -> list[dict]:
                            for s in ambiguous])
     rows = []
     for plate in plan["plates"]:
-        for slot, sample in enumerate(plate["slots"], start=1):
+        for slot, sample in enumerate(plate.get("slots", []), start=1):
             main = primary.get(sample, plate["plate_id"])
             is_primary = main == plate["plate_id"]
             rows.append({"sample": sample, "plate": plate["plate_id"], "slot": slot,
@@ -175,8 +205,8 @@ def _write_csv(path: Path, columns: list[str], rows: list[dict]) -> None:
         writer.writerows(rows)
 
 
-def compile_plan(plan_path: Path, out_dir: Path, *, expand_layout: Callable) -> dict:
-    """Write the config set of a neutral plan into `out_dir`; returns the compile report.
+def compile_plan(plan_path: Path, out_dir: Path, *, expand_layout: Callable) -> tuple[dict, list[str]]:
+    """Write the config set of a neutral plan into `out_dir`; returns the compile report and the warnings.
 
     `expand_layout` is `layout.generate.expand`, passed in because `config` sits below `layout`.
     """
@@ -193,7 +223,11 @@ def compile_plan(plan_path: Path, out_dir: Path, *, expand_layout: Callable) -> 
     out = Path(out_dir)
     profile = plan["instrument_profile"]
     kinds = {a["role"] for a in plan["assays"]}
-    scopes = {a["scope"] for a in plan["assays"] if a["role"] == "internal_control" and a.get("scope")}
+    internal = [a for a in plan["assays"] if a["role"] == "internal_control"]
+    unscoped = [f"plan assay {a['id']}: an internal control needs a scope" for a in internal if "scope" not in a]
+    if unscoped:
+        raise ConfigError(unscoped)
+    scopes = {a["scope"] for a in internal}
     if len(scopes) > 1:
         raise ConfigError("plan assays: internal controls declare different scopes")
     ipc_scope = scopes.pop() if scopes else "none"
@@ -212,11 +246,15 @@ def compile_plan(plan_path: Path, out_dir: Path, *, expand_layout: Callable) -> 
             target["standards"] = standards
         targets.append(target)
 
-    shapes = [(len(p["slots"]), p["replicates"]) for p in plan["plates"]]
+    shapes, warnings = _plate_shapes(plan)
     ids = {shape: f"blocks_{shape[0]}x{shape[1]}" for shape in shapes}
     layouts = {}
     for shape, layout_id in ids.items():
-        layout = expand_layout(_layout(plan, layout_id, *shape))
+        try:
+            layout = expand_layout(_layout(plan, values, layout_id, *shape))
+        except ConfigError as exc:
+            using = ", ".join(p["plate_id"] for p, own in zip(plan["plates"], shapes, strict=True) if own == shape)
+            raise ConfigError([f"plan plate(s) {using}: {v}" for v in exc.violations]) from exc
         # explicit wells are the authority from here on; a user edits them, not generator parameters
         layouts[f"layouts/{layout_id}.yaml"] = {k: v for k, v in layout.items() if k != "generator"}
 
@@ -236,28 +274,21 @@ def compile_plan(plan_path: Path, out_dir: Path, *, expand_layout: Callable) -> 
     }
     rules = _rules(plan, values, ipc_scope, kinds)
     assignment = _assignment(plan)
-    adapter = _dialect_adapter(profile.get("export_dialect", "quantstudio_xlsx_v1"))
-    plates = [{"plate_id": p["plate_id"], "plate_class": p["class"], "layout": ids[len(p["slots"]), p["replicates"]],
-               "source_file": p["file"], "adapter": adapter} for p in plan["plates"]]
+    adapter = _dialect_adapter(values.get("export_dialect", profile))
+    plates = [{"plate_id": p["plate_id"], "plate_class": p["class"], "layout": ids[shape],
+               "source_file": p["file"], "adapter": adapter} for p, shape in zip(plan["plates"], shapes, strict=True)]
+    samples = [{"sample_id": s, "sample_kind": "specimen"} for s in sorted({row["sample"] for row in assignment})]
+    written_rows = [*(("layout", doc, ref) for ref, doc in layouts.items()),
+                    *(("plate", row, f"plates.csv plate {row['plate_id']}") for row in plates),
+                    *(("sample", row, "samples.csv") for row in samples),
+                    *(("assignment", row, "assignment.csv") for row in assignment)]
     for schema, instance, where in (("experiment", experiment, "experiment.yaml"), ("rules", rules, "rules.yaml"),
                                     ("instrument", instrument, instrument_ref),
-                                    ("assay", {"assay_id": "assay", "targets": targets}, "assays/assay.yaml")):
+                                    ("assay", {"assay_id": "assay", "targets": targets}, "assays/assay.yaml"),
+                                    *written_rows):
         errors += schema_errors(schema, instance, where)
     if errors:
         raise ConfigError(errors)
-
-    out.mkdir(parents=True, exist_ok=True)
-    _write_yaml(out / "experiment.yaml", experiment)
-    _write_yaml(out / instrument_ref, instrument)
-    _write_yaml(out / "assays/assay.yaml", {"assay_id": "assay", "targets": targets})
-    for ref, layout in layouts.items():
-        _write_yaml(out / ref, layout)
-    _write_yaml(out / "rules.yaml", rules)
-    _write_csv(out / "plates.csv", PLATE_COLUMNS, plates)
-    samples = sorted({row["sample"] for row in assignment})
-    _write_csv(out / "samples.csv", ["sample_id", "sample_kind"],
-               [{"sample_id": s, "sample_kind": "specimen"} for s in samples])
-    _write_csv(out / "assignment.csv", ASSIGNMENT_COLUMNS, assignment)
     report = {
         "plan_sha256": hashlib.sha256(raw).hexdigest(),
         "plan_version": plan["plan_version"],
@@ -268,5 +299,16 @@ def compile_plan(plan_path: Path, out_dir: Path, *, expand_layout: Callable) -> 
     problems = schema_errors("plan_compile_report", report)
     if problems:
         raise ConfigError(problems)
+
+    out.mkdir(parents=True, exist_ok=True)
+    _write_yaml(out / "experiment.yaml", experiment)
+    _write_yaml(out / instrument_ref, instrument)
+    _write_yaml(out / "assays/assay.yaml", {"assay_id": "assay", "targets": targets})
+    for ref, layout in layouts.items():
+        _write_yaml(out / ref, layout)
+    _write_yaml(out / "rules.yaml", rules)
+    _write_csv(out / "plates.csv", PLATE_COLUMNS, plates)
+    _write_csv(out / "samples.csv", ["sample_id", "sample_kind"], samples)
+    _write_csv(out / "assignment.csv", ASSIGNMENT_COLUMNS, assignment)
     (out / "plan_compile_report.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
-    return report
+    return report, warnings

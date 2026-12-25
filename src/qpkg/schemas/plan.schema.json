@@ -23,6 +23,51 @@
     },
     "instrument_profile": {
       "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "plate_rows": {
+          "type": "integer",
+          "enum": [
+            8,
+            16
+          ]
+        },
+        "plate_cols": {
+          "type": "integer",
+          "enum": [
+            12,
+            24
+          ]
+        },
+        "dyes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "passive_reference": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "n_cycles": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "export_dialect": {
+          "type": "string"
+        },
+        "calibration_prerequisites": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
       "required": [
         "id",
         "plate_rows",
@@ -41,6 +86,7 @@
           "chemistry",
           "role"
         ],
+        "additionalProperties": false,
         "properties": {
           "id": {
             "$ref": "#/$defs/id"
@@ -93,7 +139,26 @@
       "required": [
         "copies",
         "replicates"
-      ]
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "levels": {
+          "type": "integer"
+        },
+        "copies": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          }
+        },
+        "replicates": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "dilution_factor": {
+          "type": "number"
+        }
+      }
     },
     "layout": {
       "type": "object",
@@ -101,6 +166,7 @@
         "kind",
         "controls_per_target"
       ],
+      "additionalProperties": false,
       "properties": {
         "kind": {
           "enum": [
@@ -108,11 +174,39 @@
             "target_rows",
             "multiplex_wells"
           ]
+        },
+        "controls_per_target": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "integer"
+          }
+        },
+        "sample_slots_per_plate": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "sample_replicates_per_target": {
+          "type": "integer",
+          "minimum": 1
         }
       }
     },
     "control_expectations": {
-      "type": "object"
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": {
+          "type": "string"
+        },
+        "propertyNames": {
+          "enum": [
+            "analyte",
+            "internal_control",
+            "reference",
+            "calibrator"
+          ]
+        }
+      }
     },
     "rules": {
       "type": "object",
@@ -161,9 +255,6 @@
         },
         "control_amplification_cq_max": {
           "type": "number"
-        },
-        "control_cq_cap": {
-          "type": "number"
         }
       }
     },
@@ -174,10 +265,9 @@
         "required": [
           "plate_id",
           "class",
-          "file",
-          "replicates",
-          "slots"
+          "file"
         ],
+        "additionalProperties": false,
         "properties": {
           "plate_id": {
             "$ref": "#/$defs/id"
@@ -195,8 +285,10 @@
           "slots": {
             "type": "array",
             "items": {
-              "type": "string"
-            }
+              "type": "string",
+              "minLength": 1
+            },
+            "minItems": 1
           }
         }
       },
@@ -210,6 +302,7 @@
     },
     "design": {
       "type": "object",
+      "additionalProperties": false,
       "properties": {
         "seed": {
           "type": [

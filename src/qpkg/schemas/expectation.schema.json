@@ -8,6 +8,7 @@
     "outcome",
     "verdict_code"
   ],
+  "additionalProperties": false,
   "properties": {
     "role": {
       "type": "string"

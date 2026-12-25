@@ -81,7 +81,7 @@ def _verdict(plate, target, check, status, on_fail, reason="", wells=(), detail=
 
 
 def _control_cap(rules):
-    return rules.get("control_cq_cap", rules["positive_cq_max"])
+    return rules.get("control_amplification_cq_max", rules["positive_cq_max"])
 
 
 def _control_check(df, plate, target, role, check, code, rules, verdicts, on_fail="withhold"):

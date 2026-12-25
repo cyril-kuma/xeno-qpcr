@@ -22,12 +22,12 @@ def _frame(name: str, rows: list[dict]) -> pd.DataFrame:
 
 
 def run(experiment: Path, out: Path, argv: Sequence[str]) -> list[Path]:
-    exp = load(experiment)
-    manifest = start_run(argv, exp)
-    out.mkdir(parents=True, exist_ok=True)
     # a re-used directory must not keep tables or a manifest of an earlier run
     for stale in [MANIFEST_NAME, *(f"{name}.csv" for name in OUTPUTS)]:
         (out / stale).unlink(missing_ok=True)
+    exp = load(experiment)
+    manifest = start_run(argv, exp)
+    out.mkdir(parents=True, exist_ok=True)
     for plate in exp.plates:                      # registered first, so an aborted run still names its inputs
         if exp.source_path(plate).is_file():
             manifest.add_input(exp.source_path(plate), "plate", plate.adapter)

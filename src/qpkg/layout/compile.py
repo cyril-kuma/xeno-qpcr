@@ -20,9 +20,9 @@ def assigned_wells(layout: dict[str, Any], assignment: pd.DataFrame, plate_id: s
     out: dict[str, str] = {}
     problems = []
     for row in mine.to_dict("records"):
-        sample, slot, listed = row["sample"], row.get("slot"), row.get("wells") or ""
-        if listed:
-            wells = [w for w in str(listed).replace(",", ";").split(";") if w]
+        sample, slot, listed = row["sample"], row.get("slot"), row.get("wells")
+        if isinstance(listed, str) and listed.strip():
+            wells = [w for w in listed.replace(",", ";").split(";") if w]
         elif slot is not None and not pd.isna(slot):
             if int(slot) not in slots:
                 problems.append(f"plate {plate_id}: slot {int(slot)} of sample {sample} is out of range for layout "

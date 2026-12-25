@@ -72,9 +72,13 @@ includes one case that reads the tracked legacy sample sheet (`tests/test_sample
 
 The design document is not edited; these are recorded for its next revision.
 
-- **T-META covers this package's own metadata only** (`pyproject.toml`, `_identity`, the installed version and the
-  referenced licence file). `CITATION.cff` and `nextflow.config` describe the legacy workflow, are frozen, and
-  disagree with the placeholders; agreement with them is a separate xfail until F9 is resolved.
+- **T-META is narrower than design 8.5 until F9 is decided.** The Phase 1 test covers this package's own metadata
+  only (`pyproject.toml`, `_identity`, the installed version and the referenced licence file). The rest of 8.5
+  (version, licence, repository URL and citation agreeing with `CITATION.cff`, `LICENSE` and the docs) is carried by
+  the Phase 5 stub `test_T_META_legacy_metadata_agrees`, a strict xfail that fails today because they disagree.
+- `plan.layout.sample_slots_per_plate` and `sample_replicates_per_target` are per-plate defaults. A plate that omits
+  `slots` or `replicates` inherits them; a different explicit value overrides with a warning. A layout key is "unused",
+  and an error, when every plate gives a different value; a plate repeating the default does not override it.
 - Experiment `design` gains `join_key`, `id_rule` and `seed` (the tests of 8.4/8.5 need them; 2.1 lists none).
 - A status of amplified without a Cq, and a Cq without a status, are not in the 2.5 table; both are `undetermined`
   with the reason recorded.

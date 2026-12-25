@@ -71,6 +71,7 @@ def _experiment() -> dict[str, Any]:
             "overrides": _STR,
             "design": {
                 "type": "object",
+                "additionalProperties": False,
                 "properties": {"assignment": _STR, "group_by": _STRS, "join_key": _STR, "id_rule": _STR,
                                "seed": _NULLABLE_INT},
             },
@@ -124,6 +125,7 @@ def _assay() -> dict[str, Any]:
     target = {
         "type": "object",
         "required": ["target_id", "reporter", "chemistry", "target_role"],
+        "additionalProperties": False,
         "properties": {
             "target_id": _ID,
             "reporter": _STR,
@@ -134,6 +136,7 @@ def _assay() -> dict[str, Any]:
             "shared_oligo_group": _NULLABLE_STR,
             "thresholds": {
                 "type": "object",
+                "additionalProperties": False,
                 "properties": {
                     "positive_cq_max": _NUM,
                     "low_level_cq_min_exclusive": _NUM,
@@ -208,7 +211,7 @@ def _expectation() -> dict[str, Any]:
         "on_fail": {"enum": ["withhold", "review"]},
         "withholds": {"type": "array", "items": {"enum": ["this_target", "dependents", "plate"]}},
         "corrective_action": _STR,
-    })
+    }, additional=False)
 
 
 def _sample() -> dict[str, Any]:
@@ -457,30 +460,42 @@ def _plan() -> dict[str, Any]:
     assay = {
         "type": "object",
         "required": ["id", "reporter", "chemistry", "role"],
+        "additionalProperties": False,
         "properties": {"id": _ID, "reporter": _STR, "chemistry": _STR,
                        "role": {"enum": ["analyte", "internal_control", "reference", "calibrator"]},
                        "block_col": _INT, "block_row": _INT, "shared_oligo_group": _NULLABLE_STR,
                        "multiplexed_with": _NULLABLE_STR, "scope": {"enum": ["per_well", "per_sample", "per_plate"]}},
     }
+    positive = {"type": "integer", "minimum": 1}
     plate = {
         "type": "object",
-        "required": ["plate_id", "class", "file", "replicates", "slots"],
-        "properties": {"plate_id": _ID, "class": _STR, "file": _STR,
-                       "replicates": {"type": "integer", "minimum": 1}, "slots": _STRS},
+        "required": ["plate_id", "class", "file"],
+        "additionalProperties": False,
+        "properties": {"plate_id": _ID, "class": _STR, "file": _STR, "replicates": positive,
+                       "slots": {"type": "array", "items": {"type": "string", "minLength": 1}, "minItems": 1}},
     }
+    instrument = dict(_instrument()["properties"])
+    instrument = {"id": instrument.pop("instrument_id"), **instrument}
     pair = {"type": "array", "items": _NUM, "minItems": 2, "maxItems": 2}
     return _schema("plan",
         ["plan_version", "instrument_profile", "assays", "standards", "layout", "control_expectations", "rules",
          "plates"],
         {
             "plan_version": {"enum": ["neutral-0.1", "neutral-0.2"]},
-            "instrument_profile": {"type": "object",
+            "instrument_profile": {"type": "object", "additionalProperties": False, "properties": instrument,
                                    "required": ["id", "plate_rows", "plate_cols", "dyes", "n_cycles"]},
             "assays": {"type": "array", "items": assay, "minItems": 1},
-            "standards": {"type": "object", "required": ["copies", "replicates"]},
-            "layout": {"type": "object", "required": ["kind", "controls_per_target"],
-                       "properties": {"kind": {"enum": ["target_blocks", "target_rows", "multiplex_wells"]}}},
-            "control_expectations": {"type": "object"},
+            "standards": {"type": "object", "required": ["copies", "replicates"], "additionalProperties": False,
+                          "properties": {"levels": _INT, "copies": {"type": "array", "items": _NUM},
+                                         "replicates": positive, "dilution_factor": _NUM}},
+            "layout": {"type": "object", "required": ["kind", "controls_per_target"], "additionalProperties": False,
+                       "properties": {"kind": {"enum": ["target_blocks", "target_rows", "multiplex_wells"]},
+                                      "controls_per_target": {"type": "object", "additionalProperties": _INT},
+                                      "sample_slots_per_plate": positive,
+                                      "sample_replicates_per_target": positive}},
+            "control_expectations": {"type": "object", "additionalProperties": {
+                "type": "object", "additionalProperties": _STR,
+                "propertyNames": assay["properties"]["role"]}},
             "rules": {
                 "type": "object",
                 "required": ["positive_cq_max", "r2_min", "slope_range", "efficiency_range_pct",
@@ -493,13 +508,13 @@ def _plan() -> dict[str, Any]:
                     # added by neutral-0.2
                     "low_level_cq_min_exclusive": _NUM, "max_std_replicate_range_cq": _NUM,
                     "control_amplification_cq_max": _NUM,
-                    "control_cq_cap": _NUM,     # the fixture plans' name for control_amplification_cq_max
                 },
             },
             "plates": {"type": "array", "items": plate, "minItems": 1},
             "claim": {"type": "object"},
             "replicate_policy": {"type": "object"},
-            "design": {"type": "object", "properties": {"seed": _NULLABLE_INT, "primary": {"type": "object"}}},
+            "design": {"type": "object", "additionalProperties": False,
+                       "properties": {"seed": _NULLABLE_INT, "primary": {"type": "object"}}},
             "_label": _STR,
             "synthetic_model": {"type": "object"},      # read by the fixture generator only (5.3)
         }, additional=False)

@@ -35,10 +35,11 @@ VARIANTS = REPO / "fixtures" / "synthetic" / "variants"
 LATER_ARTIFACTS = {"report.md": 3, "figure_data.csv": 3}
 
 
-def acceptance(test_id: str, phase: int, *, needs: str = "") -> Callable:
+def acceptance(test_id: str, phase: int, *, needs: str = "",
+               raises: type[Exception] = NotImplementedError) -> Callable:
     """Mark a test as the executable form of design test id `test_id`, converted in `phase`."""
     def deco(fn):
-        fn = pytest.mark.xfail(strict=True, raises=NotImplementedError,
+        fn = pytest.mark.xfail(strict=True, raises=raises,
                                reason=f"{test_id}: converted to a passing test in Phase {phase}"
                                        + (f" (needs {needs})" if needs else ""))(fn)
         fn = pytest.mark.phase(phase)(fn)
