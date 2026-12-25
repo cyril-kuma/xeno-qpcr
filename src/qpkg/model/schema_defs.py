@@ -436,7 +436,8 @@ def _layout() -> dict[str, Any]:
             "slot": _INT,
         },
     }
-    counts = {"type": "object", "additionalProperties": _INT}
+    count = {"type": "integer", "minimum": 0}
+    counts = {"type": "object", "additionalProperties": count}
     block = {
         "type": "object",
         "required": ["target_id"],
@@ -446,9 +447,9 @@ def _layout() -> dict[str, Any]:
     params = {
         "type": "object",
         "additionalProperties": False,
-        "properties": {"targets": {"type": "array", "items": block}, "block_width": _INT, "sample_slots": _INT,
+        "properties": {"targets": {"type": "array", "items": block}, "block_width": count, "sample_slots": count,
                        "replicates": {"type": "integer", "minimum": 1},
-                       "standards": {"type": "array", "items": _NUM}, "standard_replicates": _INT,
+                       "standards": {"type": "array", "items": _NUM}, "standard_replicates": count,
                        "controls": counts},
     }
     return _schema("layout", ["layout_id", "rows", "cols", "wells"], {

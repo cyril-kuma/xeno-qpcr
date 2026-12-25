@@ -152,7 +152,7 @@ def _check_samples(loader: _Loader, ref: str, frame: pd.DataFrame, join_key: str
         for i, value in enumerate(frame[column] if column in frame.columns else [], start=1):
             try:
                 if value not in (None, ""):
-                    _TYPES[kind](str(value), spec.get("date_format", "%Y-%m-%d"))
+                    _TYPES[kind](str(value), spec.get("date_format") or "%Y-%m-%d")
             except ValueError:
                 loader.problems.append(f"{ref} row {i}: {column}={value!r} is not a {kind}")
 
@@ -180,7 +180,7 @@ def load_experiment(path: Path, *, expand_layout: Callable | None = None, check_
     local_path = loader.root / LOCAL_FILE
     try:
         local = (yaml.safe_load(local_path.read_text(encoding="utf-8")) or {}) if local_path.is_file() else {}
-    except yaml.YAMLError as exc:
+    except (yaml.YAMLError, UnicodeDecodeError) as exc:
         raise ConfigError(f"{LOCAL_FILE}: not valid YAML: {exc}") from exc
     if not isinstance(local, dict) or not isinstance(local.get("data_root", "."), str):
         raise ConfigError(f"{LOCAL_FILE}: must be a mapping with a text data_root")

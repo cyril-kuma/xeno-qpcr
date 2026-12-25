@@ -659,3 +659,62 @@ def test_specimens_are_reconciled_against_the_assignment_without_a_sample_list(c
     rows = read_table("specimen_reconciliation", tmp_path / "out" / "specimen_reconciliation.csv")
     assert set(rows.sample_id) == set(pd.read_csv(config / "assignment.csv")["sample"])
     assert set(rows.status) == {"matched"}
+
+
+def test_header_only_assignment_is_a_mismatch_not_a_crash(config, tmp_path):
+    _edit_csv(config / "assignment.csv", lambda f: f.iloc[0:0])
+    exp = str(config / "experiment.yaml")
+    assert run(["--quiet", "validate", exp]) == 0
+    assert run(["--quiet", "ingest", exp, "--out", str(tmp_path / "out")]) == 6
+
+
+def test_plan_with_no_named_samples_compiles(tmp_path):
+    def change(plan):
+        plan.get("design", {}).pop("primary", None)
+        for plate in plan["plates"]:
+            del plate["slots"]
+
+    code, out = _compile_plan(tmp_path, change)
+    assert code == 0
+    assert pd.read_csv(out / "assignment.csv").empty
+
+
+def _bytes_local(root):
+    (root / "config.local.yaml").write_bytes(b"data_root: \xff\n")
+
+
+@pytest.mark.parametrize("change, message", [
+    (_bytes_local, "config.local.yaml: not valid YAML"),
+    (_spec("types: {sample_id: date}\ndate_format:\n"), "is not a date"),
+    (_generator({"targets": [{"target_id": "A"}], "block_width": 4, "standard_replicates": -1}),
+     "standard_replicates"),
+    (_generator({"targets": [{"target_id": "A"}], "block_width": 4, "sample_slots": -1}), "sample_slots"),
+    (_generator({"targets": [{"target_id": "A"}], "block_width": 4, "controls": {"ntc": -1}}), "controls/ntc"),
+    (_generator({"targets": [{"target_id": "A"}], "block_width": -1}), "block_width"),
+])
+def test_validate_exits_cleanly_on_malformed_values(config, capsys, change, message):
+    change(config)
+    assert run(["validate", str(config / "experiment.yaml")]) == 5
+    assert message in capsys.readouterr().err
+
+
+def _collide_listed(root):
+    _edit_csv(root / "samples.csv", lambda f: pd.concat(
+        [f, pd.DataFrame([{"sample_id": f.sample_id[0].replace("_", ""), "sample_kind": "control"}])]))
+
+
+def _collide_assigned(root):
+    _edit_csv(root / "assignment.csv",
+              lambda f: f.assign(sample=[f["sample"][0], f["sample"][0].replace("_", ""), *f["sample"][2:]]))
+
+
+def _collide_with_control(root):
+    _edit_csv(root / "assignment.csv", lambda f: f.assign(sample=["ntc-a", *f["sample"][1:]]))
+
+
+@pytest.mark.parametrize("change", [_collide_listed, _collide_assigned, _collide_with_control])
+def test_validate_reports_ids_that_collide_under_the_id_rule(config, capsys, change):
+    _edit_yaml(config / "experiment.yaml", lambda d: d["design"].update(id_rule="strip_separators"))
+    change(config)
+    assert run(["validate", str(config / "experiment.yaml")]) == 5
+    assert "ids collide" in capsys.readouterr().err

@@ -77,10 +77,12 @@
               }
             },
             "block_width": {
-              "type": "integer"
+              "type": "integer",
+              "minimum": 0
             },
             "sample_slots": {
-              "type": "integer"
+              "type": "integer",
+              "minimum": 0
             },
             "replicates": {
               "type": "integer",
@@ -93,12 +95,14 @@
               }
             },
             "standard_replicates": {
-              "type": "integer"
+              "type": "integer",
+              "minimum": 0
             },
             "controls": {
               "type": "object",
               "additionalProperties": {
-                "type": "integer"
+                "type": "integer",
+                "minimum": 0
               }
             }
           }
@@ -181,7 +185,8 @@
       "additionalProperties": {
         "type": "object",
         "additionalProperties": {
-          "type": "integer"
+          "type": "integer",
+          "minimum": 0
         }
       }
     }

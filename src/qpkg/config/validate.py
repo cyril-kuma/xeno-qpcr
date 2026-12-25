@@ -6,7 +6,8 @@ import re
 from collections import Counter
 from collections.abc import Callable
 
-from ..model.ids import RULES
+from ..model.errors import ConfigError
+from ..model.ids import RULES, normalise
 from ..model.states import CHECK_IDS
 from ..model.types import Experiment
 
@@ -143,8 +144,23 @@ def assignment(exp: Experiment) -> list[str]:
 
 
 def id_rule(exp: Experiment) -> list[str]:
-    rule = exp.doc.get("design", {}).get("id_rule", "exact")
-    return [] if rule in RULES else [f"design.id_rule: unknown id rule {rule!r}; known: {', '.join(RULES)}"]
+    design = exp.doc.get("design", {})
+    rule = design.get("id_rule", "exact")
+    if rule not in RULES:
+        return [f"design.id_rule: unknown id rule {rule!r}; known: {', '.join(RULES)}"]
+    key = design.get("join_key", "sample_id")
+    listed = list(exp.samples[key]) if exp.samples is not None and key in exp.samples.columns else []
+    designed = [e["sample_id"] for p in exp.plates for e in exp.layouts.get(p.layout, {}).get("wells", [])
+                if e["sample_id"]]
+    if exp.assignment is not None and "sample" in exp.assignment.columns:
+        designed += list(exp.assignment["sample"])
+    out = []
+    for source, ids in (("sample list", listed), ("layouts and assignment", designed)):
+        try:
+            normalise(ids, rule)
+        except ConfigError as exc:
+            out += [f"{source}: {v}" for v in exc.violations]
+    return out
 
 
 def overrides(exp: Experiment) -> list[str]:

@@ -30,7 +30,7 @@ def _assigned_wells(exp: Experiment) -> list[str]:
     if frame is None or not {"sample", "plate"} <= set(frame.columns):
         return []
     if "slot" in frame.columns:
-        frame = frame[~frame["slot"].map(lambda s: isinstance(s, str))]     # the row schema reports these
+        frame = frame[~frame["slot"].map(lambda s: isinstance(s, str)).astype(bool)]     # the row schema reports these
     out = []
     for plate in exp.plates:
         layout = exp.layouts.get(plate.layout)
