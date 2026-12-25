@@ -33,7 +33,7 @@ or specimen mismatch writes the reconciliation table and the manifest, no observ
 The plan states the assay's acceptance values and consequences, or names the shipped profile
 `"profile": "starter"` (`src/qpkg/config/profile_starter.yaml`: example values, to be confirmed per assay); a key
 the plan states wins. `plan_compile_report.json` marks each value `plan`, `profile`, `default` (names, roles and
-verdict codes only) or `derived`, and records the profile's sha256. A value that a required check needs and nobody
+verdict codes only) or `derived` (computed, or merged from more than one of these), and records the profile's sha256. A value that a required check needs and nobody
 states is an error naming the key. Without a low-level limit there is no low-level tier; without `standards` there
 are no standard wells, curve checks or dispersion check.
 

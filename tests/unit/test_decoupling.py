@@ -107,7 +107,8 @@ def test_a_required_check_without_its_wells_is_rejected(tmp_path, capsys, check)
 
     code, out, _ = _compile(tmp_path, _plan(change))
     assert code == 5 and not out.exists()
-    role = "2-level standard" if check == "curve_fit" else CHECK_NEEDS[check][0]
+    needs = {"curve_fit": "2-level standard", "replicate_dispersion": "replicated standard"}
+    role = needs.get(check, CHECK_NEEDS[check][0])
     assert f"required check {check} has no {role} wells" in capsys.readouterr().err
 
 
@@ -389,3 +390,45 @@ def test_a_wildcard_row_that_specific_rows_shadow_is_not_compared(tmp_path, role
                                   "verdict_code": "FAIL_fallback"})
     (out / "rules.yaml").write_text(yaml.safe_dump(rules))
     assert code == 0 and run(["validate", str(out / "experiment.yaml")]) == 0
+
+
+def _report_values(out) -> list[dict]:
+    return json.loads((out / "plan_compile_report.json").read_text())["values"]
+
+
+def test_the_report_names_where_each_value_came_from(tmp_path):
+    _, out, _ = _compile(tmp_path, _plan(bare=True))
+    values = {v["key"]: v["source"] for v in _report_values(out)}
+    assert {s for k, s in values.items() if k.startswith("checks.")} == {"derived"}
+    assert values["control_roles"] == "default"
+
+
+def test_the_report_separates_profile_values_from_plan_derived_ones(tmp_path):
+    def change(plan):
+        plan["standards"].update(copies=plan["standards"]["copies"][:3], levels=3)
+
+    _, out, _ = _compile(tmp_path, _plan(change))
+    listed = _report_values(out)
+    values = {v["key"]: v["source"] for v in listed}
+    assert len(values) == len(listed)
+    assert (values["checks.ntc_clean"], values["checks.replicate_dispersion"]) == ("derived", "profile")
+    assert values["curve_min_levels"] == values["control_roles"] == "derived"
+    assert values["block_template"] == "profile"
+
+
+def test_one_control_role_in_two_spellings_is_rejected(tmp_path, capsys):
+    roles = [{"role": "NTC", "pattern": "^a"}, {"role": "ntc", "pattern": "^b"}]
+    code, out, _ = _compile(tmp_path, _plan(lambda p: p.update(control_roles=roles)))
+    assert code == 5 and not out.exists()
+    assert "control_roles: role 'ntc' is given twice" in capsys.readouterr().err
+
+
+def test_an_omitted_standards_check_says_what_is_missing(tmp_path, capsys):
+    def change(plan):
+        plan["standards"].update(copies=plan["standards"]["copies"][:1], levels=1, replicates=1)
+
+    code, _, _ = _compile(tmp_path, _plan(change))
+    err = capsys.readouterr().err
+    assert code == 0
+    assert "curve_fit is not required: no layout has two standard levels" in err
+    assert "replicate_dispersion is not required: no layout has two standard wells at one level" in err

@@ -524,7 +524,7 @@ def test_compile_report_records_the_values_written(tmp_path):
     values = {v["key"]: v for v in json.loads((out / "plan_compile_report.json").read_text())["values"]}
     rules = yaml.safe_load((out / "rules.yaml").read_text())
     assert (values["curve_min_levels"]["value"], values["curve_min_levels"]["source"]) == (3, "derived")
-    assert "ipc_matrix_control" not in values["required_checks"]["value"] + list(values["checks"]["value"])
+    assert "ipc_matrix_control" not in values["required_checks"]["value"] + [key.removeprefix("checks.") for key in values if key.startswith("checks.")]
     for row in rules["expectations"]:
         filled = values[f"expectation_rows.{row['role']}.{row['target_role']}"]["value"]
         assert filled.items() <= row.items()

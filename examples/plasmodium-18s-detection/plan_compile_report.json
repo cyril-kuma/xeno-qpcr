@@ -72,58 +72,88 @@
       "source": "derived"
     },
     {
-      "key": "checks",
+      "key": "checks.ntc_clean",
       "value": {
-        "ntc_clean": {
-          "on_fail": "withhold",
-          "withholds": [
-            "this_target"
-          ]
-        },
-        "extraction_blank_clean": {
-          "on_fail": "withhold",
-          "withholds": [
-            "this_target"
-          ]
-        },
-        "positive_control": {
-          "on_fail": "withhold",
-          "withholds": [
-            "this_target"
-          ]
-        },
-        "matrix_negative": {
-          "on_fail": "withhold",
-          "withholds": [
-            "this_target"
-          ]
-        },
-        "ipc_matrix_control": {
-          "on_fail": "review",
-          "withholds": []
-        },
-        "standards_complete": {
-          "on_fail": "withhold",
-          "withholds": [
-            "this_target"
-          ]
-        },
-        "curve_fit": {
-          "on_fail": "withhold",
-          "withholds": [
-            "this_target"
-          ]
-        },
-        "replicate_dispersion": {
-          "on_fail": "review",
-          "withholds": []
-        },
-        "specificity": {
-          "on_fail": "withhold",
-          "withholds": [
-            "dependents"
-          ]
-        }
+        "on_fail": "withhold",
+        "withholds": [
+          "this_target"
+        ]
+      },
+      "source": "derived"
+    },
+    {
+      "key": "checks.extraction_blank_clean",
+      "value": {
+        "on_fail": "withhold",
+        "withholds": [
+          "this_target"
+        ]
+      },
+      "source": "derived"
+    },
+    {
+      "key": "checks.positive_control",
+      "value": {
+        "on_fail": "withhold",
+        "withholds": [
+          "this_target"
+        ]
+      },
+      "source": "derived"
+    },
+    {
+      "key": "checks.matrix_negative",
+      "value": {
+        "on_fail": "withhold",
+        "withholds": [
+          "this_target"
+        ]
+      },
+      "source": "derived"
+    },
+    {
+      "key": "checks.ipc_matrix_control",
+      "value": {
+        "on_fail": "review",
+        "withholds": []
+      },
+      "source": "profile"
+    },
+    {
+      "key": "checks.standards_complete",
+      "value": {
+        "on_fail": "withhold",
+        "withholds": [
+          "this_target"
+        ]
+      },
+      "source": "derived"
+    },
+    {
+      "key": "checks.curve_fit",
+      "value": {
+        "on_fail": "withhold",
+        "withholds": [
+          "this_target"
+        ]
+      },
+      "source": "derived"
+    },
+    {
+      "key": "checks.replicate_dispersion",
+      "value": {
+        "on_fail": "review",
+        "withholds": []
+      },
+      "source": "profile"
+    },
+    {
+      "key": "checks.specificity",
+      "value": {
+        "on_fail": "withhold",
+        "withholds": [
+          "dependents"
+        ]
       },
       "source": "profile"
     },
@@ -233,7 +263,7 @@
           "task_hint": "unknown"
         }
       ],
-      "source": "profile"
+      "source": "derived"
     },
     {
       "key": "expectation_rows.ntc.analyte",
@@ -241,7 +271,7 @@
         "verdict_code": "FAIL_ntc_contamination",
         "corrective_action": "Decontaminate, renew reagents and re-run the plate for this target."
       },
-      "source": "profile"
+      "source": "derived"
     },
     {
       "key": "expectation_rows.ntc.internal_control",
@@ -249,7 +279,7 @@
         "verdict_code": "FAIL_ntc_contamination",
         "on_fail": "review"
       },
-      "source": "profile"
+      "source": "derived"
     },
     {
       "key": "expectation_rows.extraction_blank.analyte",
@@ -257,7 +287,7 @@
         "verdict_code": "FAIL_extraction_contamination",
         "corrective_action": "Repeat the extraction batch and re-run."
       },
-      "source": "profile"
+      "source": "derived"
     },
     {
       "key": "expectation_rows.extraction_blank.internal_control",
@@ -265,7 +295,7 @@
         "verdict_code": "FAIL_extraction_contamination",
         "on_fail": "review"
       },
-      "source": "profile"
+      "source": "derived"
     },
     {
       "key": "expectation_rows.standard.analyte",
@@ -280,7 +310,7 @@
         "verdict_code": "FAIL_unexpected_amplification",
         "on_fail": "review"
       },
-      "source": "profile"
+      "source": "derived"
     },
     {
       "key": "expectation_rows.positive.analyte",
@@ -288,7 +318,7 @@
         "verdict_code": "FAIL_positive_no_amplification",
         "corrective_action": "Check the positive-control material and re-run."
       },
-      "source": "profile"
+      "source": "derived"
     },
     {
       "key": "positive_window",
@@ -304,7 +334,7 @@
         "verdict_code": "FAIL_unexpected_amplification",
         "on_fail": "review"
       },
-      "source": "profile"
+      "source": "derived"
     },
     {
       "key": "expectation_rows.negative_matrix.analyte",
@@ -312,7 +342,7 @@
         "verdict_code": "FAIL_host_cross_reactivity",
         "corrective_action": "Investigate matrix cross-reactivity before re-running."
       },
-      "source": "plan"
+      "source": "derived"
     },
     {
       "key": "expectation_rows.negative_matrix.internal_control",
@@ -321,7 +351,7 @@
         "on_fail": "review",
         "corrective_action": "Replace the matrix-control material."
       },
-      "source": "profile"
+      "source": "derived"
     },
     {
       "key": "expectation_rows.sample.analyte",

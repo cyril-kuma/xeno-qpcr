@@ -31,13 +31,16 @@ class _Values:
     """Each compiled setting with where it came from: the plan, then its profile, then the engine defaults."""
 
     def __init__(self, defaults: dict, plan: dict, profile: dict):
-        self.defaults, self.plan, self.profile, self.seen = defaults, plan, profile, []
+        self.defaults, self.plan, self.profile, self.seen = defaults, plan, profile, {}
 
     def record(self, key: str, value: Any, source: str) -> Any:
-        entry = {"key": key, "value": value, "source": source}
-        if entry not in self.seen:
-            self.seen.append(entry)
+        self.seen[key] = {"key": key, "value": value, "source": source}
         return value
+
+    def combined(self, key: str, value: Any, sources: dict) -> Any:
+        """A merged value: its one source, or `derived` when several supplied parts of it."""
+        found = set(sources.values())
+        return self.record(key, value, found.pop() if len(found) == 1 else "derived")
 
     def default(self, key: str) -> Any:
         """A value no plan key decides."""
@@ -53,27 +56,28 @@ class _Values:
 
     def layered(self, key: str, base: dict, *path: str) -> dict:
         """The mapping at `key`/`path` of the engine `base`, updated by the profile's and then the plan's."""
-        merged, source = dict(base), "default"
+        merged, sources = dict(base), dict.fromkeys(base, "default")
         for name, doc in (("profile", self.profile), ("plan", self.plan)):
             for step in (key, *path):
                 doc = doc.get(step, {})
-            if doc:
-                merged, source = {**merged, **doc}, name
-        return self.record(".".join((key, *path)), merged, source)
+            merged.update(doc)
+            sources.update(dict.fromkeys(doc, name))
+        return self.combined(".".join((key, *path)), merged, sources)
 
     def control_roles(self) -> list[dict]:
         roles = {r["role"]: dict(r) for r in self.defaults["control_roles"]}
-        source = "default"
+        sources = {(role, field): "default" for role, entry in roles.items() for field in entry}
         for name, doc in (("profile", self.profile), ("plan", self.plan)):
             for role in doc.get("control_roles", []):
                 roles.setdefault(role["role"], {}).update(role)
-                source = name
+                sources.update({(role["role"], field): name for field in role})
         for role in self.plan["layout"]["controls_per_target"]:
-            roles.setdefault(role, {"role": role})
+            if role not in roles:
+                roles[role], sources[role, "role"] = {"role": role}, "plan"
         for role in roles.values():
             if role.get("task_hint") is None:
                 role.pop("task_hint", None)
-        return self.record("control_roles", list(roles.values()), source)
+        return self.combined("control_roles", list(roles.values()), sources)
 
     def control_cap(self, given: dict) -> float:
         for source, doc in (("plan", self.plan), ("profile", self.profile)):
@@ -111,6 +115,9 @@ def _normalise_roles(plan: dict, defaults: dict) -> dict:
     declared |= set(layout["controls_per_target"])
     problems = [f"plan layout.block_template.{key}: unknown role {role!r}"
                 for key in ("controls", "names") for role in template.get(key, {}) if role not in declared]
+    named = [r["role"] for r in out.get("control_roles", [])]
+    problems += [f"plan control_roles: role {role!r} is given twice"
+                 for role in sorted(set(named)) if named.count(role) > 1]
     if "expectation_rows" in plan:
         out["expectation_rows"] = _renamed(plan["expectation_rows"], "expectation_rows")
         problems += [f"plan expectation_rows: {role!r} x {kind!r} has no row in control_expectations"
@@ -189,7 +196,9 @@ def _required_checks(values: _Values, layouts: dict, internal: set[str], warning
             required.append(check)
         elif uncovered:
             omitted.append(check)
-            warnings.append(f"check {check} is not required: no layout has the {role} wells it reads")
+            needs = {"curve_fit": "two standard levels", "replicate_dispersion": "two standard wells at one level"}
+            warnings.append(f"check {check} is not required: no layout has "
+                            f"{needs.get(check, f'the {role} wells it reads')}")
     values.record("omitted_checks", omitted, "derived")
     return values.record("required_checks", required, "derived")
 
@@ -212,8 +221,10 @@ def _rules(plan: dict, values: _Values, ipc_scope: str, kinds: set[str], require
     # a stated consequence of a check the layouts cannot support is dropped with that check
     checks = {c: stated.get(c, failing) for c in required}
     checks.update({c: v for c, v in stated.items() if c not in CHECK_NEEDS})
-    source = "plan" if "checks" in plan else "profile" if "checks" in values.profile else "default"
-    values.record("checks", checks, source)
+    for check, entry in checks.items():
+        source = next((name for name, doc in (("plan", plan), ("profile", values.profile))
+                       if check in doc.get("checks", {})), "derived")
+        values.record(f"checks.{check}", entry, source)
     warnings += [f"plan checks.{c} is unused: that check is not required"
                  for c in plan.get("checks", {}) if c not in checks]
     values.record("plate_failure_consequence", given["plate_failure_consequence"], "plan")
@@ -323,13 +334,13 @@ def _layout(plan: dict, values: _Values, layout_id: str, slots: int, replicates:
     axis, size = ("row", "plate_rows") if plan["layout"]["kind"] == "target_rows" else ("col", "plate_cols")
     starts = sorted({t[axis] for t in targets})
     width = min((b - a for a, b in zip(starts, starts[1:], strict=False)), default=profile[size] - starts[0])
-    template, source = {}, None
+    template, sources = {}, {}
     for name, doc in (("profile", values.profile), ("plan", plan["layout"])):
         for key, value in doc.get("block_template", {}).items():
             template[key] = {**template.get(key, {}), **value} if isinstance(value, dict) else value
-            source = name
-    if source:
-        values.record("block_template", template, source)
+            sources.update({(key, part): name for part in value} if isinstance(value, dict) else {(key, None): name})
+    if sources:
+        values.combined("block_template", template, sources)
     return {
         "schema": sid("layout"), "layout_id": layout_id, "rows": profile["plate_rows"], "cols": profile["plate_cols"],
         "wells": [],
@@ -474,7 +485,7 @@ def compile_plan(plan_path: Path, out_dir: Path, *, expand_layout: Callable,
     report = {
         "plan_sha256": hashlib.sha256(raw).hexdigest(),
         "plan_version": plan["plan_version"],
-        "values": values.seen,
+        "values": list(values.seen.values()),
         "files": ["experiment.yaml", instrument_ref, "assays/assay.yaml", *layouts, "rules.yaml", "plates.csv",
                   "samples.csv", "assignment.csv"],
         **({"profile": profile_id} if profile_id else {}),
