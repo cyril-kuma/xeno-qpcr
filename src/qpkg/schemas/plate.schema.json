@@ -1,0 +1,74 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "qpkg.plate/1",
+  "title": "qpkg.plate/1",
+  "type": "object",
+  "required": [
+    "plate_id",
+    "layout",
+    "plate_class",
+    "source_file",
+    "adapter"
+  ],
+  "properties": {
+    "plate_id": {
+      "$ref": "#/$defs/id"
+    },
+    "plate_class": {
+      "enum": [
+        "routine",
+        "validation",
+        "calibration",
+        "repeat"
+      ]
+    },
+    "layout": {
+      "$ref": "#/$defs/id"
+    },
+    "source_file": {
+      "type": "string"
+    },
+    "adapter": {
+      "enum": [
+        "quantstudio_xlsx",
+        "rdml",
+        "rdes",
+        "generic_csv"
+      ]
+    },
+    "adapter_options": {
+      "type": "object"
+    },
+    "repeat_of": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "run_date": {
+      "type": "string",
+      "format": "date"
+    },
+    "operator": {
+      "type": "string"
+    },
+    "instrument_id": {
+      "type": "string"
+    },
+    "software_version": {
+      "type": "string"
+    },
+    "calibration_date": {
+      "type": "string"
+    },
+    "lots": {
+      "type": "object"
+    }
+  },
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.\\-]*$"
+    }
+  }
+}

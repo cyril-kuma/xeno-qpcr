@@ -31,3 +31,12 @@ venv/
 # data/plates/
 # data/sample_sheets/
 # data/metadata/
+
+# qpkg (Phase 0 package, fixtures and tests)
+*.egg-info/
+build/
+dist/
+.ruff_cache/
+tests/_spec_cache/
+fixtures/synthetic/_build/
+fixtures/synthetic/variants/*/plates/

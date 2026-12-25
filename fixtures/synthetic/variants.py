@@ -1,0 +1,290 @@
+"""Registry of the Phase 0 fixture variants (design 8.2): descriptors, specs and derivations.
+
+SYNTHETIC DATA ONLY. Variants are either `core` (the vendored generator), `derived` (a deterministic edit of
+a parent variant's exports/ground truth) or `generated` (gen_variant.py from a JSON spec).
+"""
+
+from __future__ import annotations
+
+import copy
+import json
+import shutil
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+import openpyxl
+import pandas as pd
+
+HERE = Path(__file__).resolve().parent
+LABEL = "SYNTHETIC - simulated data, never real"
+
+RULES: dict[str, Any] = {
+    "positive_cq_max": 40,
+    "low_level_cq_min_exclusive": 38,
+    "ipc_cq_max": 32,
+    "control_cq_cap": 40,
+    "positive_window_cq": 2.0,
+    "r2_min": 0.99,
+    "slope_range": [-3.58, -3.10],
+    "efficiency_range_pct": [90, 110],
+    "std_range_max": 1.0,
+    "sample_range_flag": 1.5,
+    "min_std_levels": 5,
+    "min_host_negative_wells": 1,
+    "min_own_positive_wells": 1,
+}
+MODEL = {"intercept": 37.6, "slope": -3.33, "ipc_mean": 25.0, "ipc_sd": 1.2}
+STANDARDS = {"copies": [3.92e7, 3.92e6, 3.92e5, 3.92e4, 3.92e3, 3.92e2], "replicates": 2}
+
+CORE_TARGETS = [
+    {"id": "Pf", "reporter": "FAM", "role": "analyte", "shared_oligo_group": "G1"},
+    {"id": "Pm", "reporter": "VIC", "role": "analyte", "shared_oligo_group": "G1"},
+    {"id": "Po", "reporter": "NED", "role": "analyte", "shared_oligo_group": "G1"},
+]
+IPC = {"scope": "per_sample", "target_id": "IPC", "reporter": "Cy5"}
+CORE_PLATES = [{"plate_id": p, "class": "routine", "file": f"SYNTHETIC_18S_qPCR_{p}.xlsx"}
+               for p in ("R01", "R02", "R03", "R04", "R05", "R06")]
+CORE_PLATES.append({"plate_id": "V01", "class": "validation", "file": "SYNTHETIC_18S_qPCR_V01.xlsx"})
+
+# id -> (kind, parent, seed). Order matters: parents first.
+VARIANTS: dict[str, dict[str, Any]] = {
+    "syn-core": {"kind": "core", "seed": 20261225, "purpose": "the existing dataset, vendored with its generator"},
+    "syn-core+composition": {"kind": "derived", "parent": "syn-core", "seed": 20261225,
+                             "purpose": "specificity needs declared composition (adds composition.csv)"},
+    "syn-s02": {"kind": "derived", "parent": "syn-core", "seed": 20261226,
+                "purpose": "AUDIT S-02: V01 rebuilt without host-negative and without own-target positive wells"},
+    "syn-s03": {"kind": "derived", "parent": "syn-core", "seed": 20261225,
+                "purpose": "AUDIT S-03: vendor curve-statistics columns removed from every Results sheet"},
+    "syn-s04": {"kind": "derived", "parent": "syn-core", "seed": 20261225,
+                "purpose": "AUDIT S-04: one NTC well with CT = 22.71 and Amp Status = No Amp"},
+    "syn-384": {"kind": "generated", "seed": 20261227, "purpose": "K8: 384-well plates, four 96-well quadrants"},
+    "syn-dup": {"kind": "generated", "seed": 20261228, "purpose": "K4: replicate wells (n = 1, 2, 3)"},
+    "syn-v1": {"kind": "generated", "seed": 20261229, "purpose": "K1: shape of the real data, no IPC"},
+    "syn-generic": {"kind": "generated", "seed": 31337, "purpose": "AUDIT S-05: organism-free generic-detection example"},
+}
+
+
+def _samples(prefix: str, lo: int, hi: int) -> list[str]:
+    return [f"{prefix}_{i:03d}" for i in range(lo, hi + 1)]
+
+
+def generated_spec(vid: str) -> dict[str, Any]:
+    """The default JSON spec of a generated variant (also the committed `plan.json`)."""
+    base: dict[str, Any] = {"label": LABEL, "variant": vid, "seed": VARIANTS[vid]["seed"], "n_cycles": 45,
+                            "model": MODEL, "rules": RULES, "standards": STANDARDS, "ipc": IPC, "geometry": "96_blocks"}
+    if vid == "syn-384":
+        t = [{"id": f"T{i + 1}", "reporter": r, "role": "analyte"} for i, r in enumerate(("FAM", "VIC", "NED", "HEX"))]
+        base.update(geometry="384_quadrants", targets=t, samples=_samples("SYN", 1, 48),
+                    prevalence={"T1": 0.30, "T2": 0.12, "T3": 0.18, "T4": 0.22}, pinned=[],
+                    plates=[
+                        {"plate_id": "Q01", "class": "routine", "replicates": 1, "file": "Q01.xlsx",
+                         "samples": _samples("SYN", 1, 24),
+                         "failures": [{"id": "F03a", "kind": "std_outlier", "target": "T2", "level": 3, "rep": 1,
+                                       "delta": 1.8, "where": "STD3 rep 2 (T2)",
+                                       "expected": "dispersion review; curve still passes"}]},
+                        {"plate_id": "Q02", "class": "routine", "replicates": 1, "file": "Q02.xlsx",
+                         "samples": _samples("SYN", 25, 48),
+                         "failures": [{"id": "F02a", "kind": "ntc_contamination", "target": "T3", "cq": 33.1,
+                                       "where": "NTC_T3", "expected": "plate x T3 closed (NTC contamination)"}]},
+                    ],
+                    withheld_truth=[{"plate": "Q02", "target": "T3", "reason": "NTC contamination"}])
+    elif vid == "syn-dup":
+        t = [{"id": f"T{i + 1}", "reporter": r, "role": "analyte"} for i, r in enumerate(("FAM", "VIC", "NED"))]
+        base.update(targets=t, samples=_samples("SYN", 1, 28),
+                    prevalence={"T1": 0.30, "T2": 0.15, "T3": 0.20},
+                    pinned=[{"sample": "SYN_013", "target": "T1", "copies": 5000.0},
+                            {"sample": "SYN_019", "target": "T1", "copies": 2000.0}],
+                    plates=[
+                        {"plate_id": "D01", "class": "routine", "replicates": 1, "file": "D01.xlsx",
+                         "samples": _samples("SYN", 1, 12), "failures": []},
+                        {"plate_id": "D02", "class": "routine", "replicates": 2, "file": "D02.xlsx",
+                         "samples": _samples("SYN", 13, 18),
+                         "failures": [{"id": "F-DUP-1", "kind": "replicate_dropout", "target": "T1",
+                                       "sample": "SYN_013", "rep": 1, "where": "SYN_013 replicate 2 (T1)",
+                                       "expected": "replicate flag discordant; call positive (policy any)"}]},
+                        {"plate_id": "D03", "class": "routine", "replicates": 2, "file": "D03.xlsx",
+                         "samples": _samples("SYN", 19, 24),
+                         "failures": [{"id": "F-DUP-2", "kind": "replicate_dispersion", "target": "T1",
+                                       "sample": "SYN_019", "rep": 1, "delta": 2.2, "where": "SYN_019 replicate 2 (T1)",
+                                       "expected": "replicate flag high_dispersion; call positive"}]},
+                        {"plate_id": "D04", "class": "routine", "replicates": 3, "file": "D04.xlsx",
+                         "samples": _samples("SYN", 25, 28),
+                         "failures": [{"id": "F-DUP-3", "kind": "std_outlier", "target": "T2", "level": 4, "rep": 1,
+                                       "delta": 1.7, "where": "STD4 rep 2 (T2)",
+                                       "expected": "standards dispersion review; curve still passes"}]},
+                    ], withheld_truth=[])
+    elif vid == "syn-v1":
+        base.update(targets=copy.deepcopy(CORE_TARGETS), samples=_samples("SYN", 1, 48),
+                    prevalence={"Pf": 0.28, "Pm": 0.05, "Po": 0.07}, pinned=[],
+                    ipc={"scope": "none", "target_id": "IPC", "reporter": "Cy5"},
+                    plates=[
+                        {"plate_id": f"W0{i + 1}", "class": "routine", "replicates": 1, "file": f"W0{i + 1}.xlsx",
+                         "samples": _samples("SYN", 12 * i + 1, 12 * i + 12),
+                         "failures": ([{"id": "F02a", "kind": "ntc_contamination", "target": "Pf", "cq": 35.0,
+                                        "where": "NTC_Pf", "expected": "plate x Pf closed (NTC contamination)"}]
+                                      if i == 1 else [])} for i in range(4)],
+                    withheld_truth=[{"plate": "W02", "target": "Pf", "reason": "NTC contamination"}])
+    elif vid == "syn-generic":
+        t = [{"id": "A", "reporter": "FAM", "role": "analyte"}, {"id": "B", "reporter": "VIC", "role": "analyte"}]
+        g2 = ["S_001"] + _samples("S", 13, 23)
+        base.update(targets=t, samples=_samples("S", 1, 23), prevalence={"A": 0.35, "B": 0.15}, pinned=[],
+                    plates=[{"plate_id": "G01", "class": "routine", "replicates": 1, "file": "G01.xlsx",
+                             "samples": _samples("S", 1, 12), "failures": []},
+                            {"plate_id": "G02", "class": "routine", "replicates": 1, "file": "G02.xlsx",
+                             "samples": g2, "failures": []}],
+                    withheld_truth=[], design_seed=31337)
+    else:
+        raise KeyError(vid)
+    return base
+
+
+def core_plan() -> dict[str, Any]:
+    return json.loads((HERE / "core" / "neutral_plan.json").read_text())
+
+
+def descriptor(vid: str, spec: dict[str, Any] | None = None) -> dict[str, Any]:
+    """The variant descriptor consumed by the oracle (and by the package's golden tests)."""
+    info = VARIANTS[vid]
+    kind = info["kind"]
+    d: dict[str, Any] = {"variant": vid, "label": LABEL, "kind": kind, "purpose": info["purpose"],
+                         "seed": info["seed"], "parent": info.get("parent"), "rules": RULES}
+    if kind == "generated":
+        s = spec or generated_spec(vid)
+        d.update(seed=s["seed"], targets=[{"id": t["id"], "reporter": t["reporter"], "role": t["role"],
+                                           "shared_oligo_group": t.get("shared_oligo_group")} for t in s["targets"]],
+                 ipc=s["ipc"], geometry=s["geometry"], n_cycles=s["n_cycles"],
+                 plates=[{"plate_id": p["plate_id"], "class": p["class"], "file": p["file"],
+                          "replicates": p["replicates"]} for p in s["plates"]])
+        if "design_seed" in s:
+            d["design_seed"] = s["design_seed"]
+    else:
+        d.update(targets=copy.deepcopy(CORE_TARGETS), ipc=IPC, geometry="96_blocks", n_cycles=45,
+                 plates=[dict(p, replicates=1) for p in CORE_PLATES])
+    d["has_composition"] = vid in ("syn-core+composition", "syn-s02")
+    return d
+
+
+# ---------------------------------------------------------------- derivations of the core variant
+
+def _composition(truth: pd.DataFrame, plates: tuple[str, ...] = ("V01",), absent_only: bool = False) -> pd.DataFrame:
+    rows = []
+    sub = truth[(truth.plate.isin(plates)) & (truth.task == "UNKNOWN") & (truth.target != "IPC")]
+    for r in sub.itertuples():
+        present = (not absent_only) and r.true_copies > 0
+        rows.append(dict(plate_id=r.plate, well=r.well, target_id=r.target, sample_id=r.sample_name,
+                         expected="present" if present else "absent", material=""))
+    comp = pd.DataFrame(rows)
+    mat = []
+    for r in comp.itertuples():
+        if r.sample_id == "VAL_05" and not absent_only:
+            mat.append("host_negative")      # the declared host-gDNA-only validation sample
+        elif r.expected == "present":
+            mat.append("target_positive")
+        else:
+            mat.append("other")
+    comp["material"] = mat
+    return comp.sort_values(["plate_id", "well", "target_id"], ignore_index=True)
+
+
+def derive(vid: str, parent_dir: Path, out: Path) -> None:
+    """Build derived variant `vid` into `out` from the already generated parent."""
+    shutil.copytree(parent_dir / "ground_truth", out / "ground_truth", dirs_exist_ok=True)
+    (out / "plates").mkdir(parents=True, exist_ok=True)
+    for f in sorted((parent_dir / "plates").glob("*.xlsx")):
+        shutil.copy2(f, out / "plates" / f.name)
+    truth = pd.read_csv(out / "ground_truth" / "wells_truth.csv")
+    if vid == "syn-core+composition":
+        _composition(truth).to_csv(out / "composition.csv", index=False, lineterminator="\n")
+    elif vid == "syn-s02":
+        _derive_s02(out, truth, VARIANTS[vid]["seed"])
+    elif vid == "syn-s03":
+        _derive_s03(out)
+    elif vid == "syn-s04":
+        _derive_s04(out)
+    else:
+        raise KeyError(vid)
+
+
+def _headers(ws) -> dict[str, int]:
+    return {ws.cell(47, j).value: j for j in range(1, ws.max_column + 1) if ws.cell(47, j).value}
+
+
+def _edit_results(path: Path, fn) -> None:
+    wb = openpyxl.load_workbook(path)
+    fn(wb["Results"])
+    wb.save(path)
+
+
+def _derive_s03(out: Path) -> None:
+    for f in sorted((out / "plates").glob("*.xlsx")):
+        def cut(ws):
+            cols = sorted((h[n] for h in [_headers(ws)] for n in ("Y-Intercept", "R(superscript 2)", "Slope", "Efficiency")),
+                          reverse=True)
+            for c in cols:
+                ws.delete_cols(c)
+        _edit_results(f, cut)
+
+
+def _derive_s04(out: Path) -> None:
+    def plant(ws):
+        h = _headers(ws)
+        for r in range(48, ws.max_row + 1):
+            if ws.cell(r, h["Well Position"]).value == "A7" and ws.cell(r, h["Sample Name"]).value == "NTC_Pm" \
+                    and ws.cell(r, h["Target Name"]).value == "Pm":
+                ws.cell(r, h["CT"], 22.71)
+                ws.cell(r, h["Amp Status"], "No Amp")
+                return
+        raise RuntimeError("planted NTC well not found")
+    _edit_results(out / "plates" / "SYNTHETIC_18S_qPCR_R01.xlsx", plant)
+
+
+def _derive_s02(out: Path, truth: pd.DataFrame, seed: int) -> None:
+    rng = np.random.default_rng(seed)
+    names = sorted(truth[(truth.plate == "V01") & (truth.task == "UNKNOWN")].sample_name.unique())
+    ipc_ct = {n: round(float(rng.normal(25.0, 1.2)), 9) for n in names}
+    analytes = {"Pf", "Pm", "Po"}
+
+    def rebuild(ws):
+        h = _headers(ws)
+        for r in range(48, ws.max_row + 1):
+            if ws.cell(r, h["Task"]).value != "UNKNOWN":
+                continue
+            nm, tg = ws.cell(r, h["Sample Name"]).value, ws.cell(r, h["Target Name"]).value
+            if tg in analytes:
+                for col, val in (("CT", "Undetermined"), ("Ct Mean", None), ("Ct SD", None), ("Amp Status", "No Amp"),
+                                 ("Baseline End", 44), ("Cq Conf", 0)):
+                    ws.cell(r, h[col], val)
+            elif tg == "IPC":
+                for col, val in (("CT", ipc_ct[nm]), ("Ct Mean", ipc_ct[nm]), ("Ct SD", None), ("Amp Status", "Amp"),
+                                 ("Baseline End", int(round(ipc_ct[nm])) + 3), ("Cq Conf", 0.99)):
+                    ws.cell(r, h[col], val)
+    _edit_results(out / "plates" / "SYNTHETIC_18S_qPCR_V01.xlsx", rebuild)
+
+    v = (truth.plate == "V01") & (truth.task == "UNKNOWN")
+    a = v & truth.target.isin(analytes)
+    truth.loc[a, ["true_copies"]] = 0.0
+    truth.loc[a, ["true_ct"]] = np.nan
+    truth.loc[a, ["truth_state"]] = "NEG"
+    truth.loc[a, ["failure_ids"]] = np.nan
+    i = v & (truth.target == "IPC")
+    truth.loc[i, "true_ct"] = truth.loc[i, "sample_name"].map(ipc_ct)
+    truth.loc[i, "truth_state"] = "IPC_POS"
+    truth.to_csv(out / "ground_truth" / "wells_truth.csv", index=False, lineterminator="\n")
+
+    calls = pd.read_csv(out / "ground_truth" / "expected_calls_plan_v21.csv")
+    m = calls.plate == "V01"
+    calls.loc[m, "plan_v21_call"] = "NEG"
+    calls.loc[m, "true_ct"] = np.nan
+    calls.loc[m, "true_copies"] = 0.0
+    calls.loc[m, "truth_state"] = "NEG"
+    calls.loc[m, "failure_ids"] = np.nan
+    calls.loc[m, "ipc_ct"] = calls.loc[m, "sample_name"].map(ipc_ct)
+    calls.loc[m, "ipc_pass"] = True
+    calls.to_csv(out / "ground_truth" / "expected_calls_plan_v21.csv", index=False, lineterminator="\n")
+
+    fm = json.loads((out / "ground_truth" / "failure_manifest.json").read_text())
+    fm["failures"] = [f for f in fm["failures"] if f["failure_id"] != "F08"]
+    fm["seed"] = seed
+    (out / "ground_truth" / "failure_manifest.json").write_text(json.dumps(fm, indent=2) + "\n")
+    _composition(truth, absent_only=True).to_csv(out / "composition.csv", index=False, lineterminator="\n")

@@ -1,0 +1,105 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "qpkg.experiment/1",
+  "title": "qpkg.experiment/1",
+  "type": "object",
+  "required": [
+    "schema",
+    "experiment_id",
+    "claim",
+    "instrument_profile",
+    "assays",
+    "layouts",
+    "plates",
+    "rules"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema": {
+      "const": "qpkg.experiment/1"
+    },
+    "experiment_id": {
+      "$ref": "#/$defs/id"
+    },
+    "title": {
+      "type": "string"
+    },
+    "claim": {
+      "type": "object",
+      "required": [
+        "analyte_class",
+        "specimen_stage",
+        "statement"
+      ],
+      "properties": {
+        "analyte_class": {
+          "type": "string"
+        },
+        "specimen_stage": {
+          "type": "string"
+        },
+        "statement": {
+          "type": "string"
+        },
+        "excludes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "instrument_profile": {
+      "type": "string"
+    },
+    "assays": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "minItems": 1
+    },
+    "layouts": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "minItems": 1
+    },
+    "plates": {
+      "type": "string"
+    },
+    "samples": {
+      "type": "string"
+    },
+    "rules": {
+      "type": "string"
+    },
+    "lab_metadata": {
+      "type": "string"
+    },
+    "overrides": {
+      "type": "string"
+    },
+    "design": {
+      "type": "object",
+      "properties": {
+        "assignment": {
+          "type": "string"
+        },
+        "group_by": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.\\-]*$"
+    }
+  }
+}

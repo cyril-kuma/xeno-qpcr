@@ -1,0 +1,101 @@
+{
+  "variant": "syn-s04",
+  "label": "SYNTHETIC - simulated data, never real",
+  "kind": "derived",
+  "purpose": "AUDIT S-04: one NTC well with CT = 22.71 and Amp Status = No Amp",
+  "seed": 20261225,
+  "parent": "syn-core",
+  "rules": {
+    "positive_cq_max": 40,
+    "low_level_cq_min_exclusive": 38,
+    "ipc_cq_max": 32,
+    "control_cq_cap": 40,
+    "positive_window_cq": 2.0,
+    "r2_min": 0.99,
+    "slope_range": [
+      -3.58,
+      -3.1
+    ],
+    "efficiency_range_pct": [
+      90,
+      110
+    ],
+    "std_range_max": 1.0,
+    "sample_range_flag": 1.5,
+    "min_std_levels": 5,
+    "min_host_negative_wells": 1,
+    "min_own_positive_wells": 1
+  },
+  "targets": [
+    {
+      "id": "Pf",
+      "reporter": "FAM",
+      "role": "analyte",
+      "shared_oligo_group": "G1"
+    },
+    {
+      "id": "Pm",
+      "reporter": "VIC",
+      "role": "analyte",
+      "shared_oligo_group": "G1"
+    },
+    {
+      "id": "Po",
+      "reporter": "NED",
+      "role": "analyte",
+      "shared_oligo_group": "G1"
+    }
+  ],
+  "ipc": {
+    "scope": "per_sample",
+    "target_id": "IPC",
+    "reporter": "Cy5"
+  },
+  "geometry": "96_blocks",
+  "n_cycles": 45,
+  "plates": [
+    {
+      "plate_id": "R01",
+      "class": "routine",
+      "file": "SYNTHETIC_18S_qPCR_R01.xlsx",
+      "replicates": 1
+    },
+    {
+      "plate_id": "R02",
+      "class": "routine",
+      "file": "SYNTHETIC_18S_qPCR_R02.xlsx",
+      "replicates": 1
+    },
+    {
+      "plate_id": "R03",
+      "class": "routine",
+      "file": "SYNTHETIC_18S_qPCR_R03.xlsx",
+      "replicates": 1
+    },
+    {
+      "plate_id": "R04",
+      "class": "routine",
+      "file": "SYNTHETIC_18S_qPCR_R04.xlsx",
+      "replicates": 1
+    },
+    {
+      "plate_id": "R05",
+      "class": "routine",
+      "file": "SYNTHETIC_18S_qPCR_R05.xlsx",
+      "replicates": 1
+    },
+    {
+      "plate_id": "R06",
+      "class": "routine",
+      "file": "SYNTHETIC_18S_qPCR_R06.xlsx",
+      "replicates": 1
+    },
+    {
+      "plate_id": "V01",
+      "class": "validation",
+      "file": "SYNTHETIC_18S_qPCR_V01.xlsx",
+      "replicates": 1
+    }
+  ],
+  "has_composition": false
+}

@@ -1,0 +1,224 @@
+{
+  "label": "SYNTHETIC - simulated data, never real",
+  "variant": "syn-384",
+  "seed": 20261227,
+  "n_cycles": 45,
+  "model": {
+    "intercept": 37.6,
+    "slope": -3.33,
+    "ipc_mean": 25.0,
+    "ipc_sd": 1.2
+  },
+  "rules": {
+    "positive_cq_max": 40,
+    "low_level_cq_min_exclusive": 38,
+    "ipc_cq_max": 32,
+    "control_cq_cap": 40,
+    "positive_window_cq": 2.0,
+    "r2_min": 0.99,
+    "slope_range": [
+      -3.58,
+      -3.1
+    ],
+    "efficiency_range_pct": [
+      90,
+      110
+    ],
+    "std_range_max": 1.0,
+    "sample_range_flag": 1.5,
+    "min_std_levels": 5,
+    "min_host_negative_wells": 1,
+    "min_own_positive_wells": 1
+  },
+  "standards": {
+    "copies": [
+      39200000.0,
+      3920000.0,
+      392000.0,
+      39200.0,
+      3920.0,
+      392.0
+    ],
+    "replicates": 2
+  },
+  "ipc": {
+    "scope": "per_sample",
+    "target_id": "IPC",
+    "reporter": "Cy5"
+  },
+  "geometry": "384_quadrants",
+  "targets": [
+    {
+      "id": "T1",
+      "reporter": "FAM",
+      "role": "analyte"
+    },
+    {
+      "id": "T2",
+      "reporter": "VIC",
+      "role": "analyte"
+    },
+    {
+      "id": "T3",
+      "reporter": "NED",
+      "role": "analyte"
+    },
+    {
+      "id": "T4",
+      "reporter": "HEX",
+      "role": "analyte"
+    }
+  ],
+  "samples": [
+    "SYN_001",
+    "SYN_002",
+    "SYN_003",
+    "SYN_004",
+    "SYN_005",
+    "SYN_006",
+    "SYN_007",
+    "SYN_008",
+    "SYN_009",
+    "SYN_010",
+    "SYN_011",
+    "SYN_012",
+    "SYN_013",
+    "SYN_014",
+    "SYN_015",
+    "SYN_016",
+    "SYN_017",
+    "SYN_018",
+    "SYN_019",
+    "SYN_020",
+    "SYN_021",
+    "SYN_022",
+    "SYN_023",
+    "SYN_024",
+    "SYN_025",
+    "SYN_026",
+    "SYN_027",
+    "SYN_028",
+    "SYN_029",
+    "SYN_030",
+    "SYN_031",
+    "SYN_032",
+    "SYN_033",
+    "SYN_034",
+    "SYN_035",
+    "SYN_036",
+    "SYN_037",
+    "SYN_038",
+    "SYN_039",
+    "SYN_040",
+    "SYN_041",
+    "SYN_042",
+    "SYN_043",
+    "SYN_044",
+    "SYN_045",
+    "SYN_046",
+    "SYN_047",
+    "SYN_048"
+  ],
+  "prevalence": {
+    "T1": 0.3,
+    "T2": 0.12,
+    "T3": 0.18,
+    "T4": 0.22
+  },
+  "pinned": [],
+  "plates": [
+    {
+      "plate_id": "Q01",
+      "class": "routine",
+      "replicates": 1,
+      "file": "Q01.xlsx",
+      "samples": [
+        "SYN_001",
+        "SYN_002",
+        "SYN_003",
+        "SYN_004",
+        "SYN_005",
+        "SYN_006",
+        "SYN_007",
+        "SYN_008",
+        "SYN_009",
+        "SYN_010",
+        "SYN_011",
+        "SYN_012",
+        "SYN_013",
+        "SYN_014",
+        "SYN_015",
+        "SYN_016",
+        "SYN_017",
+        "SYN_018",
+        "SYN_019",
+        "SYN_020",
+        "SYN_021",
+        "SYN_022",
+        "SYN_023",
+        "SYN_024"
+      ],
+      "failures": [
+        {
+          "id": "F03a",
+          "kind": "std_outlier",
+          "target": "T2",
+          "level": 3,
+          "rep": 1,
+          "delta": 1.8,
+          "where": "STD3 rep 2 (T2)",
+          "expected": "dispersion review; curve still passes"
+        }
+      ]
+    },
+    {
+      "plate_id": "Q02",
+      "class": "routine",
+      "replicates": 1,
+      "file": "Q02.xlsx",
+      "samples": [
+        "SYN_025",
+        "SYN_026",
+        "SYN_027",
+        "SYN_028",
+        "SYN_029",
+        "SYN_030",
+        "SYN_031",
+        "SYN_032",
+        "SYN_033",
+        "SYN_034",
+        "SYN_035",
+        "SYN_036",
+        "SYN_037",
+        "SYN_038",
+        "SYN_039",
+        "SYN_040",
+        "SYN_041",
+        "SYN_042",
+        "SYN_043",
+        "SYN_044",
+        "SYN_045",
+        "SYN_046",
+        "SYN_047",
+        "SYN_048"
+      ],
+      "failures": [
+        {
+          "id": "F02a",
+          "kind": "ntc_contamination",
+          "target": "T3",
+          "cq": 33.1,
+          "where": "NTC_T3",
+          "expected": "plate x T3 closed (NTC contamination)"
+        }
+      ]
+    }
+  ],
+  "withheld_truth": [
+    {
+      "plate": "Q02",
+      "target": "T3",
+      "reason": "NTC contamination"
+    }
+  ]
+}

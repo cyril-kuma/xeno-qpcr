@@ -1,0 +1,13 @@
+plate_id,target_id,gate,failing_checks,review_checks,rerun_required
+D01,T1,open,,,false
+D01,T2,open,,,false
+D01,T3,open,,,false
+D02,T1,open,,sample_dispersion,false
+D02,T2,open,,,false
+D02,T3,open,,,false
+D03,T1,open,,sample_dispersion,false
+D03,T2,open,,,false
+D03,T3,open,,,false
+D04,T1,open,,sample_dispersion,false
+D04,T2,open,,replicate_dispersion,false
+D04,T3,open,,,false

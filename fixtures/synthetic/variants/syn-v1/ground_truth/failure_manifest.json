@@ -1,0 +1,21 @@
+{
+  "label": "SYNTHETIC - simulated data, never real",
+  "seed": 20261229,
+  "plates": [
+    "W01",
+    "W02",
+    "W03",
+    "W04"
+  ],
+  "failures": [
+    {
+      "failure_id": "F02a",
+      "plate": "W02",
+      "kind": "ntc_contamination",
+      "target": "Pf",
+      "wells": "NTC_Pf",
+      "expected_pipeline_behaviour": "plate x Pf closed (NTC contamination)",
+      "note": ""
+    }
+  ]
+}

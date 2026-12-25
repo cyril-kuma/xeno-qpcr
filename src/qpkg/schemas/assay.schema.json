@@ -1,0 +1,146 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "qpkg.assay/1",
+  "title": "qpkg.assay/1",
+  "type": "object",
+  "required": [
+    "assay_id",
+    "targets"
+  ],
+  "properties": {
+    "assay_id": {
+      "$ref": "#/$defs/id"
+    },
+    "targets": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "target_id",
+          "reporter",
+          "chemistry",
+          "target_role"
+        ],
+        "properties": {
+          "target_id": {
+            "$ref": "#/$defs/id"
+          },
+          "reporter": {
+            "type": "string"
+          },
+          "quencher": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "chemistry": {
+            "enum": [
+              "hydrolysis_probe",
+              "intercalating_dye"
+            ]
+          },
+          "target_role": {
+            "enum": [
+              "analyte",
+              "internal_control",
+              "reference",
+              "calibrator"
+            ]
+          },
+          "multiplexed_with": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "shared_oligo_group": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "thresholds": {
+            "type": "object",
+            "properties": {
+              "positive_cq_max": {
+                "type": "number"
+              },
+              "low_level_cq_min_exclusive": {
+                "type": "number"
+              },
+              "provenance": {
+                "type": "string"
+              }
+            }
+          },
+          "oligos": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "amplicon": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "validation": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "standards": {
+            "$ref": "#/$defs/standard_series"
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.\\-]*$"
+    },
+    "standard_series": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "required": [
+        "levels",
+        "replicates"
+      ],
+      "properties": {
+        "material": {
+          "type": "string"
+        },
+        "derivation": {
+          "type": "string"
+        },
+        "levels": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          }
+        },
+        "routine_levels": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          }
+        },
+        "replicates": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "dilution_factor": {
+          "type": "number"
+        }
+      }
+    }
+  }
+}

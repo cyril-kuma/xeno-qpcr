@@ -1,0 +1,5 @@
+{
+  "derived_from": "syn-core",
+  "seed": 20261226,
+  "derivation": "AUDIT S-02: V01 rebuilt without host-negative and without own-target positive wells"
+}

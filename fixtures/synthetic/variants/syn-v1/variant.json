@@ -1,0 +1,83 @@
+{
+  "variant": "syn-v1",
+  "label": "SYNTHETIC - simulated data, never real",
+  "kind": "generated",
+  "purpose": "K1: shape of the real data, no IPC",
+  "seed": 20261229,
+  "parent": null,
+  "rules": {
+    "positive_cq_max": 40,
+    "low_level_cq_min_exclusive": 38,
+    "ipc_cq_max": 32,
+    "control_cq_cap": 40,
+    "positive_window_cq": 2.0,
+    "r2_min": 0.99,
+    "slope_range": [
+      -3.58,
+      -3.1
+    ],
+    "efficiency_range_pct": [
+      90,
+      110
+    ],
+    "std_range_max": 1.0,
+    "sample_range_flag": 1.5,
+    "min_std_levels": 5,
+    "min_host_negative_wells": 1,
+    "min_own_positive_wells": 1
+  },
+  "targets": [
+    {
+      "id": "Pf",
+      "reporter": "FAM",
+      "role": "analyte",
+      "shared_oligo_group": "G1"
+    },
+    {
+      "id": "Pm",
+      "reporter": "VIC",
+      "role": "analyte",
+      "shared_oligo_group": "G1"
+    },
+    {
+      "id": "Po",
+      "reporter": "NED",
+      "role": "analyte",
+      "shared_oligo_group": "G1"
+    }
+  ],
+  "ipc": {
+    "scope": "none",
+    "target_id": "IPC",
+    "reporter": "Cy5"
+  },
+  "geometry": "96_blocks",
+  "n_cycles": 45,
+  "plates": [
+    {
+      "plate_id": "W01",
+      "class": "routine",
+      "file": "W01.xlsx",
+      "replicates": 1
+    },
+    {
+      "plate_id": "W02",
+      "class": "routine",
+      "file": "W02.xlsx",
+      "replicates": 1
+    },
+    {
+      "plate_id": "W03",
+      "class": "routine",
+      "file": "W03.xlsx",
+      "replicates": 1
+    },
+    {
+      "plate_id": "W04",
+      "class": "routine",
+      "file": "W04.xlsx",
+      "replicates": 1
+    }
+  ],
+  "has_composition": false
+}

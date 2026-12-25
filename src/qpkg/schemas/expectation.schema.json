@@ -1,0 +1,97 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "qpkg.expectation/1",
+  "title": "qpkg.expectation/1",
+  "type": "object",
+  "required": [
+    "role",
+    "outcome",
+    "verdict_code"
+  ],
+  "properties": {
+    "role": {
+      "type": "string"
+    },
+    "target_role": {
+      "enum": [
+        "analyte",
+        "internal_control",
+        "reference",
+        "calibrator",
+        "*"
+      ]
+    },
+    "target_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "outcome": {
+      "enum": [
+        "undetermined",
+        "amplify",
+        "amplify_le_max",
+        "within_window",
+        "any"
+      ]
+    },
+    "max_cq": {
+      "type": "number"
+    },
+    "window": {
+      "type": "object",
+      "properties": {
+        "center": {
+          "enum": [
+            "plate_median",
+            "run_median",
+            "reference_series"
+          ]
+        },
+        "half_width_cq": {
+          "type": "number"
+        }
+      }
+    },
+    "aggregation": {
+      "enum": [
+        "all_wells",
+        "any_well",
+        "min_fraction"
+      ],
+      "default": "all_wells"
+    },
+    "min_fraction": {
+      "type": "number"
+    },
+    "verdict_code": {
+      "type": "string"
+    },
+    "on_fail": {
+      "enum": [
+        "withhold",
+        "review"
+      ]
+    },
+    "withholds": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "this_target",
+          "dependents",
+          "plate"
+        ]
+      }
+    },
+    "corrective_action": {
+      "type": "string"
+    }
+  },
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.\\-]*$"
+    }
+  }
+}

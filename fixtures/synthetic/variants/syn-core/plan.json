@@ -1,0 +1,123 @@
+{
+  "_label": "PROPOSED instrument- and organism-neutral plan spec (v0 draft from the MIQE review, report.md section 7). Synthetic simulation is generated from this file.",
+  "plan_version": "neutral-0.1",
+  "instrument_profile": {
+    "id": "generic_96",
+    "plate_rows": 8,
+    "plate_cols": 12,
+    "dyes": [
+      "FAM",
+      "VIC",
+      "NED",
+      "Cy5"
+    ],
+    "passive_reference": "ROX",
+    "export_dialect": "quantstudio_xlsx_v1",
+    "n_cycles": 45
+  },
+  "assays": [
+    {
+      "id": "T1",
+      "reporter": "FAM",
+      "chemistry": "hydrolysis_probe",
+      "block_col": 0,
+      "shared_oligo_group": "G1",
+      "role": "analyte"
+    },
+    {
+      "id": "T2",
+      "reporter": "VIC",
+      "chemistry": "hydrolysis_probe",
+      "block_col": 4,
+      "shared_oligo_group": "G1",
+      "role": "analyte"
+    },
+    {
+      "id": "T3",
+      "reporter": "NED",
+      "chemistry": "hydrolysis_probe",
+      "block_col": 8,
+      "shared_oligo_group": "G1",
+      "role": "analyte"
+    },
+    {
+      "id": "IPC",
+      "reporter": "Cy5",
+      "chemistry": "hydrolysis_probe",
+      "role": "internal_control",
+      "multiplexed_with": "T1",
+      "scope": "per_sample"
+    }
+  ],
+  "standards": {
+    "levels": 6,
+    "copies": [
+      39200000.0,
+      3920000.0,
+      392000.0,
+      39200.0,
+      3920.0,
+      392.0
+    ],
+    "replicates": 2,
+    "dilution_factor": 10
+  },
+  "layout": {
+    "kind": "target_blocks",
+    "controls_per_target": {
+      "NTC": 2,
+      "extraction_blank": 2,
+      "positive": 2,
+      "negative_matrix": 2
+    },
+    "sample_slots_per_plate": 12,
+    "sample_replicates_per_target": 1
+  },
+  "control_expectations": {
+    "NTC": {
+      "analyte": "undetermined",
+      "internal_control": "undetermined"
+    },
+    "extraction_blank": {
+      "analyte": "undetermined",
+      "internal_control": "undetermined"
+    },
+    "standard": {
+      "analyte": "amplify",
+      "internal_control": "undetermined"
+    },
+    "positive": {
+      "analyte": "amplify",
+      "internal_control": "undetermined"
+    },
+    "negative_matrix": {
+      "analyte": "undetermined",
+      "internal_control": "amplify_le_max"
+    },
+    "sample": {
+      "analyte": "any",
+      "internal_control": "amplify_le_max_else_invalid_if_analyte_negative"
+    }
+  },
+  "rules": {
+    "positive_cq_max": 40,
+    "ipc_cq_max": 32,
+    "r2_min": 0.99,
+    "slope_range": [
+      -3.58,
+      -3.1
+    ],
+    "efficiency_range_pct": [
+      90,
+      110
+    ],
+    "plate_failure_consequence": "withhold_calls_for_plate_target"
+  },
+  "synthetic_model": {
+    "intercept": 37.6,
+    "slope": -3.33,
+    "ipc_mean": 25.0,
+    "ipc_sd": 1.2,
+    "seed": 20261225
+  }
+}

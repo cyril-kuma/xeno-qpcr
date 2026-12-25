@@ -1,0 +1,28 @@
+{
+  "label": "SYNTHETIC - simulated data, never real",
+  "seed": 20261227,
+  "plates": [
+    "Q01",
+    "Q02"
+  ],
+  "failures": [
+    {
+      "failure_id": "F03a",
+      "plate": "Q01",
+      "kind": "std_outlier",
+      "target": "T2",
+      "wells": "STD3 rep 2 (T2)",
+      "expected_pipeline_behaviour": "dispersion review; curve still passes",
+      "note": ""
+    },
+    {
+      "failure_id": "F02a",
+      "plate": "Q02",
+      "kind": "ntc_contamination",
+      "target": "T3",
+      "wells": "NTC_T3",
+      "expected_pipeline_behaviour": "plate x T3 closed (NTC contamination)",
+      "note": ""
+    }
+  ]
+}

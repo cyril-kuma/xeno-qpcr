@@ -1,0 +1,138 @@
+{
+  "label": "SYNTHETIC - simulated data, never real",
+  "variant": "syn-generic",
+  "seed": 31337,
+  "n_cycles": 45,
+  "model": {
+    "intercept": 37.6,
+    "slope": -3.33,
+    "ipc_mean": 25.0,
+    "ipc_sd": 1.2
+  },
+  "rules": {
+    "positive_cq_max": 40,
+    "low_level_cq_min_exclusive": 38,
+    "ipc_cq_max": 32,
+    "control_cq_cap": 40,
+    "positive_window_cq": 2.0,
+    "r2_min": 0.99,
+    "slope_range": [
+      -3.58,
+      -3.1
+    ],
+    "efficiency_range_pct": [
+      90,
+      110
+    ],
+    "std_range_max": 1.0,
+    "sample_range_flag": 1.5,
+    "min_std_levels": 5,
+    "min_host_negative_wells": 1,
+    "min_own_positive_wells": 1
+  },
+  "standards": {
+    "copies": [
+      39200000.0,
+      3920000.0,
+      392000.0,
+      39200.0,
+      3920.0,
+      392.0
+    ],
+    "replicates": 2
+  },
+  "ipc": {
+    "scope": "per_sample",
+    "target_id": "IPC",
+    "reporter": "Cy5"
+  },
+  "geometry": "96_blocks",
+  "targets": [
+    {
+      "id": "A",
+      "reporter": "FAM",
+      "role": "analyte"
+    },
+    {
+      "id": "B",
+      "reporter": "VIC",
+      "role": "analyte"
+    }
+  ],
+  "samples": [
+    "S_001",
+    "S_002",
+    "S_003",
+    "S_004",
+    "S_005",
+    "S_006",
+    "S_007",
+    "S_008",
+    "S_009",
+    "S_010",
+    "S_011",
+    "S_012",
+    "S_013",
+    "S_014",
+    "S_015",
+    "S_016",
+    "S_017",
+    "S_018",
+    "S_019",
+    "S_020",
+    "S_021",
+    "S_022",
+    "S_023"
+  ],
+  "prevalence": {
+    "A": 0.35,
+    "B": 0.15
+  },
+  "pinned": [],
+  "plates": [
+    {
+      "plate_id": "G01",
+      "class": "routine",
+      "replicates": 1,
+      "file": "G01.xlsx",
+      "samples": [
+        "S_001",
+        "S_002",
+        "S_003",
+        "S_004",
+        "S_005",
+        "S_006",
+        "S_007",
+        "S_008",
+        "S_009",
+        "S_010",
+        "S_011",
+        "S_012"
+      ],
+      "failures": []
+    },
+    {
+      "plate_id": "G02",
+      "class": "routine",
+      "replicates": 1,
+      "file": "G02.xlsx",
+      "samples": [
+        "S_001",
+        "S_013",
+        "S_014",
+        "S_015",
+        "S_016",
+        "S_017",
+        "S_018",
+        "S_019",
+        "S_020",
+        "S_021",
+        "S_022",
+        "S_023"
+      ],
+      "failures": []
+    }
+  ],
+  "withheld_truth": [],
+  "design_seed": 31337
+}

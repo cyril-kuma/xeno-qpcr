@@ -1,0 +1,99 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "qpkg.verdict/1",
+  "title": "qpkg.verdict/1",
+  "type": "object",
+  "required": [
+    "verdict_id",
+    "scope",
+    "check_id",
+    "status",
+    "on_fail",
+    "rules_hash"
+  ],
+  "properties": {
+    "verdict_id": {
+      "type": "string"
+    },
+    "scope": {
+      "type": "object",
+      "required": [
+        "level"
+      ],
+      "properties": {
+        "level": {
+          "enum": [
+            "well",
+            "plate_target",
+            "plate",
+            "run"
+          ]
+        },
+        "plate_id": {
+          "type": "string"
+        },
+        "target_id": {
+          "type": "string"
+        },
+        "role": {
+          "type": "string"
+        }
+      }
+    },
+    "check_id": {
+      "type": "string"
+    },
+    "status": {
+      "enum": [
+        "pass",
+        "fail",
+        "not_evaluable"
+      ]
+    },
+    "on_fail": {
+      "enum": [
+        "withhold",
+        "review"
+      ]
+    },
+    "withholds": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
+    "observed": {
+      "type": "object"
+    },
+    "expected": {
+      "type": "object"
+    },
+    "reason_code": {
+      "type": "string"
+    },
+    "message": {
+      "type": "string"
+    },
+    "evidence_wells": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "waived_by": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "rules_hash": {
+      "type": "string"
+    }
+  },
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.\\-]*$"
+    }
+  }
+}

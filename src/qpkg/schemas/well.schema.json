@@ -1,0 +1,56 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "qpkg.well/1",
+  "title": "qpkg.well/1",
+  "type": "object",
+  "required": [
+    "plate_id",
+    "well",
+    "target_id",
+    "role",
+    "sample_id"
+  ],
+  "properties": {
+    "plate_id": {
+      "type": "string"
+    },
+    "well": {
+      "type": "string",
+      "pattern": "^[A-P][0-9]{1,2}$"
+    },
+    "target_id": {
+      "type": "string"
+    },
+    "sample_id": {
+      "type": "string"
+    },
+    "role": {
+      "type": "string"
+    },
+    "replicate_group": {
+      "type": "string"
+    },
+    "replicate_index": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "quantity": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "level_index": {
+      "type": [
+        "integer",
+        "null"
+      ]
+    }
+  },
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.\\-]*$"
+    }
+  }
+}

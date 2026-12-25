@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased
+
+Documentation corrections and the Phase 0 foundation of the replacement
+package (working name `qpkg`); no legacy code changed.
+
+- README: banner stating that QC is reported, not enforced and that results
+  from the legacy scripts are not reportable; known defects recorded; the
+  suite is **75 cases** in 48 test functions (the 1.1.0 entry below says 62);
+  the 60 plate exports are git-ignored and not tracked in this repository.
+- The 1.1.0 entry below says CI regenerates the fixture; no CI existed then.
+  `.github/workflows/ci.yml` is added now with a `legacy-baseline` job that
+  runs the 75 legacy cases unchanged.
+- New top-level directories `src/`, `fixtures/`, `scripts/`, plus `pyproject.toml`
+  and new test sub-directories under `tests/`. See `docs/package-overview.md`.
+
 ## 1.1.0
 
 The pipeline now reads one `data/sample_sheet.xlsx` — a `specimens` tab and an

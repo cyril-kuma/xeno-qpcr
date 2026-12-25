@@ -1,0 +1,63 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "qpkg.instrument/1",
+  "title": "qpkg.instrument/1",
+  "type": "object",
+  "required": [
+    "instrument_id",
+    "plate_rows",
+    "plate_cols",
+    "dyes",
+    "n_cycles"
+  ],
+  "properties": {
+    "instrument_id": {
+      "$ref": "#/$defs/id"
+    },
+    "plate_rows": {
+      "type": "integer",
+      "enum": [
+        8,
+        16
+      ]
+    },
+    "plate_cols": {
+      "type": "integer",
+      "enum": [
+        12,
+        24
+      ]
+    },
+    "dyes": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "passive_reference": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "n_cycles": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "export_dialect": {
+      "type": "string"
+    },
+    "calibration_prerequisites": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.\\-]*$"
+    }
+  }
+}

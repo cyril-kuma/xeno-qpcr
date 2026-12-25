@@ -1,5 +1,15 @@
 # xeno-qpcr
 
+> **Legacy pipeline: frozen. Results from these scripts are not reportable.**
+> In this pipeline QC is *reported, not enforced*: a plate x target that fails its
+> controls or its standard curve still produces positive and negative calls
+> downstream, and the report does not withhold them. Several outputs also carry
+> constants of the original study (see [Known defects](#known-defects-recorded-not-fixed)).
+> The scripts under `bin/`, `modules/` and `main.nf` are not being patched; their
+> replacement is a new package (working name `qpkg`) built in `src/`, `fixtures/`
+> and `tests/` of this repository, starting with Phase 0 (skeleton, synthetic
+> fixture and an independent oracle). See `docs/package-overview.md`.
+
 Detection of *Plasmodium* DNA in blood-fed *Anopheles gambiae* sensu lato by
 singleplex 18S rRNA TaqMan qPCR, from raw QuantStudio exports through MIQE
 quality control to prevalence estimates.
@@ -26,7 +36,7 @@ NXF_SYNTAX_PARSER=v2 nextflow run main.nf -params-file conf/params.yaml -profile
 NXF_SYNTAX_PARSER=v2 nextflow run main.nf -profile test
 
 # the regression suite
-python3 -m pytest tests -q
+python3 -m pytest tests/test_*.py -q   # the legacy suite (75 cases)
 ```
 
 Profiles: `standard` (local), `conda`, `docker`, `slurm`, `test`.
@@ -178,7 +188,7 @@ disagreement abort:
 | `unexpected` | the export has a specimen well the assignment does not list                                                   |
 | `absent`     | the assignment lists a well the export does not contain                                                       |
 
-On the 60 plates shipped here, all 2160 specimen wells match.
+On the 60 plates the study ran (the exports are not tracked in this repository), all 2160 specimen wells matched.
 
 ---
 
@@ -503,9 +513,9 @@ xeno-qpcr/
 │   └── make_report.py           prevalence with Wilson intervals
 ├── data/sample_sheet.xlsx  specimens + assignment, the only description
 │                           of the experiment the pipeline reads
-├── data/plates/            60 QuantStudio exports (R01–R60)
+├── data/plates/            60 QuantStudio exports (R01–R60); git-ignored, not in the repository
 ├── docs/Assay_design.md    the MIQE plate plan this pipeline implements
-├── tests/                  pytest suite (62 tests)
+├── tests/                  pytest suite (75 cases in 48 test functions)
 │   ├── fixtures/                generators for the synthetic test data
 │   └── data/                    the two-plate fixture the test profile runs
 ├── assets/                 placeholders standing in for optional inputs
@@ -525,9 +535,8 @@ xeno-qpcr/
   instrument run files, or state the limitation in the Methods.
 - Decide whether `data/plates/` and `data/sample_sheet.xlsx` ship with the
   repository.
-  They are included here because the analysis is only reproducible with them;
-  `.gitignore` has commented-out lines to exclude them if the specimen data
-  must stay private.
+  At present `data/plates/` is git-ignored, so the exports are not in the
+  repository; only `data/sample_sheet.xlsx` is tracked.
 - Replace the GitHub owner in `nextflow.config` (`docker` profile container),
   `CITATION.cff` and the manifest `homePage` if the repository moves.
 - Tag `v1.1.0` and archive via Zenodo for a DOI.
@@ -579,3 +588,28 @@ One configuration behaviour to know: a `--param` given on the command line
 **replaces a profile's whole `params` block** rather than merging into it. The
 `test` profile therefore sets its own `outdir`, and should be run on its own or
 overridden with `-params-file`, not with `--param` flags.
+
+---
+
+## Known defects (recorded, not fixed)
+
+These were found by an audit of this repository and are recorded here rather
+than patched, because the legacy scripts are frozen (decision D-P0). Each is
+covered by a regression test that the replacement package must pass.
+
+- **QC is reported, not enforced (S-01).** Calls on a failed plate x target are
+  still emitted.
+- **`clean` without evidence (S-02).** The specificity verdict can read `clean`
+  although no validation plate evidences it.
+- **Curve QC needs the vendor's statistics (S-03).** Exports without the
+  `Y-Intercept`, `R(superscript 2)`, `Slope` or `Efficiency` columns break it.
+- **Three definitions of "amplified" (S-04).** A well the instrument called
+  `No Amp` that still carries a Cq is treated differently by calling, control
+  QC and specificity.
+- **Hard-coded seed and prose (S-05).** `bin/randomisation_check.py` writes
+  `randomisation_seed_recorded = 20261001` for any allocation, and
+  `bin/make_report.py` prints "Six specimens were aliquoted onto a second plate"
+  and a whole-mosquito disclaimer whatever the data contain.
+- **Stale documentation (D-01, D-02, D-04, D-06).** Test counts, CI claims,
+  the `--param` merge note and the word "MIQE" were out of date or over-claimed
+  before this correction; MIQE informs the checks, it does not certify them.

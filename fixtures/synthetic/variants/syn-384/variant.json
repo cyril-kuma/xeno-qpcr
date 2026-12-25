@@ -1,0 +1,77 @@
+{
+  "variant": "syn-384",
+  "label": "SYNTHETIC - simulated data, never real",
+  "kind": "generated",
+  "purpose": "K8: 384-well plates, four 96-well quadrants",
+  "seed": 20261227,
+  "parent": null,
+  "rules": {
+    "positive_cq_max": 40,
+    "low_level_cq_min_exclusive": 38,
+    "ipc_cq_max": 32,
+    "control_cq_cap": 40,
+    "positive_window_cq": 2.0,
+    "r2_min": 0.99,
+    "slope_range": [
+      -3.58,
+      -3.1
+    ],
+    "efficiency_range_pct": [
+      90,
+      110
+    ],
+    "std_range_max": 1.0,
+    "sample_range_flag": 1.5,
+    "min_std_levels": 5,
+    "min_host_negative_wells": 1,
+    "min_own_positive_wells": 1
+  },
+  "targets": [
+    {
+      "id": "T1",
+      "reporter": "FAM",
+      "role": "analyte",
+      "shared_oligo_group": null
+    },
+    {
+      "id": "T2",
+      "reporter": "VIC",
+      "role": "analyte",
+      "shared_oligo_group": null
+    },
+    {
+      "id": "T3",
+      "reporter": "NED",
+      "role": "analyte",
+      "shared_oligo_group": null
+    },
+    {
+      "id": "T4",
+      "reporter": "HEX",
+      "role": "analyte",
+      "shared_oligo_group": null
+    }
+  ],
+  "ipc": {
+    "scope": "per_sample",
+    "target_id": "IPC",
+    "reporter": "Cy5"
+  },
+  "geometry": "384_quadrants",
+  "n_cycles": 45,
+  "plates": [
+    {
+      "plate_id": "Q01",
+      "class": "routine",
+      "file": "Q01.xlsx",
+      "replicates": 1
+    },
+    {
+      "plate_id": "Q02",
+      "class": "routine",
+      "file": "Q02.xlsx",
+      "replicates": 1
+    }
+  ],
+  "has_composition": false
+}

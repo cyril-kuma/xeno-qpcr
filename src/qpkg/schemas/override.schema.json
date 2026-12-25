@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "qpkg.override/1",
+  "title": "qpkg.override/1",
+  "type": "object",
+  "required": [
+    "override_id",
+    "plate_id",
+    "target_id",
+    "verdict_ids",
+    "reason",
+    "author",
+    "timestamp"
+  ],
+  "properties": {
+    "override_id": {
+      "type": "string"
+    },
+    "plate_id": {
+      "type": "string"
+    },
+    "target_id": {
+      "type": "string"
+    },
+    "verdict_ids": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "minItems": 1
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 30
+    },
+    "author": {
+      "type": "string",
+      "minLength": 2
+    },
+    "timestamp": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "verdict_table_sha256": {
+      "type": "string"
+    }
+  },
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.\\-]*$"
+    }
+  }
+}

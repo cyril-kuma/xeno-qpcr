@@ -1,0 +1,4 @@
+{
+  "_note": "Pins for the RDML/RDES specification files used by conformance tests (design 7.4). Empty in Phase 0: the pins are chosen in Phase 3, after the specifications have been read. Every entry needs name, url and sha256.",
+  "entries": []
+}

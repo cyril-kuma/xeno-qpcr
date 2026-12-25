@@ -1,0 +1,7 @@
+sample_id,target_id,plate_a,plate_b,call_a,call_b,status
+SYN_020,Pf,R01,R05,positive,negative,discordant
+SYN_020,Pm,R01,R05,negative,withheld,not_assessable
+SYN_020,Po,R01,R05,negative,negative,concordant
+SYN_021,Pf,R02,R06,negative,negative,concordant
+SYN_021,Pm,R02,R06,negative,negative,concordant
+SYN_021,Po,R02,R06,negative,withheld,not_assessable
