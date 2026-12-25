@@ -110,19 +110,22 @@ def validate(layout: dict[str, Any], internal_controls: Collection[str] = ()) ->
     name = f"layout {layout.get('layout_id')}"
     problems = []
     seen: Counter = Counter()
-    contents: dict[str, set] = {}
+    samples: dict[str, set] = {}
+    held_slots: dict[str, set] = {}
     for entry in layout["wells"]:
         row, col = position(entry["well"])
         if row >= layout["rows"] or col >= layout["cols"]:
             problems.append(f"{name}: well {entry['well']} is outside the {layout['rows']} x {layout['cols']} grid")
         seen[entry["well"], entry["target_id"]] += 1
-        contents.setdefault(entry["well"], set()).add((entry["role"], entry["sample_id"], entry.get("slot")))
+        samples.setdefault(entry["well"], set()).add(entry["sample_id"])
+        if "slot" in entry:
+            held_slots.setdefault(entry["well"], set()).add(entry["slot"])
         needs_quantity = entry["role"] == "standard" and entry["target_id"] not in internal_controls
         if needs_quantity and entry.get("quantity") is None:
             problems.append(f"{name}: standard well {entry['well']} x {entry['target_id']} has no quantity")
     problems += [f"{name}: ({well}, {target}) appears {n} times" for (well, target), n in seen.items() if n > 1]
-    problems += [f"{name}: well {well} holds entries that differ in role, sample or slot"
-                 for well, held in contents.items() if len(held) > 1]
+    problems += [f"{name}: well {well} holds more than one sample id or slot"
+                 for well, ids in samples.items() if len(ids) > 1 or len(held_slots.get(well, ())) > 1]
     used = {e["well"] for e in layout["wells"]}
     slots = slot_wells(layout)
     for slot, wells in sorted(slots.items()):

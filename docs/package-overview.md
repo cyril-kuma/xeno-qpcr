@@ -94,3 +94,8 @@ The design document is not edited; these are recorded for its next revision.
   allows `qc` only the types of `io`.
 - `generic_csv` and plugin discovery have no phase in section 9 and are not built; they are tagged Phase 3.
 - 7.1 says every command accepts `--out`; `validate` writes nothing and takes none.
+
+## Known follow-ups
+
+- A plan placing one sample in two slots of one plate no longer compiles: the compiler marks both rows `primary`, and
+  load rejects two `primary` rows for one sample.

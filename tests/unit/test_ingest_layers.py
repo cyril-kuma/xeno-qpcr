@@ -17,6 +17,7 @@ from qpkg.config.validate import VALIDATORS
 from qpkg.io.adapters import quantstudio_xlsx
 from qpkg.io.excel import read_workbook
 from qpkg.layout.compile import compile_layout
+from qpkg.layout.generate import validate as validate_layout
 from qpkg.layout.registry import get_layout
 from qpkg.model.errors import ConfigError, PlateMapError, SchemaViolation, UnreadableInput
 from qpkg.model.ids import normalise
@@ -481,13 +482,11 @@ def test_plan_compile_rejects_what_it_would_ignore_or_miswrite(tmp_path, capsys,
     assert message in capsys.readouterr().err
 
 
-def test_amplify_le_max_without_ipc_cq_max_is_a_config_error(tmp_path, capsys):
-    def change(plan):
-        del plan["rules"]["ipc_cq_max"]
-        plan["control_expectations"]["NTC"]["analyte"] = "amplify_le_max"
-
-    assert _compile_plan(tmp_path, change, "syn-v1")[0] == 5
-    assert "needs rules.ipc_cq_max" in capsys.readouterr().err
+@pytest.mark.parametrize("role", ["NTC", "positive", "sample"])
+def test_amplify_le_max_is_rejected_on_an_analyte(tmp_path, capsys, role):
+    code, _ = _compile_plan(tmp_path, lambda p: p["control_expectations"][role].update(analyte="amplify_le_max"))
+    assert code == 5
+    assert "internal-control cap" in capsys.readouterr().err
 
 
 def test_compile_report_records_the_values_written(tmp_path):
@@ -789,3 +788,20 @@ def test_config_without_plates_is_rejected(config, capsys):
     _edit_yaml(config / "experiment.yaml", lambda d: d["design"].pop("assignment"))
     assert run(["validate", str(config / "experiment.yaml")]) == 5
     assert "no plate rows" in capsys.readouterr().err
+
+
+def _one_well(*entries: dict) -> list[str]:
+    wells = [{"well": "A1", "target_id": t, "role": "sample", "sample_id": "S1", **e}
+             for t, e in zip("AB", entries, strict=True)]
+    return validate_layout({"layout_id": "L", "rows": 8, "cols": 12, "wells": wells})
+
+
+@pytest.mark.parametrize("first, second", [({"role": "standard", "quantity": 10.0}, {"role": "ntc"}),
+                                           ({"slot": 5}, {})])
+def test_a_well_may_differ_in_role_or_omit_a_slot_per_target(first, second):
+    assert _one_well(first, second) == []
+
+
+@pytest.mark.parametrize("second", [{"sample_id": "S2"}, {"slot": 6}])
+def test_a_well_holds_one_sample_and_one_slot(second):
+    assert "well A1 holds" in _one_well({"slot": 5}, second)[0]

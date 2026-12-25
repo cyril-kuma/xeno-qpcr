@@ -71,8 +71,9 @@ def _expectations(plan: dict, defaults: dict, values: _Values, roles: set[str]) 
                                       f"not one of {plan_role!r} x {kind!r}")
                 row["outcome"] = "any"      # the sample IPC rule of rules.ipc applies instead
             elif outcome == "amplify_le_max":
-                if "ipc_cq_max" not in plan["rules"]:
-                    raise ConfigError(f"plan control_expectations: {outcome} of {plan_role!r} needs rules.ipc_cq_max")
+                if kind != "internal_control":
+                    raise ConfigError(f"plan control_expectations: {outcome} takes the internal-control cap, "
+                                      f"not for {plan_role!r} x {kind!r}")
                 row["max_cq"] = plan["rules"]["ipc_cq_max"]
             elif role == "positive" and outcome in ("amplify", "within_window"):
                 row.update(outcome="within_window", window=values.default("positive_window"))
