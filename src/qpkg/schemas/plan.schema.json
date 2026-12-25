@@ -247,7 +247,10 @@
           ]
         },
         "low_level_cq_min_exclusive": {
-          "type": "number"
+          "type": [
+            "number",
+            "null"
+          ]
         },
         "max_std_replicate_range_cq": {
           "type": "number"

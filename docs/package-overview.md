@@ -42,7 +42,9 @@ listed in `required_checks`, or held for only some targets, must have its wells 
 to (`validate`).
 
 A lab with another plate or control set overrides the built-in block template in `layout.block_template` (cell
-positions and sample names, merged key by key) and may add control roles of its own.
+positions and sample names, merged key by key) and may add control roles of its own. Control sample names default to
+`<role>_<target>`; the starter profile supplies the `NTC_`/`ExB_`/`Pos_`/`Neg_Ctl` set. A control role that no required
+check reads is warned about. `rules.low_level_cq_min_exclusive: null` switches a profile's low-level tier off.
 `plate_failure_consequence` is `withhold_calls_for_plate_target`, `review` or `none`; per-check `checks` entries
 (the plan's or the profile's) win over it.
 

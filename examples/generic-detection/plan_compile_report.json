@@ -13,6 +13,19 @@
       "source": "default"
     },
     {
+      "key": "block_template",
+      "value": {
+        "names": {
+          "standard": "{target}_STD_{level}",
+          "ntc": "NTC_{target}",
+          "extraction_blank": "ExB_{target}",
+          "positive": "Pos_{target}",
+          "negative_matrix": "Neg_Ctl"
+        }
+      },
+      "source": "profile"
+    },
+    {
       "key": "claim",
       "value": {
         "analyte_class": "nucleic_acid",
@@ -43,6 +56,11 @@
         "curve_fit",
         "replicate_dispersion"
       ],
+      "source": "derived"
+    },
+    {
+      "key": "unread_control_roles",
+      "value": [],
       "source": "derived"
     },
     {
@@ -351,6 +369,6 @@
   ],
   "profile": {
     "name": "starter",
-    "sha256": "c08eb8f858259069ae51795fee97ee630cecbf243937acd3a3dd23ce894f417d"
+    "sha256": "4345f879b5bfbc2eebbf421c1933ee72c57c47441d92ad66518a1f282535031b"
   }
 }

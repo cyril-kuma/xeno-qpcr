@@ -12,7 +12,7 @@ import yaml
 
 from ...model.errors import ConfigError, IngestIntegrityError, UnreadableInput
 from ..excel import read_workbook
-from .base import Capabilities, RawRun, VendorVocabulary
+from .base import Capabilities, RawRun, VendorVocabulary, unpadded
 
 name = "quantstudio_xlsx"
 capabilities = Capabilities(cq=True, flags=True, curves=False, vendor_curve_stats=True, thresholds=True,
@@ -66,8 +66,7 @@ def _text(value: Any) -> str | None:
 
 
 def _well(value: Any) -> str:
-    text = str(value or "").strip().upper()
-    return text[:1] + text[1:].lstrip("0")
+    return unpadded(str(value or "").strip().upper())
 
 
 class _Coercer:

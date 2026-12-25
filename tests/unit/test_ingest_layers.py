@@ -494,6 +494,11 @@ def test_plate_override_is_warned(tmp_path, capsys):
     (lambda p: p["instrument_profile"].update(export_dialet="x"), "export_dialet"),
     (lambda p: p["control_expectations"]["NTC"].update(analtye="undetermined"), "analtye"),
     (lambda p: p["plates"][0].update({"class": "Validation"}), "plate_class"),
+    (lambda p: p.update(expectation_rows={"negativ_matrix": {"analyte": {"on_fail": "review"}}}), "negativ_matrix"),
+    (lambda p: p.update(expectation_rows={"ntc": {"analtye": {"on_fail": "review"}}}), "analtye"),
+    (lambda p: p["layout"].update(block_template={"names": {"ntcc": "x"}}), "unknown role 'ntcc'"),
+    (lambda p: p["control_expectations"].update(ntc=p["control_expectations"]["NTC"]), "given twice"),
+    (lambda p: p.update(curve_min_levels=9), "9 levels are needed"),
 ])
 def test_plan_compile_rejects_what_it_would_ignore_or_miswrite(tmp_path, capsys, change, message):
     code, out = _compile_plan(tmp_path, change)

@@ -20,8 +20,8 @@ CHECK_NEEDS = {
 }
 
 
-def coverage(check: str, layouts: Mapping[str, Mapping[str, Any]],
-             internal_controls: Collection[str]) -> tuple[list, list]:
+def coverage(check: str, layouts: Mapping[str, Mapping[str, Any]], internal_controls: Collection[str],
+             min_levels: int = 2) -> tuple[list, list]:
     """The (layout id, target) pairs `check` applies to, split into those with its wells and those without."""
     role, internal = CHECK_NEEDS[check]
     covered, uncovered = [], []
@@ -34,6 +34,9 @@ def coverage(check: str, layouts: Mapping[str, Mapping[str, Any]],
             if check == "replicate_dispersion":
                 # dispersion needs two wells of one level
                 enough = max(Counter(w.get("quantity") for w in mine).values(), default=0) >= 2
+            elif check == "curve_fit":
+                # a line needs two levels whatever the limit says
+                enough = len({w.get("quantity") for w in mine}) >= max(min_levels, 2)
             else:
                 enough = bool(mine)
             (covered if enough else uncovered).append((layout_id, target))

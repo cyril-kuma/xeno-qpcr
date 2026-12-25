@@ -4,12 +4,19 @@ from __future__ import annotations
 
 import json
 
+import pandas as pd
 import pytest
 import yaml
 
 from qpkg.cli.fixture import find_fixture_dir
 from qpkg.cli.main import run
+from qpkg.io.adapters import quantstudio_xlsx
+from qpkg.io.adapters.base import unpadded
 from qpkg.model.coverage import CHECK_NEEDS
+from qpkg.model.errors import PlateMapError
+from qpkg.model.tables import WellDesign
+from qpkg.qc.plate_map_gate import ReconcilePolicy, reconcile
+from qpkg.qc.well_state import assign_states
 
 PROFILE_KEYS = ("profile", "expectation_rows")
 
@@ -100,7 +107,8 @@ def test_a_required_check_without_its_wells_is_rejected(tmp_path, capsys, check)
 
     code, out, _ = _compile(tmp_path, _plan(change))
     assert code == 5 and not out.exists()
-    assert f"required check {check} has no {CHECK_NEEDS[check][0]} wells" in capsys.readouterr().err
+    role = "2-level standard" if check == "curve_fit" else CHECK_NEEDS[check][0]
+    assert f"required check {check} has no {role} wells" in capsys.readouterr().err
 
 
 def test_hand_edited_rules_cannot_require_an_uncovered_check(tmp_path, capsys):
@@ -195,12 +203,67 @@ def test_internal_control_in_its_own_block_needs_no_partner(tmp_path):
     assert "multiplexed_with" not in yaml.safe_load((out / "assays" / "assay.yaml").read_text())["targets"][-1]
 
 
-def test_a_task_check_needs_a_declared_task(tmp_path):
+def test_the_plan_spelling_of_a_role_reaches_every_override(tmp_path):
+    def change(plan):
+        plan["expectation_rows"] = {"NTC": {"analyte": {"on_fail": "review"}}}
+        plan["layout"]["block_template"] = {"names": {"NTC": "blank_{target}"}}
+        plan["control_roles"] = [{"role": "NTC", "pattern": "^blank_"}]
+
+    code, out, rules = _compile(tmp_path, _plan(change))
+    assert code == 0
+    row = next(r for r in rules["expectations"] if (r["role"], r["target_role"]) == ("ntc", "analyte"))
+    assert row["on_fail"] == "review"
+    assert [r["pattern"] for r in rules["control_roles"] if r["role"].casefold() == "ntc"] == ["^blank_"]
+    layout = yaml.safe_load(next((out / "layouts").glob("*.yaml")).read_text())
+    assert {w["sample_id"] for w in layout["wells"] if w["role"] == "ntc"} == {"blank_A", "blank_B"}
+
+
+def test_engine_names_no_control_after_one_bench(tmp_path):
+    code, out, _ = _compile(tmp_path, _plan(bare=True))
+    layout = yaml.safe_load(next((out / "layouts").glob("*.yaml")).read_text())
+    assert code == 0
+    assert {"ntc_A", "positive_A", "negative_matrix_A", "A_standard_1"} <= {w["sample_id"] for w in layout["wells"]}
+
+
+def test_plan_switches_the_profile_tier_off(tmp_path):
+    change = {"positive_cq_max": 35, "low_level_cq_min_exclusive": None}
+    code, _, rules = _compile(tmp_path, _plan(lambda p: p["rules"].update(change)))
+    assert code == 0 and "low_level_cq_min_exclusive" not in rules["calling"]
+    assert "low_level_tier" not in rules["calling"]["rules"]
+
+
+def test_controls_no_required_check_reads_are_reported(tmp_path, capsys):
+    code, out, _ = _compile(tmp_path, _plan(lambda p: p.update(required_checks=["positive_control"])))
+    assert code == 0
+    assert "no required check reads the ntc wells" in capsys.readouterr().err
+    values = json.loads((out / "plan_compile_report.json").read_text())["values"]
+    unread = next(v["value"] for v in values if v["key"] == "unread_control_roles")
+    assert {"ntc", "extraction_blank", "negative_matrix", "standard"} <= set(unread)
+
+
+def test_a_curve_cannot_be_required_below_its_levels(tmp_path, capsys):
     code, out, rules = _compile(tmp_path, _plan())
-    for role in rules["control_roles"]:
-        role.pop("task_hint")
-    (out / "rules.yaml").write_text(yaml.safe_dump(rules))
-    assert code == 0 and run(["--quiet", "validate", str(out / "experiment.yaml")]) == 0
+    path = next((out / "layouts").glob("*.yaml"))
+    layout = yaml.safe_load(path.read_text())
+    layout["wells"] = [w for w in layout["wells"] if w["role"] != "standard" or w["level_index"] <= 2]
+    path.write_text(yaml.safe_dump(layout))
+    assert code == 0 and run(["validate", str(out / "experiment.yaml")]) == 5
+    assert "curve_fit has no 5-level standard wells" in capsys.readouterr().err
+
+
+def test_an_undeclared_task_is_not_compared():
+    design = WellDesign.validate(pd.DataFrame([{"plate_id": "P1", "well": "A1", "target_id": "T1", "role": "sample",
+                                                "sample_id": "S1"}]))
+    raw = pd.DataFrame([{"plate_id": "P1", "well": "A1", "target_id": "T1", "vendor_flag": "Amp", "cq_vendor": 20.0,
+                         "sample_name": "S1", "task": "something else"}])
+    observed = assign_states(raw, quantstudio_xlsx.vocabulary(), 45)
+    assert reconcile(observed, design, ReconcilePolicy({})).validation[0]["status"] == "matched"
+    with pytest.raises(PlateMapError):
+        reconcile(observed, design, ReconcilePolicy({"sample": "unknown"}))
+
+
+def test_two_letter_rows_lose_their_zero_padding():
+    assert [unpadded(w) for w in ("A01", "A10", "AA01", "AF48")] == ["A1", "A10", "AA1", "AF48"]
 
 
 def test_unknown_profile_is_named(tmp_path, capsys):

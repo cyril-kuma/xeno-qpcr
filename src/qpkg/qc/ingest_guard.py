@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Any
 from xml.etree import ElementTree
 
-from ..io.adapters.base import RawRun
+from ..io.adapters.base import RawRun, unpadded
 from ..model.errors import IngestIntegrityError, UnreadableInput
 
 _NS = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
@@ -68,8 +68,7 @@ def _status_column(path: Path, spec: dict[str, Any]) -> list[tuple[str, str, str
                 continue
             well, target, flag = (cells.get(c, "") for c in letters)
             if well:
-                well = well.upper()
-                out.append((well[:1] + well[1:].lstrip("0"), target, flag))
+                out.append((unpadded(well.upper()), target, flag))
     except (OSError, KeyError, StopIteration, IndexError, zipfile.BadZipFile, ElementTree.ParseError) as exc:
         raise UnreadableInput(f"{path}: independent re-read failed ({type(exc).__name__}: {exc})") from exc
     if letters is None:

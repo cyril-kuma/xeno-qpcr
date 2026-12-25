@@ -555,7 +555,8 @@ def _plan() -> dict[str, Any]:
                     "efficiency_range_pct": pair,
                     "plate_failure_consequence": {"enum": ["withhold_calls_for_plate_target", "review", "none"]},
                     # added by neutral-0.2
-                    "low_level_cq_min_exclusive": _NUM, "max_std_replicate_range_cq": _NUM,
+                    "low_level_cq_min_exclusive": _NULLABLE_NUM,          # null: no low-level tier
+                    "max_std_replicate_range_cq": _NUM,
                     "control_amplification_cq_max": _NUM,
                 },
             },

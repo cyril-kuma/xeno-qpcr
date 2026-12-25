@@ -151,8 +151,11 @@ def required_checks_coverable(exp: Experiment) -> list[str]:
     out = []
     for check in qc["required_checks"]:
         if check in CHECK_NEEDS:
-            covered, uncovered = coverage(check, used, internal)
+            min_levels = qc.get("curve_fit", {}).get("min_levels", 2)
+            covered, uncovered = coverage(check, used, internal, min_levels)
             role = CHECK_NEEDS[check][0]
+            if check == "curve_fit":
+                role = f"{max(min_levels, 2)}-level standard"
             out += [f"rules: required check {check} has no {role} wells for target {target} on layout {lid}"
                     for lid, target in uncovered]
             if not covered and not uncovered:

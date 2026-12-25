@@ -11,6 +11,13 @@ checks:
   replicate_dispersion: {on_fail: review, withholds: []}
   ipc_matrix_control: {on_fail: review, withholds: []}
   specificity: {on_fail: withhold, withholds: [dependents]}
+block_template:
+  names:
+    standard: "{target}_STD_{level}"
+    ntc: "NTC_{target}"
+    extraction_blank: "ExB_{target}"
+    positive: "Pos_{target}"
+    negative_matrix: "Neg_Ctl"
 control_roles:
   - {role: ntc, pattern: "^NTC_"}
   - {role: extraction_blank, pattern: "^ExB_"}

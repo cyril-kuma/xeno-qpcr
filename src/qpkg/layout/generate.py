@@ -93,7 +93,7 @@ def expand(layout: dict[str, Any], internal_controls: Collection[str] = ()) -> d
         origin = (anchor.get("row", 0), anchor.get("col", 0))
         name = anchor["target_id"] if kind == "multiplex_wells" else block["target_id"]
         for cell, entry in _block(template, params, name):
-            if name in internal_controls and entry["role"] == "standard":
+            if kind != "multiplex_wells" and name in internal_controls and entry["role"] == "standard":
                 continue        # a block of its own for an internal control holds no standard series
             for target in (block["target_id"], *block.get("companions", [])):
                 place(cell, origin, target, entry)
