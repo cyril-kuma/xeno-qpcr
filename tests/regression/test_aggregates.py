@@ -4,8 +4,9 @@ from __future__ import annotations
 
 import pandas as pd
 import pytest
+import yaml
 
-from ._support import CLOSED_PAIRS, Results, acceptance, codes, truth
+from ._support import CLOSED_PAIRS, Results, acceptance, assert_curves_match, codes, run_package, truth
 
 
 @acceptance("T-GATE-1", 2)
@@ -51,7 +52,7 @@ def test_T_CLOSED_SET(core: Results):
     # plus the specificity fail on V01 exists only once the composition is declared (syn-core+composition, T-F08)
 
 
-@acceptance("T-INV-1", 2)
+@acceptance("T-INV-1", 3)
 def test_T_INV_1_invalid_and_withheld_never_negative(core: Results):
     summary = core.text("report.md")
     for state in ("positive", "negative", "invalid", "withheld"):
@@ -70,14 +71,8 @@ def test_T_IPC_0_no_false_ipc_channel_fails(core: Results):
 
 @acceptance("T-CURVE", 2)
 def test_T_CURVE_all_21_fits(core: Results):
-    expected = truth("syn-core", "expected_curve_fits").rename(columns={"plate": "plate_id", "target": "target_id"})
-    own = core.curves
-    merged = expected.merge(own, on=["plate_id", "target_id"], suffixes=("_gt", ""))
-    assert len(merged) == 21
-    assert ((merged.slope - merged.slope_gt).abs() <= 0.005).all()
-    assert ((merged.intercept - merged.icpt).abs() <= 0.05).all()
-    assert ((merged.r2 - merged.r2_gt).abs() <= 0.0005).all()
-    assert ((merged.efficiency_pct - merged.eff).abs() <= 0.1).all()
+    assert len(core.curves) == 21
+    assert_curves_match(core.curves, "syn-core")
 
 
 @acceptance("T-LOW", 2)
@@ -99,3 +94,15 @@ def test_T_LOW_boundary_table_and_fixture_case(tmp_path):
     assert list(zip(window.plate, window.sample_name, window.target, strict=True)) == [("R04", "SYN_058", "Pf")]
     assert window.true_ct.iloc[0] == pytest.approx(38.316, abs=1e-3)
     assert pd.notna(window.plate_target_should_be_withheld.iloc[0])
+
+    core = run_package("syn-core", tmp_path / "base")
+    ntc = core.verdict("ntc_clean", "R04", "Pf", "fail").iloc[0]
+    record = {"override_id": "O1", "plate_id": "R04", "target_id": "Pf", "verdict_ids": [ntc.verdict_id],
+              "reason": "NTC well re-read by the operator; the contamination is documented and accepted.",
+              "author": "tester", "timestamp": "2026-12-25T12:00:00Z",
+              "verdict_table_sha256": core.verdict_table_sha256}
+    overrides = tmp_path / "overrides.yaml"
+    overrides.write_text(yaml.safe_dump([record]))
+    c = run_package("syn-core", tmp_path / "waived", overrides=overrides).calls
+    row = c[(c.plate_id == "R04") & (c.sample_id == "SYN_058") & (c.target_id == "Pf")].iloc[0]
+    assert row.call == "positive" and row.tier == "low_level" and "O1" in codes(row.override_ids)

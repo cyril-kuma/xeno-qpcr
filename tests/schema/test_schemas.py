@@ -70,7 +70,16 @@ def test_well_names_are_normalised_without_zero_padding():
     well = {"plate_id": "R01", "well": "A1", "target_id": "Pf", "role": "sample", "sample_id": "S1"}
     assert _validator("well").is_valid(well)
     assert _validator("well").is_valid({**well, "well": "P24"})
-    assert not _validator("well").is_valid({**well, "well": "A01"} | {"well": "Q1"})
+    for bad in ("A01", "A0", "Q1"):
+        assert not _validator("well").is_valid({**well, "well": bad}), bad
+
+
+def test_manifest_gate_counts_are_typed():
+    gate = build_schema("manifest")["properties"]["gate"]
+    validator = jsonschema.Draft202012Validator(gate)
+    assert validator.is_valid({"closed": 4, "open_override": 0, "rerun_list": "rerun_list.csv"})
+    for bad in ({"closed": "none"}, {"open_override": "0"}, {"rerun_list": 4}):
+        assert not validator.is_valid(bad), bad
 
 
 def test_experiment_is_closed_and_manifest_schema_is_versioned():

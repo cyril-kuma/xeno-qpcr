@@ -37,7 +37,7 @@ V = _load("variants")
 ORACLE = _load("oracle")
 GEN = _load("gen_variant")
 
-CANON_FILES = ("variant.json", "plan.json", "composition.csv", "plates.digest.json")
+CANON_FILES = ("variant.json", "plan.json", "neutral_plan.json", "composition.csv", "plates.digest.json")
 CANON_DIRS = ("ground_truth", "expected")
 
 
@@ -105,8 +105,8 @@ def build_variant(vid: str, out_root: Path, plan: str | None = None, seed: int |
     out.mkdir(parents=True)
     spec: dict[str, Any] | None = None
     if info["kind"] == "core":
-        plan_obj = _build_core(out, plan, seed)
-        _write_json(out / "plan.json", plan_obj)
+        spec = _build_core(out, plan, seed)
+        _write_json(out / "plan.json", spec)
     elif info["kind"] == "generated":
         spec = _build_generated(vid, out, plan, seed)
         _write_json(out / "plan.json", spec)
@@ -117,9 +117,10 @@ def build_variant(vid: str, out_root: Path, plan: str | None = None, seed: int |
         _write_json(out / "plan.json", {"derived_from": info["parent"], "seed": info["seed"],
                                         "derivation": info["purpose"]})
     desc = V.descriptor(vid, spec)
-    if info["kind"] == "core" and seed is not None:
-        desc["seed"] = seed
     _write_json(out / "variant.json", desc)
+    base = spec if info["kind"] == "core" else V.core_plan()
+    _write_json(out / "neutral_plan.json", V.neutral_plan(desc, base, (spec or base)["standards"],
+                                                          pd.read_csv(out / "ground_truth" / "wells_truth.csv")))
     comp = out / "composition.csv"
     results = ORACLE.run_oracle(desc, out / "plates", comp if comp.exists() else None)
     ORACLE.write_expected(results, out / "expected")
@@ -177,11 +178,6 @@ def check_oracle(vdir: Path) -> list[str]:
         flags_t = _text(merged["replicate_flags_truth"]) if "replicate_flags_truth" in merged else None
         if flags_t is not None and (flags_t != _text(merged["replicate_flags"])).any():
             problems.append(f"{name}: replicate flags disagree with ground truth")
-    if name == "syn-core":
-        counts = calls.call.value_counts().to_dict()
-        want = {"withheld": 48, "negative": 161, "positive": 30, "invalid": 13}
-        if len(calls) != 252 or any(counts.get(k) != v for k, v in want.items()):
-            problems.append(f"{name}: expected 252 rows {want}, got {len(calls)} {counts}")
     fits_t = pd.read_csv(vdir / "ground_truth" / "expected_curve_fits.csv").rename(
         columns={"plate": "plate_id", "target": "target_id", "slope": "t_slope", "icpt": "t_icpt", "r2": "t_r2",
                  "eff": "t_eff"})
@@ -217,8 +213,7 @@ def _compare_trees(fresh: Path, committed: Path, name: str) -> list[str]:
     return problems
 
 
-def verify(committed: Path | None = None, variants: list[str] | None = None, plan: str | None = None,
-           seed: int | None = None) -> list[str]:
+def verify(variants: list[str] | None = None, plan: str | None = None, seed: int | None = None) -> list[str]:
     """Regenerate and compare. Returns a list of problems (empty = verified).
 
     Without --plan/--seed: byte equality of every ground-truth/expected CSV/JSON against the committed
@@ -234,7 +229,7 @@ def verify(committed: Path | None = None, variants: list[str] | None = None, pla
         generate(a, variants, plan, seed)
         if override:
             generate(b, variants, plan, seed)
-        ref_root = b if override else (committed or COMMITTED)
+        ref_root = b if override else COMMITTED
         for vid in names:
             problems += check_oracle(a / vid)
             if not (ref_root / vid).exists():

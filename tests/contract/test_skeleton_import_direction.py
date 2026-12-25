@@ -7,7 +7,13 @@ this is the same rule applied now so that the skeleton cannot start with an upwa
 from __future__ import annotations
 
 import ast
+import os
+import pkgutil
+import subprocess
+import sys
 from pathlib import Path
+
+import qpkg
 
 SRC = Path(__file__).resolve().parents[2] / "src" / "qpkg"
 
@@ -74,6 +80,9 @@ def test_provenance_and_model_are_leaves():
 
 
 def test_argparse_only_in_cli():
-    offenders = [str(p.relative_to(SRC)) for p in SRC.rglob("*.py")
-                 if "argparse" in p.read_text(encoding="utf-8") and p.relative_to(SRC).parts[0] != "cli"]
-    assert offenders == []
+    below_cli = [m.name for m in pkgutil.walk_packages(qpkg.__path__, "qpkg.")
+                 if m.name.split(".")[1] not in ("cli", "__main__")]
+    script = "import importlib, sys\n" + "".join(f"importlib.import_module({n!r})\n" for n in below_cli) + \
+             "sys.exit('argparse' in sys.modules)"
+    env = dict(os.environ, PYTHONPATH=str(SRC.parent))
+    assert subprocess.run([sys.executable, "-c", script], env=env).returncode == 0

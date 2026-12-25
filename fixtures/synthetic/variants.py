@@ -9,6 +9,7 @@ from __future__ import annotations
 import copy
 import json
 import shutil
+import statistics
 from pathlib import Path
 from typing import Any
 
@@ -143,15 +144,19 @@ def core_plan() -> dict[str, Any]:
     return json.loads((HERE / "core" / "neutral_plan.json").read_text())
 
 
+def rules_of(plan_rules: dict[str, Any]) -> dict[str, Any]:
+    return {**RULES, **{k: v for k, v in plan_rules.items() if k in RULES}}
+
+
 def descriptor(vid: str, spec: dict[str, Any] | None = None) -> dict[str, Any]:
     """The variant descriptor consumed by the oracle (and by the package's golden tests)."""
     info = VARIANTS[vid]
     kind = info["kind"]
     d: dict[str, Any] = {"variant": vid, "label": LABEL, "kind": kind, "purpose": info["purpose"],
-                         "seed": info["seed"], "parent": info.get("parent"), "rules": RULES}
+                         "seed": info["seed"], "parent": info.get("parent")}
     if kind == "generated":
         s = spec or generated_spec(vid)
-        d.update(seed=s["seed"], targets=[{"id": t["id"], "reporter": t["reporter"], "role": t["role"],
+        d.update(rules=s["rules"], seed=s["seed"], targets=[{"id": t["id"], "reporter": t["reporter"], "role": t["role"],
                                            "shared_oligo_group": t.get("shared_oligo_group")} for t in s["targets"]],
                  ipc=s["ipc"], geometry=s["geometry"], n_cycles=s["n_cycles"],
                  plates=[{"plate_id": p["plate_id"], "class": p["class"], "file": p["file"],
@@ -159,10 +164,73 @@ def descriptor(vid: str, spec: dict[str, Any] | None = None) -> dict[str, Any]:
         if "design_seed" in s:
             d["design_seed"] = s["design_seed"]
     else:
-        d.update(targets=copy.deepcopy(CORE_TARGETS), ipc=IPC, geometry="96_blocks", n_cycles=45,
+        plan = spec or core_plan()
+        analytes = [a for a in plan["assays"] if a["role"] == "analyte"]
+        d.update(rules=rules_of(plan["rules"]),
+                 targets=[dict(t, reporter=a["reporter"], shared_oligo_group=a.get("shared_oligo_group"))
+                          for t, a in zip(CORE_TARGETS, analytes, strict=True)],
+                 ipc=IPC, geometry="96_blocks", n_cycles=plan["instrument_profile"]["n_cycles"],
                  plates=[dict(p, replicates=1) for p in CORE_PLATES])
+        if info["kind"] == "core":
+            d["seed"] = plan["synthetic_model"]["seed"]
     d["has_composition"] = vid in ("syn-core+composition", "syn-s02")
     return d
+
+
+# ---------------------------------------------------------------- the neutral plan `plan compile` reads (design 5.3)
+
+def neutral_plan(desc: dict[str, Any], base: dict[str, Any], standards: dict[str, Any],
+                 truth: pd.DataFrame) -> dict[str, Any]:
+    """The neutral plan of a built variant, with the target ids of its workbooks."""
+    wide = desc["geometry"] == "384_quadrants"
+    targets = desc["targets"]
+    ipc = desc["ipc"] if desc["ipc"]["scope"] != "none" else None
+    assays = []
+    for i, t in enumerate(targets):
+        assay = {"id": t["id"], "reporter": t["reporter"], "chemistry": "hydrolysis_probe", "role": t["role"],
+                 "block_col": 12 * (i % 2) if wide else 4 * i}
+        if wide:
+            assay["block_row"] = 8 * (i // 2)
+        if t.get("shared_oligo_group"):
+            assay["shared_oligo_group"] = t["shared_oligo_group"]
+        assays.append(assay)
+    if ipc:
+        assays.append({"id": ipc["target_id"], "reporter": ipc["reporter"], "chemistry": "hydrolysis_probe",
+                       "role": "internal_control", "multiplexed_with": targets[0]["id"], "scope": ipc["scope"]})
+    plates, seen = [], {}
+    for p in desc["plates"]:
+        wells = truth[(truth.plate == p["plate_id"]) & (truth.task == "UNKNOWN") & (truth.target == targets[0]["id"])]
+        ordered = sorted(zip(wells.well, wells.sample_name, strict=True), key=lambda w: (int(w[0][1:]), w[0][0]))
+        slots = list(dict.fromkeys(name for _, name in ordered))
+        for name in slots:
+            seen.setdefault(name, []).append(p["plate_id"])
+        plates.append(dict(p, slots=slots))
+    rules = desc["rules"]
+    profile = {"id": "generic_384" if wide else "generic_96", "plate_rows": 16 if wide else 8,
+               "plate_cols": 24 if wide else 12, "dyes": [a["reporter"] for a in assays], "passive_reference": "ROX",
+               "export_dialect": base["instrument_profile"]["export_dialect"], "n_cycles": desc["n_cycles"]}
+    layout = dict(base["layout"], sample_slots_per_plate=max(len(p["slots"]) for p in plates),
+                  sample_replicates_per_target=statistics.mode(p["replicates"] for p in plates))
+    if desc["kind"] != "generated":    # the core family keeps what its plan declares, under the workbooks' ids
+        analytes = [a["id"] for a in base["assays"] if a["role"] == "analyte"]
+        names = dict(zip(analytes, (t["id"] for t in targets), strict=True))
+        assays = [{k: names.get(v, v) if k in ("id", "multiplexed_with") else v for k, v in a.items()}
+                  for a in base["assays"]]
+        profile, layout = base["instrument_profile"], base["layout"]
+    return {
+        "_label": LABEL,
+        "plan_version": base["plan_version"],
+        "instrument_profile": profile,
+        "assays": assays,
+        "standards": {"levels": len(standards["copies"]), "copies": standards["copies"],
+                      "replicates": standards["replicates"], "dilution_factor": 10},
+        "layout": layout,
+        "control_expectations": base["control_expectations"],
+        "rules": {k: rules.get(k, v) for k, v in base["rules"].items()},
+        "plates": plates,
+        "design": {"seed": desc.get("design_seed"),
+                   "primary": {name: on[0] for name, on in seen.items() if len(on) > 1}},
+    }
 
 
 # ---------------------------------------------------------------- derivations of the core variant

@@ -46,6 +46,9 @@ def test_usage_errors_exit_1_not_2(capsys):
     assert "requires --out" in capsys.readouterr().err
 
 
+IMPLEMENTED = {f"qpkg.model.schema_defs.{name}" for name in ("all_schemas", "build_schema", "sid")}
+
+
 def test_every_skeleton_function_raises_not_implemented_in_phase():
     checked = 0
     for mod in pkgutil.walk_packages(qpkg.__path__, "qpkg."):
@@ -55,7 +58,7 @@ def test_every_skeleton_function_raises_not_implemented_in_phase():
         for name, fn in inspect.getmembers(module, inspect.isfunction):
             if fn.__module__ != module.__name__ or name.startswith("_"):
                 continue
-            if "todo(" not in inspect.getsource(fn):
+            if f"{module.__name__}.{name}" in IMPLEMENTED:
                 continue
             params = inspect.signature(fn).parameters
             args = [None] * sum(1 for p in params.values() if p.default is inspect.Parameter.empty)

@@ -110,9 +110,15 @@
     "gate": {
       "type": "object",
       "properties": {
-        "closed": {},
-        "open_override": {},
-        "rerun_list": {}
+        "closed": {
+          "type": "integer"
+        },
+        "open_override": {
+          "type": "integer"
+        },
+        "rerun_list": {
+          "type": "string"
+        }
       }
     },
     "outputs": {

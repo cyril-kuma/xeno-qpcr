@@ -7,26 +7,17 @@ shares no code with it, so that oracle and package can later be compared as two 
 from __future__ import annotations
 
 import importlib.util
-import os
 import sys
 from pathlib import Path
 from types import ModuleType
 
-from .._identity import ENV_PREFIX
 
-
-def find_fixture_dir(explicit: str | None = None) -> Path:
-    candidates = []
-    if explicit:
-        candidates.append(Path(explicit))
-    if os.environ.get(f"{ENV_PREFIX}_FIXTURES_DIR"):
-        candidates.append(Path(os.environ[f"{ENV_PREFIX}_FIXTURES_DIR"]))
-    here = Path(__file__).resolve()
-    candidates += [p / "fixtures" / "synthetic" for p in (Path.cwd(), *here.parents)]
-    for cand in candidates:
+def find_fixture_dir() -> Path:
+    for parent in (Path.cwd(), *Path(__file__).resolve().parents):
+        cand = parent / "fixtures" / "synthetic"
         if (cand / "tool.py").is_file():
             return cand.resolve()
-    raise FileNotFoundError("fixtures/synthetic/tool.py not found; run from a source checkout or pass --fixtures-dir")
+    raise FileNotFoundError("fixtures/synthetic/tool.py not found; run from a source checkout")
 
 
 def load_tool(fixture_dir: Path) -> ModuleType:
@@ -39,14 +30,13 @@ def load_tool(fixture_dir: Path) -> ModuleType:
 
 
 def run(args) -> int:
-    tool = load_tool(find_fixture_dir(args.fixtures_dir))
+    tool = load_tool(find_fixture_dir())
     variants = None if not args.variant or args.variant == ["all"] else args.variant
     if args.action == "generate":
         out = Path(args.out)
         tool.generate(out, variants=variants, plan=args.plan, seed=args.seed, plates=not args.no_plates)
         return 0
-    problems = tool.verify(Path(args.committed) if args.committed else None, variants=variants,
-                           plan=args.plan, seed=args.seed)
+    problems = tool.verify(variants=variants, plan=args.plan, seed=args.seed)
     for line in problems:
         print(line, file=sys.stderr)
     if not args.quiet:

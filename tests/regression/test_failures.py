@@ -7,6 +7,7 @@ stubs in Phase 0 and are converted by Phase 2.
 from __future__ import annotations
 
 import json
+import re
 
 import pandas as pd
 import pytest
@@ -67,7 +68,7 @@ def test_T_F02b_extraction_blank_contamination(core: Results):
     assert core.gate_of("R04", "Po") == "open"
 
 
-@acceptance("T-F03a", 2)
+@acceptance("T-F03a", 3)
 def test_T_F03a_outlier_standard_replicate(core: Results):
     curve = core.curves[(core.curves.plate_id == "R02") & (core.curves.target_id == "Pf")].iloc[0]
     assert curve.r2 == pytest.approx(0.99076, abs=5e-4)
@@ -77,6 +78,8 @@ def test_T_F03a_outlier_standard_replicate(core: Results):
     disp = core.verdict("replicate_dispersion", "R02", "Pf", "fail")
     assert len(disp) == 1 and disp.iloc[0].on_fail == "review"
     assert codes(disp.iloc[0].evidence_wells) == ["D2"]
+    observed = [float(x) for x in re.findall(r"\d+\.\d+", str(disp.iloc[0].observed))]
+    assert any(x == pytest.approx(1.925, abs=1e-3) for x in observed)
     assert core.gate_of("R02", "Pf") == "open"
     pair = core.calls[(core.calls.plate_id == "R02") & (core.calls.target_id == "Pf")]
     assert len(pair) == 12 and not (pair.call == "withheld").any()
@@ -117,7 +120,7 @@ def test_T_F05_positive_control_dropout(core: Results):
     assert codes(v.iloc[0].evidence_wells) == ["H9"]
 
 
-@acceptance("T-F06", 2)
+@acceptance("T-F06", 3)
 def test_T_F06_dead_ipc_in_one_matrix_control(core: Results):
     v = core.verdict("ipc_matrix_control", "R03", "IPC", "fail")
     assert len(v) == 1 and v.iloc[0].on_fail == "review"
@@ -138,7 +141,7 @@ def test_T_F07_host_cross_reactivity(core: Results):
     assert float(v.iloc[0].observed_cq) == pytest.approx(37.4, abs=0.05)     # <= 40, so it counts
 
 
-@acceptance("T-F05+F07", 2)
+@acceptance("T-F05+F07", 3)
 def test_T_F05_F07_overlap_and_override(core: Results, tmp_path):
     fails = core.verdicts[(core.verdicts.plate_id == "R06") & (core.verdicts.target_id == "Po")
                           & (core.verdicts.status == "fail")]
@@ -150,7 +153,7 @@ def test_T_F05_F07_overlap_and_override(core: Results, tmp_path):
     ids = list(fails.verdict_id)
     reason = "Both control wells re-read by the operator; the dropout and the cross-reactive well are documented."
     base = {"plate_id": "R06", "target_id": "Po", "reason": reason, "author": "tester",
-            "timestamp": "2026-12-25T12:00:00Z", "verdict_table_sha256": core.manifest["verdict_table_sha256"]}
+            "timestamp": "2026-12-25T12:00:00Z", "verdict_table_sha256": core.verdict_table_sha256}
     partial = tmp_path / "partial.yaml"
     partial.write_text(_yaml([dict(base, override_id="O1", verdict_ids=[ids[0]])]))
     r1 = run_package("syn-core", tmp_path / "partial", overrides=partial)

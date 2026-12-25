@@ -52,8 +52,6 @@ def build_parser() -> argparse.ArgumentParser:
     fx.add_argument("--plan", help="plan file; only valid with a single variant that takes one")
     fx.add_argument("--seed", type=int, help="seed override; only valid with a single variant")
     fx.add_argument("--out", help="generate: output directory (required)")
-    fx.add_argument("--committed", help="verify: directory holding the committed variants")
-    fx.add_argument("--fixtures-dir", help="path to fixtures/synthetic (default: auto-detected)")
     fx.add_argument("--no-plates", action="store_true", help="generate: skip writing plate workbooks")
 
     sc = sub.add_parser("schema", help="write the committed JSON Schemas")

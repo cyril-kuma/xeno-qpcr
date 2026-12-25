@@ -85,6 +85,15 @@ def test_rename_leaves_legacy_and_identity_metadata_alone(tmp_path):
         assert (dest / rel).read_bytes() == (ROOT / rel).read_bytes(), rel
 
 
+def test_rename_onto_an_existing_package_changes_nothing(tmp_path):
+    dest = _tree(tmp_path)
+    (dest / "src" / NEW).mkdir()
+    before = {p: p.read_bytes() for p in dest.rglob("*") if p.is_file()}
+    with pytest.raises(SystemExit):
+        rename_package.main([NEW, "--root", str(dest)])
+    assert {p: p.read_bytes() for p in dest.rglob("*") if p.is_file()} == before
+
+
 @pytest.mark.parametrize("bad", ["Bad-Name", "1abc", "a", "has space"])
 def test_rename_rejects_invalid_names(bad, tmp_path):
     with pytest.raises(SystemExit):

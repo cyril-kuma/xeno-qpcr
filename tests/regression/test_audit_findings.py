@@ -3,15 +3,27 @@
 from __future__ import annotations
 
 import re
+import shutil
 
 import pytest
 
-from ._support import CLOSED_PAIRS, Results, acceptance, cli, run_package
+from ._support import (
+    CLOSED_PAIRS,
+    Results,
+    acceptance,
+    assert_curves_match,
+    cli,
+    compile_config,
+    edit_workbook,
+    run_config,
+    run_package,
+    set_data_root,
+)
 
 LEGACY_WORDS = ["2026" + "1001", "Six specimens", "Anopheles", "Plasmodium", "mosquito", "blood meal", "three channels"]
 
 
-@acceptance("T-S01", 2)
+@acceptance("T-S01", 3)
 def test_T_S01_qc_reported_not_enforced(core: Results):
     c = core.calls
     for plate, target in CLOSED_PAIRS:
@@ -36,9 +48,10 @@ def test_T_BYPASS_gate_cannot_be_skipped(core: Results, tmp_path):
             call(forbidden, rules=None, curve_fits=None, exp=None)
     with pytest.raises(GateBypassError):
         call(GatedObservations(validated.frame), rules=None, curve_fits=None, exp=None)    # hand-built
-    edited = tmp_path / "gated_observations.csv"
-    edited.write_text(core.text("gated_observations.csv") + "\n")          # break gate_manifest_sha256
-    proc = cli("call", "exp.yaml", "--gated", str(tmp_path))
+    edited = shutil.copytree(core.root, tmp_path / "edited")
+    gated = edited / "gated_observations.csv"
+    gated.write_text(gated.read_text() + "\n")                             # break gate_manifest_sha256
+    proc = cli("call", str(core.exp), "--gated", str(edited), "--out", str(tmp_path / "called"))
     assert proc.returncode == 8
 
 
@@ -54,16 +67,21 @@ def test_T_S02_clean_requires_evidence(tmp_path):
     assert "negative in all three channels" not in text
     targets = set(r.calls.target_id)
     assert targets == {"Pf", "Pm", "Po"}                                      # channels equal the config's targets
+    two = run_package("syn-generic", tmp_path / "two")
+    assert set(two.calls.target_id) == {"A", "B"}                             # a 2-target config prints two
+    assert "three channels" not in two.all_output_text()
 
 
 @acceptance("T-S03", 2)
 def test_T_S03_curve_qc_without_vendor_stats(tmp_path):
     r = run_package("syn-s03", tmp_path)                                      # exits 0, no KeyError
     assert len(r.curves) == 21
+    assert_curves_match(r.curves, "syn-s03")
     cross = r.verdicts[r.verdicts.check_id == "vendor_crosscheck"]
-    assert (cross.status == "pass").all() and cross.observed.astype(str).str.contains("null|None|nan").all()
+    assert len(cross) == 21 and (cross.status == "pass").all() and cross.observed.astype(str).str.contains("null|None|nan").all()
     r_core = run_package("syn-core", tmp_path / "core")
     diffs = r_core.curves.filter(like="vendor_diff")
+    assert len(diffs) == 21 and diffs.shape[1] and diffs.notna().all().all()
     assert diffs.abs().to_numpy().max() <= 0.5                                # each difference reported, none exceeds tol
 
 
@@ -81,6 +99,33 @@ def test_T_S04_one_definition_of_amplified_on_fixture(tmp_path):
     r = run_package("syn-s04", tmp_path)
     assert len(r.verdict("ntc_clean", "R01", "Pm", "pass")) == 1
     assert not ((r.calls.plate_id == "R01") & (r.calls.cq == 22.71)).any()
+
+    def ntc_pm(ws, column, value):
+        h = {ws.cell(47, j).value: j for j in range(1, ws.max_column + 1)}
+        row = next(i for i in range(48, ws.max_row + 1)
+                   if ws.cell(i, h["Well Position"]).value == "A7" and ws.cell(i, h["Target Name"]).value == "Pm")
+        ws.cell(row, h[column], value)
+
+    def silent_specimen(ws, value):
+        h = {ws.cell(47, j).value: j for j in range(1, ws.max_column + 1)}
+        row = next(i for i in range(48, ws.max_row + 1) if ws.cell(i, h["Task"]).value == "UNKNOWN"
+                   and ws.cell(i, h["Target Name"]).value != "IPC" and ws.cell(i, h["Amp Status"]).value == "No Amp")
+        ws.cell(row, h["CT"], value)
+
+    def rerun_with(name, edit):
+        plates = edit_workbook("syn-s04", "SYNTHETIC_18S_qPCR_R01.xlsx", tmp_path / name, edit)
+        exp = compile_config("syn-s04", tmp_path / name)
+        set_data_root(exp, plates)
+        return run_config(exp, tmp_path / name / "results")
+
+    amplified = rerun_with("amp", lambda ws: ntc_pm(ws, "Amp Status", "Amp"))
+    assert len(amplified.verdict("ntc_clean", "R01", "Pm", "fail")) == 1
+    for name, edit in (("control", lambda ws: ntc_pm(ws, "CT", 12.0)),        # both wells stay No Amp
+                       ("specimen", lambda ws: silent_specimen(ws, 12.0))):
+        perturbed = rerun_with(name, edit)
+        for column in ("call", "cq"):
+            assert perturbed.calls[column].equals(r.calls[column])
+        assert perturbed.verdicts.status.equals(r.verdicts.status)
     # static contract: controls, specificity, ipc and the calling engine never read vendor columns
     from pathlib import Path
 

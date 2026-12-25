@@ -1,5 +1,11 @@
 plate_id,target_id,check_id,status,on_fail,reason_code,evidence_wells,detail
+*,*,ingest_integrity,pass,withhold,,,
+R01,*,plate_map_gate,pass,withhold,,,
+R01,IPC,extraction_blank_clean,pass,review,,,
 R01,IPC,ipc_matrix_control,pass,review,,,
+R01,IPC,ntc_clean,pass,review,,,
+R01,IPC,positive_control,pass,review,,,
+R01,IPC,standards_complete,pass,review,,,
 R01,Pf,curve_fit,pass,withhold,,,slope=-3.3498;r2=0.99944;eff=98.85
 R01,Pf,extraction_blank_clean,pass,withhold,,,
 R01,Pf,matrix_negative,pass,withhold,,,
@@ -7,6 +13,7 @@ R01,Pf,ntc_clean,pass,withhold,,,
 R01,Pf,positive_control,pass,withhold,,,
 R01,Pf,replicate_dispersion,pass,review,,,
 R01,Pf,standards_complete,pass,withhold,,,levels_amplified=6
+R01,Pf,vendor_crosscheck,pass,review,,,diff_slope=0.000244;diff_intercept=0.002193;diff_r2=0.000439;diff_efficiency_pct=0.048350
 R01,Pm,curve_fit,pass,withhold,,,slope=-3.3019;r2=0.99982;eff=100.84
 R01,Pm,extraction_blank_clean,pass,withhold,,,
 R01,Pm,matrix_negative,pass,withhold,,,
@@ -14,6 +21,7 @@ R01,Pm,ntc_clean,pass,withhold,,,
 R01,Pm,positive_control,pass,withhold,,,
 R01,Pm,replicate_dispersion,pass,review,,,
 R01,Pm,standards_complete,pass,withhold,,,levels_amplified=6
+R01,Pm,vendor_crosscheck,pass,review,,,diff_slope=0.000106;diff_intercept=0.002313;diff_r2=0.000179;diff_efficiency_pct=0.042895
 R01,Po,curve_fit,pass,withhold,,,slope=-3.3480;r2=0.99941;eff=98.92
 R01,Po,extraction_blank_clean,pass,withhold,,,
 R01,Po,matrix_negative,pass,withhold,,,
@@ -21,7 +29,13 @@ R01,Po,ntc_clean,pass,withhold,,,
 R01,Po,positive_control,pass,withhold,,,
 R01,Po,replicate_dispersion,pass,review,,,
 R01,Po,standards_complete,pass,withhold,,,levels_amplified=6
+R01,Po,vendor_crosscheck,pass,review,,,diff_slope=0.000028;diff_intercept=0.004543;diff_r2=0.000411;diff_efficiency_pct=0.024500
+R02,*,plate_map_gate,pass,withhold,,,
+R02,IPC,extraction_blank_clean,pass,review,,,
 R02,IPC,ipc_matrix_control,pass,review,,,
+R02,IPC,ntc_clean,pass,review,,,
+R02,IPC,positive_control,pass,review,,,
+R02,IPC,standards_complete,pass,review,,,
 R02,Pf,curve_fit,pass,withhold,,,slope=-3.3227;r2=0.99076;eff=99.97
 R02,Pf,extraction_blank_clean,pass,withhold,,,
 R02,Pf,matrix_negative,pass,withhold,,,
@@ -29,6 +43,7 @@ R02,Pf,ntc_clean,pass,withhold,,,
 R02,Pf,positive_control,pass,withhold,,,
 R02,Pf,replicate_dispersion,fail,review,FAIL_replicate_dispersion,D2,
 R02,Pf,standards_complete,pass,withhold,,,levels_amplified=6
+R02,Pf,vendor_crosscheck,pass,review,,,diff_slope=0.000316;diff_intercept=0.000221;diff_r2=0.000240;diff_efficiency_pct=0.031526
 R02,Pm,curve_fit,pass,withhold,,,slope=-3.3459;r2=0.99940;eff=99.01
 R02,Pm,extraction_blank_clean,pass,withhold,,,
 R02,Pm,matrix_negative,pass,withhold,,,
@@ -36,6 +51,7 @@ R02,Pm,ntc_clean,pass,withhold,,,
 R02,Pm,positive_control,pass,withhold,,,
 R02,Pm,replicate_dispersion,pass,review,,,
 R02,Pm,standards_complete,pass,withhold,,,levels_amplified=6
+R02,Pm,vendor_crosscheck,pass,review,,,diff_slope=0.000122;diff_intercept=0.000507;diff_r2=0.000397;diff_efficiency_pct=0.010141
 R02,Po,curve_fit,pass,withhold,,,slope=-3.3361;r2=0.99967;eff=99.41
 R02,Po,extraction_blank_clean,pass,withhold,,,
 R02,Po,matrix_negative,pass,withhold,,,
@@ -43,7 +59,13 @@ R02,Po,ntc_clean,pass,withhold,,,
 R02,Po,positive_control,pass,withhold,,,
 R02,Po,replicate_dispersion,pass,review,,,
 R02,Po,standards_complete,pass,withhold,,,levels_amplified=6
+R02,Po,vendor_crosscheck,pass,review,,,diff_slope=0.000140;diff_intercept=0.004174;diff_r2=0.000327;diff_efficiency_pct=0.010313
+R03,*,plate_map_gate,pass,withhold,,,
+R03,IPC,extraction_blank_clean,pass,review,,,
 R03,IPC,ipc_matrix_control,fail,review,FAIL_ipc_matrix_control,H2,
+R03,IPC,ntc_clean,pass,review,,,
+R03,IPC,positive_control,pass,review,,,
+R03,IPC,standards_complete,pass,review,,,
 R03,Pf,curve_fit,pass,withhold,,,slope=-3.3255;r2=0.99950;eff=99.85
 R03,Pf,extraction_blank_clean,pass,withhold,,,
 R03,Pf,matrix_negative,pass,withhold,,,
@@ -51,6 +73,7 @@ R03,Pf,ntc_clean,pass,withhold,,,
 R03,Pf,positive_control,pass,withhold,,,
 R03,Pf,replicate_dispersion,pass,review,,,
 R03,Pf,standards_complete,pass,withhold,,,levels_amplified=6
+R03,Pf,vendor_crosscheck,pass,review,,,diff_slope=0.000491;diff_intercept=0.000301;diff_r2=0.000498;diff_efficiency_pct=0.048476
 R03,Pm,curve_fit,pass,withhold,,,slope=-3.2919;r2=0.99983;eff=101.27
 R03,Pm,extraction_blank_clean,pass,withhold,,,
 R03,Pm,matrix_negative,pass,withhold,,,
@@ -58,6 +81,7 @@ R03,Pm,ntc_clean,pass,withhold,,,
 R03,Pm,positive_control,pass,withhold,,,
 R03,Pm,replicate_dispersion,pass,review,,,
 R03,Pm,standards_complete,pass,withhold,,,levels_amplified=6
+R03,Pm,vendor_crosscheck,pass,review,,,diff_slope=0.000148;diff_intercept=0.000513;diff_r2=0.000167;diff_efficiency_pct=0.029382
 R03,Po,curve_fit,pass,withhold,,,slope=-3.3507;r2=0.99978;eff=98.81
 R03,Po,extraction_blank_clean,pass,withhold,,,
 R03,Po,matrix_negative,pass,withhold,,,
@@ -65,7 +89,13 @@ R03,Po,ntc_clean,pass,withhold,,,
 R03,Po,positive_control,pass,withhold,,,
 R03,Po,replicate_dispersion,pass,review,,,
 R03,Po,standards_complete,pass,withhold,,,levels_amplified=6
+R03,Po,vendor_crosscheck,pass,review,,,diff_slope=0.000323;diff_intercept=0.004426;diff_r2=0.000220;diff_efficiency_pct=0.014095
+R04,*,plate_map_gate,pass,withhold,,,
+R04,IPC,extraction_blank_clean,pass,review,,,
 R04,IPC,ipc_matrix_control,pass,review,,,
+R04,IPC,ntc_clean,pass,review,,,
+R04,IPC,positive_control,pass,review,,,
+R04,IPC,standards_complete,pass,review,,,
 R04,Pf,curve_fit,pass,withhold,,,slope=-3.3435;r2=0.99983;eff=99.11
 R04,Pf,extraction_blank_clean,pass,withhold,,,
 R04,Pf,matrix_negative,pass,withhold,,,
@@ -73,6 +103,7 @@ R04,Pf,ntc_clean,fail,withhold,FAIL_ntc_contamination,A3,
 R04,Pf,positive_control,pass,withhold,,,
 R04,Pf,replicate_dispersion,pass,review,,,
 R04,Pf,standards_complete,pass,withhold,,,levels_amplified=6
+R04,Pf,vendor_crosscheck,pass,review,,,diff_slope=0.000488;diff_intercept=0.001868;diff_r2=0.000170;diff_efficiency_pct=0.007100
 R04,Pm,curve_fit,pass,withhold,,,slope=-3.3432;r2=0.99980;eff=99.12
 R04,Pm,extraction_blank_clean,fail,withhold,FAIL_extraction_contamination,C7,
 R04,Pm,matrix_negative,pass,withhold,,,
@@ -80,6 +111,7 @@ R04,Pm,ntc_clean,pass,withhold,,,
 R04,Pm,positive_control,pass,withhold,,,
 R04,Pm,replicate_dispersion,pass,review,,,
 R04,Pm,standards_complete,pass,withhold,,,levels_amplified=6
+R04,Pm,vendor_crosscheck,pass,review,,,diff_slope=0.000164;diff_intercept=0.003014;diff_r2=0.000202;diff_efficiency_pct=0.021365
 R04,Po,curve_fit,pass,withhold,,,slope=-3.3608;r2=0.99958;eff=98.40
 R04,Po,extraction_blank_clean,pass,withhold,,,
 R04,Po,matrix_negative,pass,withhold,,,
@@ -87,7 +119,13 @@ R04,Po,ntc_clean,pass,withhold,,,
 R04,Po,positive_control,pass,withhold,,,
 R04,Po,replicate_dispersion,pass,review,,,
 R04,Po,standards_complete,pass,withhold,,,levels_amplified=6
+R04,Po,vendor_crosscheck,pass,review,,,diff_slope=0.000236;diff_intercept=0.002186;diff_r2=0.000425;diff_efficiency_pct=0.004448
+R05,*,plate_map_gate,pass,withhold,,,
+R05,IPC,extraction_blank_clean,pass,review,,,
 R05,IPC,ipc_matrix_control,pass,review,,,
+R05,IPC,ntc_clean,pass,review,,,
+R05,IPC,positive_control,pass,review,,,
+R05,IPC,standards_complete,pass,review,,,
 R05,Pf,curve_fit,pass,withhold,,,slope=-3.3441;r2=0.99963;eff=99.08
 R05,Pf,extraction_blank_clean,pass,withhold,,,
 R05,Pf,matrix_negative,pass,withhold,,,
@@ -95,6 +133,7 @@ R05,Pf,ntc_clean,pass,withhold,,,
 R05,Pf,positive_control,pass,withhold,,,
 R05,Pf,replicate_dispersion,pass,review,,,
 R05,Pf,standards_complete,pass,withhold,,,levels_amplified=6
+R05,Pf,vendor_crosscheck,pass,review,,,diff_slope=0.000112;diff_intercept=0.003950;diff_r2=0.000367;diff_efficiency_pct=0.017502
 R05,Pm,curve_fit,fail,withhold,FAIL_curve_r2|FAIL_curve_slope|FAIL_curve_efficiency,,slope=-3.9100;r2=0.95364;eff=80.20
 R05,Pm,extraction_blank_clean,pass,withhold,,,
 R05,Pm,matrix_negative,pass,withhold,,,
@@ -102,6 +141,7 @@ R05,Pm,ntc_clean,pass,withhold,,,
 R05,Pm,positive_control,pass,withhold,,,
 R05,Pm,replicate_dispersion,fail,review,FAIL_replicate_dispersion,E5,
 R05,Pm,standards_complete,pass,withhold,,,levels_amplified=6
+R05,Pm,vendor_crosscheck,pass,review,,,diff_slope=0.000034;diff_intercept=0.002308;diff_r2=0.000362;diff_efficiency_pct=0.000792
 R05,Po,curve_fit,pass,withhold,,,slope=-3.3140;r2=0.99985;eff=100.33
 R05,Po,extraction_blank_clean,pass,withhold,,,
 R05,Po,matrix_negative,pass,withhold,,,
@@ -109,7 +149,13 @@ R05,Po,ntc_clean,pass,withhold,,,
 R05,Po,positive_control,pass,withhold,,,
 R05,Po,replicate_dispersion,pass,review,,,
 R05,Po,standards_complete,pass,withhold,,,levels_amplified=6
+R05,Po,vendor_crosscheck,pass,review,,,diff_slope=0.000046;diff_intercept=0.004124;diff_r2=0.000145;diff_efficiency_pct=0.029984
+R06,*,plate_map_gate,pass,withhold,,,
+R06,IPC,extraction_blank_clean,pass,review,,,
 R06,IPC,ipc_matrix_control,pass,review,,,
+R06,IPC,ntc_clean,pass,review,,,
+R06,IPC,positive_control,pass,review,,,
+R06,IPC,standards_complete,pass,review,,,
 R06,Pf,curve_fit,pass,withhold,,,slope=-3.3580;r2=0.99964;eff=98.52
 R06,Pf,extraction_blank_clean,pass,withhold,,,
 R06,Pf,matrix_negative,pass,withhold,,,
@@ -117,6 +163,7 @@ R06,Pf,ntc_clean,pass,withhold,,,
 R06,Pf,positive_control,pass,withhold,,,
 R06,Pf,replicate_dispersion,pass,review,,,
 R06,Pf,standards_complete,pass,withhold,,,levels_amplified=6
+R06,Pf,vendor_crosscheck,pass,review,,,diff_slope=0.000017;diff_intercept=0.003835;diff_r2=0.000361;diff_efficiency_pct=0.017060
 R06,Pm,curve_fit,pass,withhold,,,slope=-3.3120;r2=0.99954;eff=100.42
 R06,Pm,extraction_blank_clean,pass,withhold,,,
 R06,Pm,matrix_negative,pass,withhold,,,
@@ -124,6 +171,7 @@ R06,Pm,ntc_clean,pass,withhold,,,
 R06,Pm,positive_control,pass,withhold,,,
 R06,Pm,replicate_dispersion,pass,review,,,
 R06,Pm,standards_complete,pass,withhold,,,levels_amplified=6
+R06,Pm,vendor_crosscheck,pass,review,,,diff_slope=0.000022;diff_intercept=0.000993;diff_r2=0.000455;diff_efficiency_pct=0.015057
 R06,Po,curve_fit,pass,withhold,,,slope=-3.3410;r2=0.99931;eff=99.21
 R06,Po,extraction_blank_clean,pass,withhold,,,
 R06,Po,matrix_negative,fail,withhold,FAIL_host_cross_reactivity,G10,
@@ -131,8 +179,14 @@ R06,Po,ntc_clean,pass,withhold,,,
 R06,Po,positive_control,fail,withhold,FAIL_positive_no_amplification,H9,
 R06,Po,replicate_dispersion,pass,review,,,
 R06,Po,standards_complete,pass,withhold,,,levels_amplified=6
+R06,Po,vendor_crosscheck,pass,review,,,diff_slope=0.000003;diff_intercept=0.004733;diff_r2=0.000308;diff_efficiency_pct=0.010310
+V01,*,plate_map_gate,pass,withhold,,,
 V01,*,specificity,fail,review,cross_reactive,E7,relations=Pf>Pm@E7;declared_relation=G1
+V01,IPC,extraction_blank_clean,pass,review,,,
 V01,IPC,ipc_matrix_control,pass,review,,,
+V01,IPC,ntc_clean,pass,review,,,
+V01,IPC,positive_control,pass,review,,,
+V01,IPC,standards_complete,pass,review,,,
 V01,Pf,curve_fit,pass,withhold,,,slope=-3.3032;r2=0.99975;eff=100.79
 V01,Pf,extraction_blank_clean,pass,withhold,,,
 V01,Pf,matrix_negative,pass,withhold,,,
@@ -140,6 +194,7 @@ V01,Pf,ntc_clean,pass,withhold,,,
 V01,Pf,positive_control,pass,withhold,,,
 V01,Pf,replicate_dispersion,pass,review,,,
 V01,Pf,standards_complete,pass,withhold,,,levels_amplified=6
+V01,Pf,vendor_crosscheck,pass,review,,,diff_slope=0.000208;diff_intercept=0.002133;diff_r2=0.000248;diff_efficiency_pct=0.012795
 V01,Pm,curve_fit,pass,withhold,,,slope=-3.3217;r2=0.99970;eff=100.01
 V01,Pm,extraction_blank_clean,pass,withhold,,,
 V01,Pm,matrix_negative,pass,withhold,,,
@@ -147,6 +202,7 @@ V01,Pm,ntc_clean,pass,withhold,,,
 V01,Pm,positive_control,pass,withhold,,,
 V01,Pm,replicate_dispersion,pass,review,,,
 V01,Pm,standards_complete,pass,withhold,,,levels_amplified=6
+V01,Pm,vendor_crosscheck,pass,review,,,diff_slope=0.000340;diff_intercept=0.000219;diff_r2=0.000305;diff_efficiency_pct=0.011199
 V01,Po,curve_fit,pass,withhold,,,slope=-3.3347;r2=0.99978;eff=99.47
 V01,Po,extraction_blank_clean,pass,withhold,,,
 V01,Po,matrix_negative,pass,withhold,,,
@@ -154,3 +210,4 @@ V01,Po,ntc_clean,pass,withhold,,,
 V01,Po,positive_control,pass,withhold,,,
 V01,Po,replicate_dispersion,pass,review,,,
 V01,Po,standards_complete,pass,withhold,,,levels_amplified=6
+V01,Po,vendor_crosscheck,pass,review,,,diff_slope=0.000278;diff_intercept=0.002208;diff_r2=0.000224;diff_efficiency_pct=0.031140

@@ -2,7 +2,7 @@
 
 ## Plasmodium Detection in Blood-Fed *Anopheles gambiae* s.l.
 
-### MIQE-Compliant Design
+### MIQE-Informed Design
 
 **Assay type:** Singleplex TaqMan qPCR (three separate reactions per sample — one per target)
 **Targets:** *Plasmodium falciparum* (FAM), *P. malariae* (VIC), *P. ovale* (NED)
@@ -11,7 +11,7 @@
 
 ---
 
-## 1. MIQE Compliance Summary
+## 1. MIQE Coverage Summary
 
 | MIQE Requirement                            | Status                                 | Implementation                                              |
 | ------------------------------------------- | -------------------------------------- | ----------------------------------------------------------- |
@@ -210,7 +210,7 @@ Use this layout during initial assay validation and optimisation runs. Same 4-co
 
 ## 7. Differences from Current (Incomplete) Plate Plan
 
-The existing `plate_plan.xlsx` accommodates 24 samples per plate but is not fully MIQE-compliant. The table below documents what was missing and how each gap is addressed.
+The existing `plate_plan.xlsx` accommodates 24 samples per plate but does not cover every MIQE item it could. The table below documents what was missing and how each gap is addressed.
 
 | Gap in existing plan                    | MIQE requirement     | Resolution in this plan                                          |
 | --------------------------------------- | -------------------- | ---------------------------------------------------------------- |

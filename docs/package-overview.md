@@ -27,7 +27,7 @@ src/qpkg/            package skeleton; _identity.py holds every identity constan
 src/qpkg/schemas/    committed *.schema.json (generated: qpkg schema emit)
 fixtures/synthetic/  generators, derivations, the independent oracle, committed variants/ (all synthetic)
 tests/{unit,contract,schema,golden,oracle,regression,realdata}/   new tiers; tests/test_*.py are the legacy suite
-scripts/             rename_package.py, fetch_specs.py, fixture_digests.py
+scripts/             rename_package.py, fetch_specs.py
 miqe_items scaffold  src/qpkg/miqe_items.yaml (empty; item_list_verified: false)
 ```
 
@@ -51,6 +51,10 @@ oracle, and both with the ground truth.
 | (e) | the legacy 75 tests still pass, unchanged | CI job `legacy-baseline` (exactly 75 passed); `tests/contract::test_legacy_code_and_identity_metadata_untouched` fails if a legacy test, `bin/`, `modules/` or `main.nf` changes |
 | (f) | `rename-dry-run` passes | CI job `rename-dry-run` (renames a copy, installs it, runs the fast tiers under the new name); `tests/unit/test_scripts.py` |
 | (g) | `git grep` for the legacy design seed finds it only in the fixture generator/plan and legacy files | `tests/contract::test_seed_literal_only_in_fixture_generator_and_legacy_files` |
+
+Design follow-up: the completion criteria of design 9.3 and 9.4 name tests that need a command or output of a later
+phase (`qpkg run`, `report.md`, `figure_data.csv`). Each acceptance stub is tagged with the phase in which its
+prerequisite first exists, so those tags differ from 9.3/9.4 until the design is revised.
 
 Not tests: the README banner and the documentation corrections are reviewed by reading; the legacy suite itself
 includes one case that reads the tracked legacy sample sheet (`tests/test_sample_sheet.py`); no package test does.

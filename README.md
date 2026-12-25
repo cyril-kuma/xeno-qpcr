@@ -11,7 +11,7 @@
 > fixture and an independent oracle). See `docs/package-overview.md`.
 
 Detection of *Plasmodium* DNA in blood-fed *Anopheles gambiae* sensu lato by
-singleplex 18S rRNA TaqMan qPCR, from raw QuantStudio exports through MIQE
+singleplex 18S rRNA TaqMan qPCR, from raw QuantStudio exports through MIQE-informed
 quality control to prevalence estimates.
 
 Three targets — *P. falciparum* (FAM), *P. malariae* (VIC), *P. ovale* (NED) —
@@ -66,7 +66,7 @@ sample_sheet.xlsx ─ IMPORT_SAMPLE_SHEET ─ the specimens, and the slot each
                     │                     assignment put there
          ┌──────────┼──────────┐
          ▼          ▼          ▼
-     PLATE_QC  CROSS_REACTIVITY │          MIQE curves, four control
+     PLATE_QC  CROSS_REACTIVITY │          std. curves, four control
          │          │          │          classes gated separately, and
          │          └──────────┤          the specificity verdict
          │                     ▼
@@ -505,7 +505,7 @@ xeno-qpcr/
 │   ├── ingest_plate.py          one QuantStudio export → tidy wells
 │   ├── merge_ingest.py          concatenate + flatten audits
 │   ├── validate_plate_maps.py   the gate
-│   ├── plate_qc.py              MIQE curves, four control classes
+│   ├── plate_qc.py              std. curves, four control classes
 │   ├── cross_reactivity.py      specificity verdict from validation plates
 │   ├── call_targets.py          calls, collapse, sensitivity arm, IPC
 │   ├── replicate_concordance.py inter-plate pairs, with independence check
@@ -584,10 +584,9 @@ reached with `--randomise` rather than `-entry randomise`.
 **`exit` is gone.** Use `error('message')` to abort with a message, and a bare
 `return` to stop the entry workflow cleanly, as `--help` does here.
 
-One configuration behaviour to know: a `--param` given on the command line
-**replaces a profile's whole `params` block** rather than merging into it. The
-`test` profile therefore sets its own `outdir`, and should be run on its own or
-overridden with `-params-file`, not with `--param` flags.
+A `--param` given on the command line is merged with a profile's `params` block
+key by key (observed on Nextflow 26.04.1), so the flag wins for that parameter
+and the profile's other parameters still apply.
 
 ---
 
@@ -611,5 +610,8 @@ covered by a regression test that the replacement package must pass.
   `bin/make_report.py` prints "Six specimens were aliquoted onto a second plate"
   and a whole-mosquito disclaimer whatever the data contain.
 - **Stale documentation (D-01, D-02, D-04, D-06).** Test counts, CI claims,
-  the `--param` merge note and the word "MIQE" were out of date or over-claimed
-  before this correction; MIQE informs the checks, it does not certify them.
+  the `--param` merge note and the word "MIQE" were out of date or over-claimed;
+  MIQE informs the checks, it does not certify them. Still uncorrected, because
+  these files are frozen or wait on open decisions: the `--param` comment in
+  `nextflow.config`, the "MIQE" wording in `CITATION.cff`, and the `.gitignore`
+  comment about shipping specimen data.

@@ -49,6 +49,24 @@ def test_cli_fixture_verify_single_variant(capsys):
     assert "fixture verify: OK" in capsys.readouterr().out
 
 
+def test_plan_rules_reach_both_the_oracle_and_the_ground_truth(tool, tmp_path):
+    plan = tool.V.core_plan()
+    plan["rules"]["ipc_cq_max"] = 30
+    plan["plan_version"] = "neutral-test"
+    path = tmp_path / "plan.json"
+    path.write_text(json.dumps(plan))
+    assert tool.verify(variants=["syn-core"], plan=str(path)) == []
+    tool.generate(tmp_path, variants=["syn-core"], plan=str(path), plates=False)
+    neutral = json.loads((tmp_path / "syn-core" / "neutral_plan.json").read_text())
+    assert neutral["plan_version"] == "neutral-test" and neutral["rules"]["ipc_cq_max"] == 30
+
+
+def test_seed_override_is_the_recorded_seed(tool, tmp_path):
+    tool.generate(tmp_path, variants=["syn-core"], seed=7, plates=False)
+    for rel in ("variant.json", "ground_truth/failure_manifest.json"):
+        assert json.loads((tmp_path / "syn-core" / rel).read_text())["seed"] == 7
+
+
 def test_derived_variants_take_no_overrides(tool, tmp_path):
     with pytest.raises(SystemExit):
         tool.generate(tmp_path, variants=["syn-s03"], seed=1)
@@ -221,6 +239,78 @@ def test_s04_planted_no_amp_well_is_no_signal_and_flipping_it_fails_the_ntc(tool
     flipped = tool.ORACLE.run_oracle(desc, tmp_path / "plates")["verdicts"]
     assert flipped[(flipped.check_id == "ntc_clean") & (flipped.plate_id == "R01")
                    & (flipped.target_id == "Pm")].status.iloc[0] == "fail"
+
+
+# ----------------------------------------------------------------------------- verdicts no committed variant triggers
+
+def _rerun_r01(tool, built, tmp_path, edit):
+    """The oracle's syn-core outputs after `edit(value_of, set_value, rows)` on the R01 Results sheet."""
+    import shutil
+
+    shutil.copytree(built / "syn-core" / "plates", tmp_path / "plates")
+    path = tmp_path / "plates" / "SYNTHETIC_18S_qPCR_R01.xlsx"
+    wb = openpyxl.load_workbook(path)
+    ws = wb["Results"]
+    header = {ws.cell(47, j).value: j for j in range(1, ws.max_column + 1)}
+    edit(lambda r, c: ws.cell(r, header[c]).value, lambda r, c, v: ws.cell(r, header[c], v),
+         range(48, ws.max_row + 1))
+    wb.save(path)
+    desc = json.loads((built / "syn-core" / "variant.json").read_text())
+    return tool.ORACLE.run_oracle(desc, tmp_path / "plates")
+
+
+def _row(results, check, target):
+    v = results["verdicts"]
+    return v[(v.plate_id == "R01") & (v.check_id == check) & (v.target_id == target)].iloc[0]
+
+
+def test_amplified_positive_controls_outside_the_window_are_drift(tool, built, tmp_path):
+    def edit(get, put, rows):
+        wells = [r for r in rows if get(r, "Sample Name") == "Pos_Pf" and get(r, "Target Name") == "Pf"]
+        for r, cq in zip(wells, (25.0, 30.0), strict=True):
+            put(r, "CT", cq)
+
+    row = _row(_rerun_r01(tool, built, tmp_path, edit), "positive_control", "Pf")
+    assert row.status == "fail" and row.reason_code == "FAIL_positive_drift"
+
+
+def test_vendor_statistics_that_disagree_are_a_review_item(tool, built, tmp_path):
+    def edit(get, put, rows):
+        for r in rows:
+            if get(r, "Task") == "STANDARD" and get(r, "Target Name") == "Pf":
+                put(r, "Slope", -3.0)
+
+    results = _rerun_r01(tool, built, tmp_path, edit)
+    row = _row(results, "vendor_crosscheck", "Pf")
+    assert (row.status, row.on_fail, row.reason_code) == ("fail", "review", "INFO_vendor_mismatch")
+    assert (results["gate_decisions"].query("plate_id == 'R01'").gate == "open").all()
+
+
+def test_missing_matrix_negative_ipc_wells_are_not_evaluable(tool, built, tmp_path):
+    def edit(get, put, rows):
+        for r in rows:
+            if get(r, "Sample Name") == "Neg_Ctl" and get(r, "Target Name") == "IPC":
+                put(r, "Target Name", "unused")
+
+    assert _row(_rerun_r01(tool, built, tmp_path, edit), "ipc_matrix_control", "IPC").status == "not_evaluable"
+
+
+def test_ipc_signal_in_an_ntc_well_is_reviewed_and_withholds_nothing(tool, built, tmp_path):
+    def edit(get, put, rows):
+        r = next(r for r in rows if get(r, "Sample Name") == "NTC_Pf" and get(r, "Target Name") == "IPC")
+        put(r, "CT", 25.0)
+        put(r, "Amp Status", "Amp")
+
+    results = _rerun_r01(tool, built, tmp_path, edit)
+    row = _row(results, "ntc_clean", "IPC")
+    assert (row.status, row.on_fail) == ("fail", "review")
+    assert (results["gate_decisions"].query("plate_id == 'R01'").gate == "open").all()
+
+
+def test_exports_without_vendor_statistics_pass_the_crosscheck_as_null(built):
+    v = _read(built, "syn-s03", "expected/verdicts.csv")
+    cross = v[v.check_id == "vendor_crosscheck"]
+    assert len(cross) == 21 and (cross.status == "pass").all() and (cross.detail == "vendor=null").all()
 
 
 # ----------------------------------------------------------------------------- the generated variants

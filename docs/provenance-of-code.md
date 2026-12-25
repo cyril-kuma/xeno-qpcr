@@ -7,7 +7,7 @@ ownership question (F9) has a precise list when it is resolved. Code from any ot
 
 **Nothing is reused.** The Phase 0 package code (skeleton, schemas, CLI, fixture tooling, oracle, tests, scripts) is
 new. The one vendored file is the synthetic-data generator `fixtures/synthetic/core/generate_synthetic.py` and its plan
-`neutral_plan.json`, produced by this project's wet-lab simulation (two small edits are listed in its docstring); it
+`neutral_plan.json`, produced by this project's wet-lab simulation (three small edits are listed in its docstring); it
 contains no third-party code.
 
 ## Planned reuse (design 3.5; none started)

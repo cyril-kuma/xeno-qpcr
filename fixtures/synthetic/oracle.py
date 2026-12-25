@@ -36,6 +36,9 @@ VERDICT_COLUMNS = ["plate_id", "target_id", "check_id", "status", "on_fail", "re
 GATE_COLUMNS = ["plate_id", "target_id", "gate", "failing_checks", "review_checks", "rerun_required"]
 CURVE_COLUMNS = ["plate_id", "target_id", "n_points", "slope", "intercept", "r2", "efficiency_pct"]
 PAIR_COLUMNS = ["sample_id", "target_id", "plate_a", "plate_b", "call_a", "call_b", "status"]
+# export column -> (own fit column, tolerance); each tolerance exceeds the export's rounding of that column
+VENDOR_STATS = {"Slope": ("slope", 5e-3), "Y-Intercept": ("intercept", 5e-2), "R(superscript 2)": ("r2", 1e-3),
+                "Efficiency": ("efficiency_pct", 0.1)}
 
 
 def role_of(sample_name: str, task: str) -> str:
@@ -53,6 +56,7 @@ def read_results(path: Path) -> pd.DataFrame:
     raw = pd.read_excel(path, sheet_name="Results", header=HEADER_ROW, engine="openpyxl")
     keep = raw[["Well Position", "Sample Name", "Target Name", "Task", "CT", "Amp Status", "Quantity"]].copy()
     keep.columns = ["well", "sample", "target", "task", "ct", "flag", "quantity"]
+    keep = keep.join(raw[[c for c in VENDOR_STATS if c in raw.columns]])
     keep["cq_vendor"] = pd.to_numeric(keep["ct"], errors="coerce")
     # one well-state model, used by every rule below (design 2.5)
     flag = keep["flag"].astype(str).str.strip().str.lower()
@@ -76,13 +80,13 @@ def _verdict(plate, target, check, status, on_fail, reason="", wells=(), detail=
             "reason_code": reason, "evidence_wells": ";".join(wells), "detail": detail or ""}
 
 
-def _control_check(df, plate, target, role, check, code, rules, verdicts):
+def _control_check(df, plate, target, role, check, code, rules, verdicts, on_fail="withhold"):
     wells = df[(df.role == role) & (df.target == target)]
     if wells.empty:
-        verdicts.append(_verdict(plate, target, check, "not_evaluable", "withhold", "NOT_EVALUABLE_no_wells"))
+        verdicts.append(_verdict(plate, target, check, "not_evaluable", on_fail, "NOT_EVALUABLE_no_wells"))
         return
     bad = wells[(wells.state == "amplified") & (wells.cq <= rules["control_cq_cap"])]
-    verdicts.append(_verdict(plate, target, check, "fail" if len(bad) else "pass", "withhold",
+    verdicts.append(_verdict(plate, target, check, "fail" if len(bad) else "pass", on_fail,
                              code if len(bad) else "", sorted(bad.well, key=_well_key)))
 
 
@@ -98,10 +102,12 @@ def _positive_control(df, plate, target, rules, verdicts):
         return
     amp = wells[wells.state == "amplified"]
     centre = float(amp.cq.median()) if len(amp) else math.nan
-    bad = wells[(wells.state != "amplified") | ((wells.cq - centre).abs() > rules["positive_window_cq"])]
-    verdicts.append(_verdict(plate, target, "positive_control", "fail" if len(bad) else "pass", "withhold",
-                             "FAIL_positive_no_amplification" if len(bad) else "",
-                             sorted(bad.well, key=_well_key)))
+    silent = wells[wells.state != "amplified"]
+    drifted = amp[(amp.cq - centre).abs() > rules["positive_window_cq"]]
+    codes = [code for code, found in (("FAIL_positive_no_amplification", silent), ("FAIL_positive_drift", drifted))
+             if len(found)]
+    verdicts.append(_verdict(plate, target, "positive_control", "fail" if codes else "pass", "withhold",
+                             "|".join(codes), sorted([*silent.well, *drifted.well], key=_well_key)))
 
 
 def _curve(df, plate, target, rules, verdicts, curves):
@@ -115,11 +121,13 @@ def _curve(df, plate, target, rules, verdicts, curves):
                              f"levels_amplified={levels_present}"))
     if len(amp) < 3 or amp.log_q.nunique() < 2:
         verdicts.append(_verdict(plate, target, "curve_fit", "not_evaluable", "withhold", "NOT_EVALUABLE_curve"))
+        verdicts.append(_verdict(plate, target, "vendor_crosscheck", "not_evaluable", "review", "NOT_EVALUABLE_curve"))
         return
     slope, icpt, r2 = _ols(amp.log_q.to_numpy(float), amp.cq.to_numpy(float))
     eff = (10 ** (-1 / slope) - 1) * 100
     curves.append({"plate_id": plate, "target_id": target, "n_points": len(amp), "slope": round(slope, 9),
                    "intercept": round(icpt, 9), "r2": round(r2, 9), "efficiency_pct": round(eff, 9)})
+    _vendor_crosscheck(std, plate, target, curves[-1], verdicts)
     codes = []
     if r2 < rules["r2_min"]:
         codes.append("FAIL_curve_r2")
@@ -138,6 +146,15 @@ def _curve(df, plate, target, rules, verdicts, curves):
             bad_wells.append(grp.sort_values("resid").iloc[-1].well)
     verdicts.append(_verdict(plate, target, "replicate_dispersion", "fail" if bad_wells else "pass", "review",
                              "FAIL_replicate_dispersion" if bad_wells else "", sorted(bad_wells, key=_well_key)))
+
+
+def _vendor_crosscheck(std, plate, target, fit, verdicts):
+    vendor = {own: (std[column].dropna(), tol) for column, (own, tol) in VENDOR_STATS.items() if column in std}
+    diffs = {own: float((values - fit[own]).abs().max()) for own, (values, _) in vendor.items() if len(values)}
+    bad = [own for own, diff in diffs.items() if diff > vendor[own][1]]
+    detail = ";".join(f"diff_{own}={diff:.6f}" for own, diff in diffs.items()) or "vendor=null"
+    verdicts.append(_verdict(plate, target, "vendor_crosscheck", "fail" if bad else "pass", "review",
+                             "INFO_vendor_mismatch" if bad else "", (), detail))
 
 
 def _sample_groups(df: pd.DataFrame, target: str) -> pd.core.groupby.DataFrameGroupBy:
@@ -163,11 +180,24 @@ def _ipc_checks(df, plate, desc, rules, verdicts):
         return
     wells = df[(df.role == "negative_matrix") & (df.target == ipc["target_id"])]
     if wells.empty:
+        verdicts.append(_verdict(plate, ipc["target_id"], "ipc_matrix_control", "not_evaluable", "review",
+                                 "NOT_EVALUABLE_no_wells"))
         return
     bad = wells[(wells.state != "amplified") | (wells.cq > rules["ipc_cq_max"])]
     verdicts.append(_verdict(plate, ipc["target_id"], "ipc_matrix_control", "fail" if len(bad) else "pass",
                              "review", "FAIL_ipc_matrix_control" if len(bad) else "",
                              sorted(bad.well, key=_well_key)))
+
+
+def _ipc_channel_controls(df, plate, desc, rules, verdicts):
+    ipc = desc["ipc"]
+    if ipc["scope"] == "none":
+        return
+    for role, check, code in (("ntc", "ntc_clean", "FAIL_ntc_contamination"),
+                              ("extraction_blank", "extraction_blank_clean", "FAIL_extraction_contamination"),
+                              ("standard", "standards_complete", "FAIL_ipc_amplified_in_control"),
+                              ("positive", "positive_control", "FAIL_ipc_amplified_in_control")):
+        _control_check(df, plate, ipc["target_id"], role, check, code, rules, verdicts, on_fail="review")
 
 
 def _specificity(df, plate, desc, rules, comp, verdicts):
@@ -269,10 +299,12 @@ def run_oracle(descriptor: dict[str, Any], plates_dir: Path, composition: Path |
     curves: list[dict] = []
     frames: dict[str, pd.DataFrame] = {}
     analytes = [t["id"] for t in descriptor["targets"]]
+    verdicts.append(_verdict("*", "*", "ingest_integrity", "pass", "withhold"))
     for plate in descriptor["plates"]:
         pid = plate["plate_id"]
         df = read_results(Path(plates_dir) / plate["file"])
         frames[pid] = df
+        verdicts.append(_verdict(pid, "*", "plate_map_gate", "pass", "withhold"))
         for target in analytes:
             _control_check(df, pid, target, "ntc", "ntc_clean", "FAIL_ntc_contamination", rules, verdicts)
             _control_check(df, pid, target, "extraction_blank", "extraction_blank_clean",
@@ -283,6 +315,7 @@ def run_oracle(descriptor: dict[str, Any], plates_dir: Path, composition: Path |
             _curve(df, pid, target, rules, verdicts, curves)
             _sample_dispersion(df, pid, target, rules, verdicts)
         _ipc_checks(df, pid, descriptor, rules, verdicts)
+        _ipc_channel_controls(df, pid, descriptor, rules, verdicts)
         if plate["class"] == "validation":
             _specificity(df, pid, descriptor, rules, comp, verdicts)
     vdf = pd.DataFrame(verdicts, columns=VERDICT_COLUMNS)

@@ -61,6 +61,9 @@ def main(argv: list[str] | None = None) -> int:
     old = current_name(root)
     if args.new_name == old:
         raise SystemExit("new name equals the current name")
+    src_old, src_new = root / "src" / old, root / "src" / args.new_name
+    if src_new.exists():
+        raise SystemExit(f"{src_new} already exists")
     changed = []
     for path in targets(root):
         text = path.read_text(encoding="utf-8")
@@ -69,9 +72,6 @@ def main(argv: list[str] | None = None) -> int:
             changed.append(path)
             if not args.dry_run:
                 path.write_text(new_text, encoding="utf-8")
-    src_old, src_new = root / "src" / old, root / "src" / args.new_name
-    if src_new.exists():
-        raise SystemExit(f"{src_new} already exists")
     for path in changed:
         print(("would rewrite " if args.dry_run else "rewrote ") + str(path.relative_to(root)))
     print(f"{'would rename' if args.dry_run else 'renamed'} src/{old} -> src/{args.new_name}")

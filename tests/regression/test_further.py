@@ -3,23 +3,54 @@
 from __future__ import annotations
 
 import hashlib
+import re
 import subprocess
+import zipfile
 from pathlib import Path
 
 import pandas as pd
 import pytest
 import yaml
 
-from ._support import Results, acceptance, cli, codes, compile_config, oracle, plates_for, run_package, truth
+from ._support import (
+    Results,
+    acceptance,
+    cli,
+    codes,
+    compile_config,
+    edit_workbook,
+    ingest_package,
+    oracle,
+    run_config,
+    run_package,
+    set_data_root,
+    truth,
+)
 
 
 @acceptance("T-V01", 1)
-def test_T_V01_corrupt_status_cell_aborts_ingest(tmp_path):
-    corrupted = _corrupt_one_status_cell(tmp_path)
-    proc = cli("ingest", str(corrupted), "--out", str(tmp_path / "out"))
-    assert proc.returncode == 2
-    weaker = run_package("syn-core", tmp_path / "w", extra=("--adapter-option", "independent_reread=false"))
-    assert "independent_reread: false" in weaker.text("report.md")
+def test_T_V01_status_drift_aborts_ingest(tmp_path, monkeypatch):
+    exp = compile_config("syn-core", tmp_path)
+    from qpkg.io.adapters import quantstudio_xlsx
+
+    real_read = quantstudio_xlsx.read
+
+    def drifting_read(path, options):
+        raw = real_read(path, options)
+        first = raw.index[0]
+        raw.loc[first, "vendor_flag"] = "Amp" if raw.loc[first, "vendor_flag"] != "Amp" else "No Amp"
+        return raw
+
+    monkeypatch.setattr(quantstudio_xlsx, "read", drifting_read)
+    assert cli("ingest", str(exp), "--out", str(tmp_path / "out")).returncode == 2
+
+
+@acceptance("T-V01", 3)
+def test_T_V01_weaker_guarantee_is_reported(tmp_path):
+    exp = compile_config("syn-core", tmp_path)
+    table = exp.with_name("plates.csv")
+    pd.read_csv(table).assign(adapter_options='{"independent_reread": false}').to_csv(table, index=False)
+    assert "independent_reread: false" in run_config(exp, tmp_path / "results").text("report.md")
 
 
 @acceptance("T-ROLE", 1)
@@ -54,16 +85,18 @@ def test_T_COLL_id_normalisation_collision():
 
 @acceptance("T-V02", 1)
 def test_T_V02_misspelled_join_key_lists_columns(tmp_path):
-    exp = _experiment_with_join_key(tmp_path, key="sample_idd")
+    exp = _experiment_with_join_key(tmp_path, key="smpl_key")
     proc = cli("validate", str(exp))
-    assert proc.returncode == 5 and "sample_id" in proc.stderr             # the available columns are listed
+    assert proc.returncode == 5
+    for column in pd.read_csv(exp.with_name("samples.csv")).columns:        # the available columns are listed
+        assert re.search(rf"\b{re.escape(column)}\b", proc.stderr), column
 
 
 @acceptance("T-OVR", 2)
 def test_T_OVR_invalid_overrides_write_nothing(core: Results, tmp_path):
     good = {"override_id": "O1", "plate_id": "R04", "target_id": "Pf", "author": "tester",
             "timestamp": "2026-12-25T12:00:00Z", "verdict_ids": [core.verdict("ntc_clean", "R04", "Pf").iloc[0].verdict_id],
-            "reason": "x" * 40, "verdict_table_sha256": core.manifest["verdict_table_sha256"]}
+            "reason": "x" * 40, "verdict_table_sha256": core.verdict_table_sha256}
     cases = {"short reason": dict(good, reason="too short"),
              "unknown verdict": dict(good, verdict_ids=["deadbeef0000"]),
              "stale hash": dict(good, verdict_table_sha256="0" * 64)}
@@ -71,41 +104,67 @@ def test_T_OVR_invalid_overrides_write_nothing(core: Results, tmp_path):
         path = tmp_path / f"{name.replace(' ', '_')}.yaml"
         path.write_text(yaml.safe_dump([record]))
         out = tmp_path / f"out_{name.replace(' ', '_')}"
-        proc = cli("gate", "exp.yaml", "--in", str(core.root), "--overrides", str(path), "--out", str(out))
+        proc = cli("gate", str(core.exp), "--in", str(core.root), "--overrides", str(path), "--out", str(out))
         assert proc.returncode == 7, name
         assert not out.exists() or not any(out.iterdir())                  # nothing written
 
 
 @acceptance("T-RERUN", 2)
-def test_T_RERUN_list_and_fail_on_closed(core: Results):
+def test_T_RERUN_list_and_fail_on_closed(core: Results, tmp_path):
     rerun = core.rerun
     assert len(rerun) == 4
     assert set(zip(rerun.plate_id, rerun.target_id, strict=True)) == {("R04", "Pf"), ("R04", "Pm"), ("R05", "Pm"), ("R06", "Po")}
     assert rerun.reason_codes.map(bool).all() and rerun.corrective_actions.map(bool).all()
-    assert cli("gate", "exp.yaml", "--in", str(core.root), "--fail-on-closed").returncode == 10
+    proc = cli("gate", str(core.exp), "--in", str(core.root), "--out", str(tmp_path / "gate"), "--fail-on-closed")
+    assert proc.returncode == 10
 
 
 @acceptance("T-REPORT", 3)
-def test_T_REPORT_section3_equals_gate_decisions(core: Results):
-    section = [s for s in core.text("report.md").split("\n## ") if s.lower().startswith("gate and re-run")][0]
+def test_T_REPORT_section3_equals_gate_decisions(core: Results, tmp_path):
     g = core.gate
+    section = _gate_section(core)
     for row in g[g.gate == "closed"].itertuples():
         assert row.plate_id in section and row.target_id in section
     assert section.count("closed") >= int((g.gate == "closed").sum())
+    open_run = run_package("syn-generic", tmp_path / "open")
+    assert not (open_run.gate.gate == "closed").any()
+    assert "no pair closed" in _gate_section(open_run)                     # present when empty
+
+
+def _gate_section(r: Results) -> str:
+    return [s for s in r.text("report.md").split("\n## ") if s.lower().startswith("gate and re-run")][0]
 
 
 @acceptance("T-REPLICATE-AMBIG", 2)
 def test_T_REPLICATE_AMBIG_primary_by_design_not_file_order(tmp_path):
-    a = run_package("syn-core", tmp_path / "a")
-    b = run_package("syn-core", tmp_path / "b", extra=("--shuffle-plate-order", "7"))
-    pd.testing.assert_frame_equal(a.specimens.sort_values(list(a.specimens.columns)).reset_index(drop=True),
-                                  b.specimens.sort_values(list(b.specimens.columns)).reset_index(drop=True))
+    # SYN_020: Pf positive on R01; Pf negative and Pm withheld on R05
+    for primary, want in (("R01", "detected"), ("R05", "indeterminate")):
+        results = []
+        for order in (1, -1):
+            exp = compile_config("syn-core", tmp_path / f"{primary}_{order}")
+            table = exp.with_name("plates.csv")
+            pd.read_csv(table).iloc[::order].to_csv(table, index=False)
+            _set_primary(exp, "SYN_020", primary)
+            spec = run_config(exp, tmp_path / f"{primary}_{order}" / "results").specimens
+            assert list(spec[spec.sample_id == "SYN_020"].result) == [want]
+            results.append(spec.sort_values(list(spec.columns)).reset_index(drop=True))
+        pd.testing.assert_frame_equal(*results)
 
 
-@acceptance("T-DET", 1)
+def _set_primary(exp: Path, sample: str, plate: str) -> None:
+    table = exp.with_name("assignment.csv")
+    frame = pd.read_csv(table)
+    mine = frame["sample"] == sample
+    frame.loc[mine, "role"] = (frame.loc[mine, "plate"] == plate).map({True: "primary", False: "replicate"})
+    frame.loc[mine, "replicate_of"] = (frame.loc[mine, "plate"] != plate).map({True: plate, False: ""})
+    frame.to_csv(table, index=False)
+
+
+@acceptance("T-DET", 2)
 def test_T_DET_byte_identical_outputs(tmp_path):
-    a = run_package("syn-core", tmp_path / "a")
-    b = run_package("syn-core", tmp_path / "b")
+    exp = compile_config("syn-core", tmp_path)
+    a = run_config(exp, tmp_path / "a")
+    b = run_config(exp, tmp_path / "b")
     for name in ("calls.csv", "verdicts.csv", "curve_fits.csv"):
         assert (a.root / name).read_bytes() == (b.root / name).read_bytes()
     ma, mb = a.manifest, b.manifest
@@ -115,17 +174,18 @@ def test_T_DET_byte_identical_outputs(tmp_path):
 
 
 @acceptance("T-MANIFEST", 1)
-def test_T_MANIFEST_validates_and_hashes(core: Results):
+def test_T_MANIFEST_validates_and_hashes(tmp_path):
     import jsonschema
 
     from qpkg.model.schema_defs import build_schema
 
-    manifest = core.manifest
+    ingest = ingest_package("syn-core", tmp_path)
+    manifest = ingest.manifest
     jsonschema.Draft202012Validator(build_schema("manifest")).validate(manifest)
     for item in manifest["inputs"]:
         assert hashlib.sha256(Path(item["path"]).read_bytes()).hexdigest() == item["sha256"]
-    rules = Path(manifest["rules"]["path"]).read_bytes()
-    assert manifest["rules"]["sha256"] == hashlib.sha256(rules).hexdigest()
+    rules = ingest.exp.parent / yaml.safe_load(ingest.exp.read_text())["rules"]
+    assert manifest["rules"]["sha256"] == hashlib.sha256(rules.read_bytes()).hexdigest()
     assert {"design", "bootstrap"} <= set(manifest["seeds"])                # keys present, null allowed
 
 
@@ -139,7 +199,7 @@ def test_T_384_layout_validates(tmp_path):
     assert set(wells.target_id) >= {"T1", "T2", "T3", "T4"}                  # every quadrant carries its own controls
 
 
-@acceptance("T-384", 2)
+@acceptance("T-384", 3)
 def test_T_384_calls_equal_oracle(tmp_path):
     r = run_package("syn-384", tmp_path)
     expected = oracle("syn-384", "calls")
@@ -158,6 +218,8 @@ def test_T_DUP_replicate_policy_and_flags(tmp_path):
     plan_truth = truth("syn-dup", "expected_calls_plan_v21")
     got = r.calls.merge(plan_truth, left_on=["plate_id", "sample_id", "target_id"],
                         right_on=["plate", "sample_name", "target"])
+    assert len(got) == len(plan_truth) == len(r.calls)
+    assert (got.call == got.plan_v21_call.map({"POS": "positive", "NEG": "negative", "INVALID": "invalid"})).all()
     assert (got.n_wells_x == got.n_wells_y).all() and set(got.n_wells_x) == {1, 2, 3}
     flags = {(row.plate_id, row.sample_id, row.target_id): set(codes(row.replicate_flags_x)) for row in got.itertuples()}
     assert "discordant" in flags[("D02", "SYN_013", "T1")]                  # the injected dropout
@@ -166,7 +228,7 @@ def test_T_DUP_replicate_policy_and_flags(tmp_path):
     assert d01.empty                                                         # n = 1: dispersion QC absent
 
 
-@acceptance("T-NOIPC", 2)
+@acceptance("T-NOIPC", 3)
 def test_T_NOIPC_scope_none(tmp_path):
     r = run_package("syn-v1", tmp_path)
     assert not (r.calls.call == "invalid").any()
@@ -176,79 +238,91 @@ def test_T_NOIPC_scope_none(tmp_path):
     assert set(zip(withheld.plate_id, withheld.target_id, strict=True)) == {("W02", "Pf")}
 
 
-def _quirk_run(tmp_path) -> Results:
-    return run_package("syn-core", tmp_path)
+def _observations(variant: str, tmp_path: Path) -> pd.DataFrame:
+    return ingest_package(variant, tmp_path).table("observations")
 
 
 @acceptance("T-QUIRK-1", 1)
 def test_T_QUIRK_1_cq_reported_for_no_amp_wells(tmp_path):
-    obs = pd.read_csv(_quirk_run(tmp_path).root.parent / "ingest" / "observations.csv")
+    obs = _observations("syn-s04", tmp_path)
     row = obs[(obs.plate_id == "R01") & (obs.well == "A7") & (obs.target_id == "Pm")].iloc[0]
     assert row.state == "no_signal" and pd.isna(row.cq) and row.cq_vendor == pytest.approx(22.71)
 
 
 @acceptance("T-QUIRK-2", 1)
 def test_T_QUIRK_2_ct_mean_sd_ignored(tmp_path):
-    r = _quirk_run(tmp_path)
-    obs = pd.read_csv(r.root.parent / "ingest" / "observations.csv")
+    obs = _observations("syn-core", tmp_path)
     assert "ct_mean" not in obs.columns and "ct_sd" not in obs.columns       # never an input to any statistic
 
 
 @acceptance("T-QUIRK-3", 1)
 def test_T_QUIRK_3_threshold_unit_mismatch(tmp_path):
-    r = _quirk_run(tmp_path)
-    obs = pd.read_csv(r.root.parent / "ingest" / "observations.csv")
+    obs = _observations("syn-core", tmp_path)
     assert obs.threshold_mode.isin(["auto", "manual", "unknown"]).all()
-    assert "threshold" in r.text("report.md").lower() and "not comparable" in r.text("report.md")
+
+
+@acceptance("T-QUIRK-3", 3)
+def test_T_QUIRK_3_report_states_units_are_not_comparable(tmp_path):
+    report = run_package("syn-core", tmp_path).text("report.md")
+    assert "threshold" in report.lower() and "not comparable" in report
 
 
 @acceptance("T-QUIRK-4", 1)
 def test_T_QUIRK_4_fit_stats_only_from_standard_rows(tmp_path):
-    r = _quirk_run(tmp_path)
-    obs = pd.read_csv(r.root.parent / "ingest" / "observations.csv")
+    r = ingest_package("syn-core", tmp_path)
+    obs = r.table("observations")
     with_stats = obs[obs.vendor_stats.notna()]
-    wells = pd.read_csv(r.root.parent / "ingest" / "wells.csv")
-    roles = wells.set_index(["plate_id", "well", "target_id"]).role
+    roles = r.table("wells").set_index(["plate_id", "well", "target_id"]).role
     keyed = list(zip(with_stats.plate_id, with_stats.well, with_stats.target_id, strict=True))
     assert {roles[k] for k in keyed} == {"standard"}
 
 
 @acceptance("T-QUIRK-5", 1)
 def test_T_QUIRK_5_numeric_strings_are_coerced_and_counted(tmp_path):
-    numeric_strings = _make_numeric_strings(tmp_path)
-    assert cli("ingest", str(numeric_strings), "--out", str(tmp_path / "ok")).returncode == 0
-    audit = pd.read_csv(tmp_path / "ok" / "ingest_audit.csv")
+    exp = compile_config("syn-core", tmp_path / "ok")
+    set_data_root(exp, _make_numeric_strings(tmp_path / "ok"))
+    assert cli("ingest", str(exp), "--out", str(tmp_path / "ok" / "out")).returncode == 0
+    audit = pd.read_csv(tmp_path / "ok" / "out" / "ingest_audit.csv")
     assert (audit.coerced_values > 0).any()
-    broken = _make_uncoercible(tmp_path)
-    assert cli("ingest", str(broken), "--out", str(tmp_path / "x")).returncode == 2
+    broken = compile_config("syn-core", tmp_path / "bad")
+    set_data_root(broken, _make_uncoercible(tmp_path / "bad"))
+    assert cli("ingest", str(broken), "--out", str(tmp_path / "bad" / "out")).returncode == 2
 
 
 @acceptance("T-RDES", 3)
 def test_T_RDES_round_trip_and_validation(core: Results, tmp_path):
     out = tmp_path / "export"
-    assert cli("export", "exp.yaml", "--in", str(core.root), "--format", "rdes", "--out", str(out)).returncode == 0
+    assert cli("export", str(core.exp), "--in", str(core.root), "--format", "rdes", "--out", str(out)).returncode == 0
     assert cli("import", str(next(out.glob("*.rdes*"))), "--format", "rdes", "--out", str(tmp_path / "rt")).returncode == 0
-    pd.testing.assert_frame_equal(pd.read_csv(tmp_path / "rt" / "observations.csv"),
-                                  pd.read_csv(core.root.parent / "ingest" / "observations.csv"))
+    pd.testing.assert_frame_equal(pd.read_csv(tmp_path / "rt" / "observations.csv"), core.table("observations"))
 
 
 @acceptance("T-RDML", 3)
 def test_T_RDML_round_trip_and_all_versions(core: Results, tmp_path):
     out = tmp_path / "export"
-    assert cli("export", "exp.yaml", "--in", str(core.root), "--format", "rdml13", "--out", str(out)).returncode == 0
+    assert cli("export", str(core.exp), "--in", str(core.root), "--format", "rdml13", "--out", str(out)).returncode == 0
+    exported = next(out.glob("*.rdml"))
+    assert cli("import", str(exported), "--format", "rdml", "--out", str(tmp_path / "rt")).returncode == 0
+    pd.testing.assert_frame_equal(pd.read_csv(tmp_path / "rt" / "observations.csv"), core.table("observations"))
+
+    from lxml import etree
+
+    specs = Path(__file__).resolve().parents[1] / "_spec_cache"
+    with zipfile.ZipFile(exported) as archive:
+        document = etree.fromstring(archive.read(archive.namelist()[0]))
+    etree.XMLSchema(etree.parse(str(specs / "RDML_v1_3.xsd"))).assertValid(document)
+
     from qpkg.io.adapters import rdml
 
-    baseline = None
-    for version in ("1.1", "1.2", "1.3", "1.4"):
-        table = rdml.read(out / f"sample_v{version}.rdml", {})
-        baseline = table if baseline is None else baseline
-        pd.testing.assert_frame_equal(table, baseline)                      # same observation table from every version
+    tables = [rdml.read(specs / f"sample_v{version}.rdml", {}) for version in ("1.1", "1.2", "1.3", "1.4")]
+    for table in tables[1:]:
+        pd.testing.assert_frame_equal(table, tables[0])                     # same observation table from every version
 
 
 @acceptance("T-PARITY", 5)
 def test_T_PARITY_cli_vs_nextflow(tmp_path):
     cli = run_package("syn-core", tmp_path / "cli")
-    nf = subprocess.run(["nextflow", "run", "workflows/main.nf", "--exp", str(tmp_path / "cli" / "config" / "experiment.yaml"),
+    nf = subprocess.run(["nextflow", "run", "workflows/main.nf", "--exp", str(cli.exp),
                          "--out", str(tmp_path / "nf")], capture_output=True, text=True)
     assert nf.returncode == 0
     for name in ("calls.csv", "verdicts.csv", "curve_fits.csv"):
@@ -277,30 +351,8 @@ def test_T_META_metadata_agrees():
 # Builders for corrupted inputs. They describe the exact input each test needs; the Phase 1 builder adapts
 # them to the final config layout (file names under `config/`), not the assertions above.
 
-def _edit_workbook(variant: str, plate_file: str, tmp_path: Path, edit) -> Path:
-    """Copy the plates of `variant` to tmp_path and apply `edit(Results worksheet)` to one workbook."""
-    import shutil
-
-    import openpyxl
-
-    root = tmp_path / "plates"
-    shutil.copytree(plates_for(variant), root)
-    path = root / plate_file
-    wb = openpyxl.load_workbook(path)
-    edit(wb["Results"])
-    wb.save(path)
-    return root
-
-
 def _headers(ws) -> dict:
     return {ws.cell(47, j).value: j for j in range(1, ws.max_column + 1)}
-
-
-def _corrupt_one_status_cell(tmp_path: Path) -> Path:
-    def edit(ws):
-        h = _headers(ws)
-        ws.cell(48 + 5, h["Amp Status"], "Inconclusive" if ws.cell(48 + 5, h["Amp Status"]).value != "Inconclusive" else "Amp")
-    return _edit_workbook("syn-core", "SYNTHETIC_18S_qPCR_R01.xlsx", tmp_path, edit)
 
 
 def _make_numeric_strings(tmp_path: Path) -> Path:
@@ -310,21 +362,24 @@ def _make_numeric_strings(tmp_path: Path) -> Path:
             v = ws.cell(r, h["CT"]).value
             if isinstance(v, float):
                 ws.cell(r, h["CT"], repr(v))
-    return _edit_workbook("syn-core", "SYNTHETIC_18S_qPCR_R01.xlsx", tmp_path, edit)
+    return edit_workbook("syn-core", "SYNTHETIC_18S_qPCR_R01.xlsx", tmp_path, edit)
 
 
 def _make_uncoercible(tmp_path: Path) -> Path:
     def edit(ws):
         h = _headers(ws)
         ws.cell(48, h["CT"], "12,5x")
-    return _edit_workbook("syn-core", "SYNTHETIC_18S_qPCR_R01.xlsx", tmp_path / "bad", edit)
+    return edit_workbook("syn-core", "SYNTHETIC_18S_qPCR_R01.xlsx", tmp_path / "bad", edit)
 
 
 def _experiment_with_renamed_control(tmp_path: Path, plate: str, well: str, new_role: str) -> Path:
     exp = compile_config("syn-core", tmp_path)
-    layout_file = exp.with_name("layouts") / f"{plate}.yaml"
+    plates = pd.read_csv(exp.with_name("plates.csv"))
+    layout_file = exp.with_name("layouts") / f"{plates[plates.plate_id == plate].layout.iloc[0]}.yaml"
     layout = yaml.safe_load(layout_file.read_text())
-    layout["wells"][well]["role"] = new_role
+    for entry in layout["wells"]:
+        if entry["well"] == well:
+            entry["role"] = new_role
     layout_file.write_text(yaml.safe_dump(layout))
     return exp
 

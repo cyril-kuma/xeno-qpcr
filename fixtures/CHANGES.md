@@ -1,8 +1,8 @@
 # Fixture and oracle changes
 
 Every change to a variant's `expected/` (the oracle's output) needs an entry here saying **which rule changed and
-why**, and a refreshed digest table below. The oracle and the package are updated together
-(design 8.6). `tests/golden/test_expected_outputs_are_recorded.py` fails when the table is stale.
+why**. The oracle and the package are updated together (design 8.6).
+`tests/contract/test_repository_hygiene.py` fails when `expected/` changes without a change to this file.
 
 ## Entries
 
@@ -21,16 +21,17 @@ why**, and a refreshed digest table below. The oracle and the package are update
 - Checks that fail with `on_fail: withhold` close the plate x target; `replicate_dispersion`,
   `sample_dispersion`, `ipc_matrix_control` and `specificity` are `review` (design Q3, option A).
 
-## Expected-output digests
+### Phase 0 - verdict rows aligned with design 2.6 and 4.3
 
-| variant | sha256 of `expected/*.csv` |
-|---|---|
-| `syn-384` | c49da4a34f15c62336f8f52acfe2a4a488161c614bc49160532d8d6c3cc17516 |
-| `syn-core` | 46ef2fd7d8bb5791812355dde2d5f065fa08200681578bee7794d128066ffb0f |
-| `syn-core+composition` | ca2ad59a16527906247f695a44a32122e44322207756a1d05f4a8054782168a2 |
-| `syn-dup` | 92964bc2edb8dee5de7da01f14736f86b01b487eeb5dda265572fb662138601e |
-| `syn-generic` | de4e924a666154e51b338a909635bc582b736cf99d7191103965b701ab0ba439 |
-| `syn-s02` | c4c4c742afcfb6be0cf77ea8d31eb91510a384af433d946a14f7fabc427c7809 |
-| `syn-s03` | 46ef2fd7d8bb5791812355dde2d5f065fa08200681578bee7794d128066ffb0f |
-| `syn-s04` | 46ef2fd7d8bb5791812355dde2d5f065fa08200681578bee7794d128066ffb0f |
-| `syn-v1` | cf9e12160c9b2d111914625701ff8605948c08576450a5ec662497f8f6571e23 |
+Only `verdicts.csv` changes; calls, gate decisions, curve fits and replicate pairs are unchanged.
+
+- A positive control that amplifies outside the window is `FAIL_positive_drift`; a silent one stays
+  `FAIL_positive_no_amplification`.
+- New rows: `vendor_crosscheck` (review; `vendor=null` when the export has no statistics), `ingest_integrity` and
+  `plate_map_gate`. The design marks the last two `abort`, which the verdict schema does not allow as `on_fail`;
+  they carry `withhold`.
+- IPC-channel expectations (review) for NTC, extraction-blank, standard and positive wells. The design names no
+  check for standard wells on the IPC channel; they are reported under `standards_complete`.
+- A plate with no matrix-negative IPC wells gives `ipc_matrix_control` `not_evaluable`.
+- The vendored generator now takes the seed recorded in `failure_manifest.json` and the positive Cq cut-off of its
+  expected calls from the plan.

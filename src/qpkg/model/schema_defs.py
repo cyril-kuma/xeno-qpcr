@@ -153,7 +153,7 @@ def _assay() -> dict[str, Any]:
 def _well() -> dict[str, Any]:
     return _schema("well", ["plate_id", "well", "target_id", "role", "sample_id"], {
         "plate_id": _STR,
-        "well": {"type": "string", "pattern": "^[A-P][0-9]{1,2}$"},
+        "well": {"type": "string", "pattern": "^[A-P][1-9][0-9]?$"},
         "target_id": _STR,
         "sample_id": _STR,
         "role": _STR,
@@ -327,7 +327,7 @@ def _manifest() -> dict[str, Any]:
                                    "properties": {"argv": {}, "exit_code": {}, "started": {}, "finished": {}}}},
             "overrides": {"type": "array"},
             "gate": {"type": "object",
-                     "properties": {"closed": {}, "open_override": {}, "rerun_list": {}}},
+                     "properties": {"closed": _INT, "open_override": _INT, "rerun_list": _STR}},
             "outputs": {"type": "array", "items": {"type": "object", "required": ["path", "sha256", "schema"]}},
             "notes": {"type": "array"},
         })

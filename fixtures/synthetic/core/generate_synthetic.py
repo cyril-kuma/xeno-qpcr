@@ -14,7 +14,8 @@ optional second argument selects the plan file (default: neutral_plan.json next
 to this script), so that `qpkg fixture generate --plan P --seed N` can drive it.
 A second change: the OLS fit values written to expected_curve_fits.csv are rounded
 to 9 decimals, because the last digits of numpy.polyfit differ between BLAS builds
-and the fixture must verify byte-for-byte on every platform. Nothing else differs.
+and the fixture must verify byte-for-byte on every platform. A third change: the seed recorded in
+failure_manifest.json and the positive Cq cut-off of the expected calls come from the plan. Nothing else differs.
 """
 import sys, json, math
 from pathlib import Path
@@ -33,6 +34,7 @@ TGT = {_LEG[i]: (a["reporter"], a["block_col"]) for i, a in enumerate([x for x i
 INTERCEPT, SLOPE = PLAN["synthetic_model"]["intercept"], PLAN["synthetic_model"]["slope"]
 IPC_MEAN, IPC_SD = PLAN["synthetic_model"]["ipc_mean"], PLAN["synthetic_model"]["ipc_sd"]
 IPC_CT_MAX = float(PLAN["rules"]["ipc_cq_max"])
+POSITIVE_CT_MAX = float(PLAN["rules"]["positive_cq_max"])
 THRESH = {"FAM": 2.0e5, "VIC": 2.0e5, "NED": 2.0e5, "Cy5": 2.0e5}   # NB real files print 0.2 (unit mismatch)
 
 # ---------------- synthetic specimens ----------------
@@ -317,7 +319,7 @@ for (pid, nm), g in T[(T.task == "UNKNOWN") | (T.sample_name.str.startswith("VAL
     ipc_pass = ipc is not None and not pd.isna(ipc) and ipc <= IPC_CT_MAX
     for tg in ("Pf", "Pm", "Po"):
         w = g[g.target == tg].iloc[0]
-        pos = not pd.isna(w.true_ct) and w.true_ct <= 40
+        pos = not pd.isna(w.true_ct) and w.true_ct <= POSITIVE_CT_MAX
         call = "POS" if pos else ("NEG" if ipc_pass else "INVALID")
         rows.append(dict(plate=pid, sample_name=nm, target=tg, plan_v21_call=call, true_ct=w.true_ct,
                          ipc_ct=ipc, ipc_pass=ipc_pass, true_copies=w.true_copies, truth_state=w.truth_state,
@@ -349,5 +351,5 @@ FAIL += [
  dict(failure_id="F08", plate="V01", kind="inter-assay bleed", target="Pm", wells="VAL_01 VIC", expected_pipeline_behaviour="cross_reactivity verdict not clean", note="Pf high template gives VIC Ct 33.5"),
 ]
 (OUT/"ground_truth"/"failure_manifest.json").write_text(json.dumps(
-    dict(label="SYNTHETIC - simulated data, never real", seed=20261225, plates=plates+["V01"], failures=FAIL), indent=2))
+    dict(label="SYNTHETIC - simulated data, never real", seed=PLAN["synthetic_model"]["seed"], plates=plates+["V01"], failures=FAIL), indent=2))
 print("written", len(T), "well-target rows;", len(list((OUT/"plates").glob("*.xlsx"))), "plates")

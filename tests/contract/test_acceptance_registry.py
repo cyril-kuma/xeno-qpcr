@@ -6,8 +6,10 @@ the acceptance suite can never silently shrink.
 
 from __future__ import annotations
 
-import ast
+import importlib
 from pathlib import Path
+
+import pytest
 
 REGRESSION = Path(__file__).resolve().parents[1] / "regression"
 
@@ -27,18 +29,19 @@ REQUIRED_IDS = {
 }
 
 
+@pytest.fixture(autouse=True)
+def _regression_importable(monkeypatch):
+    monkeypatch.syspath_prepend(str(REGRESSION.parent))
+
+
 def _stubs() -> list[tuple[str, int, str]]:
     found = []
     for path in sorted(REGRESSION.glob("test_*.py")):
-        tree = ast.parse(path.read_text(encoding="utf-8"))
-        for node in ast.walk(tree):
-            if not isinstance(node, ast.FunctionDef):
-                continue
-            for deco in node.decorator_list:
-                if (isinstance(deco, ast.Call) and isinstance(deco.func, ast.Name) and deco.func.id == "acceptance"):
-                    test_id = ast.literal_eval(deco.args[0])
-                    phase = ast.literal_eval(deco.args[1] if len(deco.args) > 1 else deco.keywords[0].value)
-                    found.append((test_id, phase, node.name))
+        module = importlib.import_module(f"regression.{path.stem}")
+        for name, fn in vars(module).items():
+            if name.startswith("test_") and hasattr(fn, "acceptance_id"):
+                phase = next(m.args[0] for m in fn.pytestmark if m.name == "phase")
+                found.append((fn.acceptance_id, phase, name))
     return found
 
 
@@ -61,5 +64,11 @@ def test_xfail_is_strict_by_default(pytestconfig):
 
 def test_acceptance_marker_is_strict_and_narrow():
     """`acceptance` must expand to xfail(strict=True, raises=NotImplementedError): red for the right reason only."""
-    text = (REGRESSION / "_support.py").read_text(encoding="utf-8")
-    assert "strict=True" in text and "raises=NotImplementedError" in text
+    acceptance = importlib.import_module("regression._support").acceptance
+
+    def stub():
+        pass
+
+    marks = {m.name: m for m in acceptance("T-X", 2)(stub).pytestmark}
+    assert marks["xfail"].kwargs["strict"] is True and marks["xfail"].kwargs["raises"] is NotImplementedError
+    assert marks["phase"].args == (2,)

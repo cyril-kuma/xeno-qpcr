@@ -12,9 +12,11 @@ adapt the adaptor (column spelling), not the assertions, which transcribe the ex
 from __future__ import annotations
 
 import contextlib
+import hashlib
 import io
 import json
 import re
+import shutil
 import tempfile
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -23,6 +25,7 @@ from typing import Any
 
 import pandas as pd
 import pytest
+import yaml
 
 from qpkg.cli.main import main, run
 
@@ -64,8 +67,12 @@ def codes(cell: Any) -> list[str]:
 
 @dataclass
 class Results:
-    """Lazy view over one `qpkg run` output directory."""
+    """Lazy view over one `qpkg run` (or `qpkg ingest`) output directory."""
     root: Path
+
+    @property
+    def exp(self) -> Path:
+        return self.root.parent / "config" / "experiment.yaml"
 
     def table(self, name: str) -> pd.DataFrame:
         return pd.read_csv(self.root / f"{name}.csv")
@@ -97,6 +104,10 @@ class Results:
     @property
     def specimens(self) -> pd.DataFrame:
         return self.table("specimen_results")
+
+    @property
+    def verdict_table_sha256(self) -> str:
+        return hashlib.sha256((self.root / "verdicts.csv").read_bytes()).hexdigest()
 
     @property
     def manifest(self) -> dict:
@@ -133,22 +144,64 @@ def plates_for(variant: str) -> Path:
 
 
 def compile_config(variant: str, out: Path) -> Path:
-    """`qpkg plan compile` the variant's plan into a config set; returns the experiment.yaml path (Phase 1)."""
+    """`qpkg plan compile` the variant's neutral plan into a config set; returns the experiment.yaml path (Phase 1)."""
     cfg = out / "config"
-    root = Path(_PLATES.name) / variant / "plates"      # built lazily by `plates_for`, after compile succeeds
-    main(["plan", "compile", str(VARIANTS / variant / "plan.json"), "--out", str(cfg), "--data-root", str(root)])
-    plates_for(variant)
-    return cfg / "experiment.yaml"
+    main(["plan", "compile", str(VARIANTS / variant / "neutral_plan.json"), "--out", str(cfg)])
+    exp = cfg / "experiment.yaml"
+    set_data_root(exp, plates_for(variant))
+    composition = VARIANTS / variant / "composition.csv"
+    if composition.exists():
+        shutil.copy(composition, cfg)
+    return exp
 
 
-def run_package(variant: str, out: Path, *, overrides: Path | None = None, extra: tuple[str, ...] = ()) -> Results:
-    """compile the variant's plan into a config set, then `qpkg run` it (Phase 1+ commands)."""
-    results = out / "results"
-    args = ["run", str(compile_config(variant, out)), "--out", str(results), *extra]
-    if overrides is not None:
-        args += ["--overrides", str(overrides)]
-    main(args)
+def set_data_root(exp: Path, root: Path) -> None:
+    exp.with_name("config.local.yaml").write_text(yaml.safe_dump({"data_root": str(root)}))
+
+
+def run_config(exp: Path, results: Path) -> Results:
+    main(["run", str(exp), "--out", str(results)])
     return Results(results)
+
+
+def run_package(variant: str, out: Path, *, overrides: Path | None = None) -> Results:
+    """compile the variant's plan into a config set, then `qpkg run` it (Phase 2)."""
+    exp = compile_config(variant, out)
+    if overrides is not None:
+        doc = yaml.safe_load(exp.read_text())
+        exp.write_text(yaml.safe_dump(dict(doc, overrides=str(overrides))))
+    return run_config(exp, out / "results")
+
+
+def ingest_package(variant: str, out: Path) -> Results:
+    """compile the variant's plan into a config set, then `qpkg ingest` it (Phase 1)."""
+    results = out / "ingest"
+    main(["ingest", str(compile_config(variant, out)), "--out", str(results)])
+    return Results(results)
+
+
+def edit_workbook(variant: str, plate_file: str, tmp_path: Path, edit) -> Path:
+    """Copy the plates of `variant` to tmp_path and apply `edit(Results worksheet)` to one workbook."""
+    import openpyxl
+
+    root = tmp_path / "plates"
+    shutil.copytree(plates_for(variant), root)
+    path = root / plate_file
+    wb = openpyxl.load_workbook(path)
+    edit(wb["Results"])
+    wb.save(path)
+    return root
+
+
+def assert_curves_match(curves: pd.DataFrame, variant: str) -> None:
+    """The T-CURVE tolerances of design 8.3 against the variant's ground-truth fits."""
+    expected = truth(variant, "expected_curve_fits").rename(columns={"plate": "plate_id", "target": "target_id"})
+    merged = expected.merge(curves, on=["plate_id", "target_id"], suffixes=("_gt", ""))
+    assert len(merged) == len(expected) == len(curves)
+    assert ((merged.slope - merged.slope_gt).abs() <= 0.005).all()
+    assert ((merged.intercept - merged.icpt).abs() <= 0.05).all()
+    assert ((merged.r2 - merged.r2_gt).abs() <= 0.0005).all()
+    assert ((merged.efficiency_pct - merged.eff).abs() <= 0.1).all()
 
 
 def oracle(variant: str, name: str) -> pd.DataFrame:

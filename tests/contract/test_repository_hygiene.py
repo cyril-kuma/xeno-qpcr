@@ -47,6 +47,18 @@ def test_legacy_code_and_identity_metadata_untouched():
     assert changed == [], f"Phase 0 must not modify these frozen files: {changed}"
 
 
+def test_changed_oracle_expectations_are_explained_in_fixture_changes():
+    if not _in_git():
+        pytest.skip("not a git checkout")
+    base = _base_ref()
+    if base is None:
+        pytest.skip("no base ref (set QPKG_BASE_REF) to diff against")
+    merge_base = _git("merge-base", base, "HEAD").stdout.strip() or base
+    changed = _git("diff", "--name-only", merge_base, "--", "fixtures").stdout.split()
+    if any("/expected/" in path for path in changed):
+        assert "fixtures/CHANGES.md" in changed, "record which rule changed and why (design 8.6)"
+
+
 def test_seed_literal_only_in_fixture_generator_and_legacy_files():
     if not _in_git():
         pytest.skip("not a git checkout")

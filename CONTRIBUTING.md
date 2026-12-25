@@ -43,8 +43,8 @@ a stub that fails for any other reason than "not implemented" is a real failure.
 ### Changing the fixture or the oracle
 
 Both live under `fixtures/synthetic/`. The oracle shares no code with the package; keep it that way. Any change
-to a variant's `expected/` needs an entry in `fixtures/CHANGES.md` (which rule changed and why) and an updated digest
-table (`python scripts/fixture_digests.py`); `tests/golden` enforces it. Regenerate the committed fixture with
+to a variant's `expected/` needs an entry in `fixtures/CHANGES.md` (which rule changed and why); `tests/contract`
+enforces it. Regenerate the committed fixture with
 `qpkg fixture generate --out fixtures/synthetic/variants --no-plates`.
 
 ### Renaming the package
