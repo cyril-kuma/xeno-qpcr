@@ -18,8 +18,7 @@ positive or negative calls, only `withheld` ones and a re-run list. This reposit
 | `qpkg schema emit` / `check`; `qpkg fixture generate` / `verify` | |
 | `examples/generic-detection`: a neutral two-target config set | |
 
-In `tests/regression`, converted tests carry `@converted`; the rest are strict xfails naming their phase. `T-META`
-(Phase 1) is still an xfail: see the design follow-ups below.
+In `tests/regression`, converted tests carry `@converted`; the rest are strict xfails naming their phase.
 
 ## Ingest in brief
 
@@ -73,8 +72,9 @@ includes one case that reads the tracked legacy sample sheet (`tests/test_sample
 
 The design document is not edited; these are recorded for its next revision.
 
-- **T-META cannot pass as written.** `CITATION.cff` describes the legacy workflow (version 1.1.0, a repository URL,
-  MIT) while the package is at 0.1.0 development with repository and licence `TBD-F9`; the file is frozen.
+- **T-META covers this package's own metadata only** (`pyproject.toml`, `_identity`, the installed version and the
+  referenced licence file). `CITATION.cff` and `nextflow.config` describe the legacy workflow, are frozen, and
+  disagree with the placeholders; agreement with them is a separate xfail until F9 is resolved.
 - Experiment `design` gains `join_key`, `id_rule` and `seed` (the tests of 8.4/8.5 need them; 2.1 lists none).
 - A status of amplified without a Cq, and a Cq without a status, are not in the 2.5 table; both are `undetermined`
   with the reason recorded.

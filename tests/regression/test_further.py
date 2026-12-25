@@ -12,6 +12,8 @@ import pandas as pd
 import pytest
 import yaml
 
+from qpkg._unimplemented import NotImplementedInPhase
+
 from ._support import (
     Results,
     acceptance,
@@ -370,14 +372,20 @@ def test_T_GRAPH_import_graph_has_no_upward_edge():
     assert graph.imports_of("qpkg.provenance") <= {"qpkg.model"}
 
 
-@acceptance("T-META", 1)
+@converted("T-META", 1)
 def test_T_META_metadata_agrees():
     from qpkg.testing import metadata_view
 
     view = metadata_view()
-    assert len({view.pyproject_version, view.package_version, view.citation_version}) == 1
-    assert len({view.pyproject_license, view.license_file_spdx, view.identity_license}) == 1
-    assert len({view.pyproject_repository, view.citation_repository, view.identity_repository}) == 1
+    assert view.pyproject_version == view.package_version
+    assert (view.pyproject_license or "TBD-F9") == view.identity_license    # nothing declared means undecided
+    assert (view.pyproject_repository or "TBD-F9") == view.identity_repository
+    assert view.license_files and all(path.is_file() for path in view.license_files)
+
+
+@acceptance("T-META", 5, needs="F9")
+def test_T_META_legacy_metadata_agrees():
+    raise NotImplementedInPhase(5, "agreement of CITATION.cff and nextflow.config with the package metadata")
 
 
 # Builders for corrupted inputs. They describe the exact input each test needs; the Phase 1 builder adapts

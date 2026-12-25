@@ -1,17 +1,20 @@
 """Helpers for the acceptance suite (design 8.3 T-LOW, 3.3): legitimate ways to build gated frames in tests.
 
-`import_graph` and `validated_observations` are real; the gate helpers arrive with the gate (Phase 2) and are
-built on it, never around it. `metadata_view` waits for a decision on the frozen citation file.
+`import_graph`, `metadata_view` and `validated_observations` are real; the gate helpers arrive with the gate
+(Phase 2) and are built on it, never around it.
 """
 
 from __future__ import annotations
 
 import ast
 import tempfile
+import tomllib
 from dataclasses import dataclass
+from importlib import import_module
 from pathlib import Path
 from typing import Any
 
+from . import __version__, _identity
 from ._unimplemented import todo
 
 
@@ -125,6 +128,34 @@ def import_graph() -> ImportGraph:
     return ImportGraph(edges)
 
 
-def metadata_view() -> Any:
-    """version / licence / repository / citation as seen by pyproject, CITATION.cff, LICENSE, docs (T-META)."""
-    return todo(1, "testing.metadata_view")
+@dataclass
+class MetadataView:
+    """What this package declares about itself; None where `pyproject.toml` declares nothing."""
+
+    pyproject_version: str
+    package_version: str
+    pyproject_license: str | None
+    identity_license: str
+    pyproject_repository: str | None
+    identity_repository: str
+    license_files: list[Path]
+
+
+def metadata_view() -> MetadataView:
+    """version / licence / repository of `pyproject.toml`, `_identity` and the installed package (T-META).
+
+    The legacy CITATION.cff and nextflow.config identity are deliberately left out until F9 is resolved.
+    """
+    root = Path(__file__).resolve().parents[2]
+    doc = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))
+    project = doc["project"]
+    module, _, attribute = doc["tool"]["setuptools"]["dynamic"]["version"]["attr"].rpartition(".")
+    return MetadataView(
+        pyproject_version=getattr(import_module(module), attribute),
+        package_version=__version__,
+        pyproject_license=project.get("license"),
+        identity_license=_identity.LICENSE_ID,
+        pyproject_repository=project.get("urls", {}).get("Repository"),
+        identity_repository=_identity.REPOSITORY_URL,
+        license_files=[root / name for name in project.get("license-files", [])],
+    )
