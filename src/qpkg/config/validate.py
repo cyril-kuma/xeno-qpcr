@@ -141,20 +141,25 @@ def registered_checks(exp: Experiment) -> list[str]:
 
 
 def consequences_agree(exp: Experiment) -> list[str]:
-    """A check and the expectation rows it evaluates state one consequence."""
-    kinds = {t.target_id: t.target_role for t in exp.targets}
-    out = []
+    """A check and the expectation row each of its targets resolves to (design 4.4) state one consequence."""
+    out: list[str] = []
     for check, (role, internal) in CHECK_NEEDS.items():
         if check in ("curve_fit", "replicate_dispersion") or check not in exp.rules["checks"]:
             continue
         stated = exp.rules["checks"][check]["on_fail"]
-        for row in exp.rules["expectations"]:
-            kind = kinds.get(row.get("target_id"), row.get("target_role"))
-            mine = row["role"] == role and (kind == "*" or (kind == "internal_control") == internal)
-            if mine and row.get("on_fail", stated) != stated:
-                out.append(f"rules: checks.{check}.on_fail is {stated} but expectation row {role} x {kind} says "
-                           f"{row['on_fail']}; state the same on_fail in checks.{check} and "
-                           f"expectation_rows.{role}.{kind}")
+        rows = [r for r in exp.rules["expectations"] if r["role"] == role]
+        for target in exp.targets:
+            if (target.target_role == "internal_control") != internal:
+                continue
+            by_kind = {r.get("target_role"): r for r in rows if not r.get("target_id")}
+            row = next((r for r in rows if r.get("target_id") == target.target_id),
+                       by_kind.get(target.target_role, by_kind.get("*", {})))
+            if row.get("on_fail", stated) != stated:
+                message = (f"rules: checks.{check}.on_fail is {stated} but expectation row {role} x "
+                           f"{row.get('target_id') or row['target_role']} says {row['on_fail']}; state the same on_fail "
+                           f"in checks.{check} and expectation_rows.{role}.{target.target_role}")
+                if message not in out:
+                    out.append(message)
     return out
 
 
