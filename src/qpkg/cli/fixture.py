@@ -34,7 +34,7 @@ def run(args) -> int:
     variants = None if not args.variant or args.variant == ["all"] else args.variant
     if args.action == "generate":
         out = Path(args.out)
-        tool.generate(out, variants=variants, plan=args.plan, seed=args.seed, plates=not args.no_plates)
+        tool.generate(out, variants=variants, plan=args.plan, seed=args.seed)
         return 0
     problems = tool.verify(variants=variants, plan=args.plan, seed=args.seed)
     for line in problems:

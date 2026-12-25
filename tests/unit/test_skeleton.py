@@ -71,3 +71,7 @@ def test_every_skeleton_function_raises_not_implemented_in_phase():
 def test_phase_message_names_the_phase():
     err = NotImplementedInPhase(2, "qc.gate")
     assert "Phase 2" in str(err) and isinstance(err, NotImplementedError)
+
+
+def test_fixture_generate_rejects_no_plates(tmp_path):
+    assert run(["fixture", "generate", "--out", str(tmp_path), "--no-plates"]) == 1

@@ -27,10 +27,12 @@ import pandas as pd
 import pytest
 import yaml
 
+from qpkg._unimplemented import NotImplementedInPhase
 from qpkg.cli.main import main, run
 
 REPO = Path(__file__).resolve().parents[2]
 VARIANTS = REPO / "fixtures" / "synthetic" / "variants"
+LATER_ARTIFACTS = {"report.md": 3, "figure_data.csv": 3}
 
 
 def acceptance(test_id: str, phase: int) -> Callable:
@@ -114,6 +116,8 @@ class Results:
         return json.loads((self.root / "run_manifest.json").read_text())
 
     def text(self, name: str) -> str:
+        if name in LATER_ARTIFACTS and not (self.root / name).exists():
+            raise NotImplementedInPhase(LATER_ARTIFACTS[name], name)
         return (self.root / name).read_text(encoding="utf-8")
 
     def all_output_text(self) -> str:

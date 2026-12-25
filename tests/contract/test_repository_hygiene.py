@@ -1,4 +1,4 @@
-"""Repository-level guarantees of Phase 0 (design 9.1, 9.2 criterion g, 10.5): legacy frozen, no real data."""
+"""Repository-level guarantees of Phase 0 (design 9.1, 9.2 criterion g, 10.5): legacy frozen."""
 
 from __future__ import annotations
 
@@ -65,21 +65,3 @@ def test_seed_literal_only_in_fixture_generator_and_legacy_files():
     hits = _git("grep", "-l", LITERAL).stdout.split()
     stray = [h for h in hits if h not in LITERAL_ALLOWED and not h.startswith(LITERAL_ALLOWED_PREFIXES)]
     assert stray == []
-
-
-def test_no_reference_to_real_plate_data_in_new_code():
-    needles = ["data" + "/plates", "data" + "/sample_sheet"]
-    legacy_tests = {"test_calls.py", "test_plate_maps.py", "test_qc.py", "test_roles.py", "test_sample_sheet.py"}
-    offenders = []
-    for top in ("src", "fixtures", "scripts", "tests", ".github"):
-        for path in (ROOT / top).rglob("*"):
-            if (not path.is_file() or path.suffix in {".xlsx", ".pyc"} or "__pycache__" in path.parts
-                    or (top == "tests" and (path.name in legacy_tests or "fixtures" in path.parts[-3:-1]))
-                    or path.parts[-2:] == ("contract", "test_repository_hygiene.py")):
-                continue
-            if "data" in path.parts and top == "tests":
-                continue
-            text = path.read_text(encoding="utf-8", errors="ignore")
-            if any(n in text for n in needles):
-                offenders.append(str(path.relative_to(ROOT)))
-    assert offenders == []

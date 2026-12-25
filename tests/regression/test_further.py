@@ -114,7 +114,8 @@ def test_T_RERUN_list_and_fail_on_closed(core: Results, tmp_path):
     rerun = core.rerun
     assert len(rerun) == 4
     assert set(zip(rerun.plate_id, rerun.target_id, strict=True)) == {("R04", "Pf"), ("R04", "Pm"), ("R05", "Pm"), ("R06", "Po")}
-    assert rerun.reason_codes.map(bool).all() and rerun.corrective_actions.map(bool).all()
+    assert rerun.reason_codes.map(codes).map(bool).all()
+    assert rerun.corrective_actions.fillna("").str.strip().astype(bool).all()
     proc = cli("gate", str(core.exp), "--in", str(core.root), "--out", str(tmp_path / "gate"), "--fail-on-closed")
     assert proc.returncode == 10
 
@@ -122,13 +123,18 @@ def test_T_RERUN_list_and_fail_on_closed(core: Results, tmp_path):
 @acceptance("T-REPORT", 3)
 def test_T_REPORT_section3_equals_gate_decisions(core: Results, tmp_path):
     g = core.gate
-    section = _gate_section(core)
-    for row in g[g.gate == "closed"].itertuples():
-        assert row.plate_id in section and row.target_id in section
-    assert section.count("closed") >= int((g.gate == "closed").sum())
+    closed = set(zip(g[g.gate == "closed"].plate_id, g[g.gate == "closed"].target_id, strict=True))
+    assert _listed_pairs(_gate_section(core), g) == closed
     open_run = run_package("syn-generic", tmp_path / "open")
     assert not (open_run.gate.gate == "closed").any()
     assert "no pair closed" in _gate_section(open_run)                     # present when empty
+    assert _listed_pairs(_gate_section(open_run), open_run.gate) == set()
+
+
+def _listed_pairs(section: str, gate: pd.DataFrame) -> set[tuple[str, str]]:
+    """The plate x target pairs that have a table row in a report section."""
+    rows = [{cell.strip() for cell in line.split("|")} for line in section.splitlines() if line.startswith("|")]
+    return {(p, t) for p, t in zip(gate.plate_id, gate.target_id, strict=True) if any(p in r and t in r for r in rows)}
 
 
 def _gate_section(r: Results) -> str:
@@ -199,7 +205,7 @@ def test_T_384_layout_validates(tmp_path):
     assert set(wells.target_id) >= {"T1", "T2", "T3", "T4"}                  # every quadrant carries its own controls
 
 
-@acceptance("T-384", 3)
+@acceptance("T-384", 2)
 def test_T_384_calls_equal_oracle(tmp_path):
     r = run_package("syn-384", tmp_path)
     expected = oracle("syn-384", "calls")
@@ -209,7 +215,11 @@ def test_T_384_calls_equal_oracle(tmp_path):
     gate = oracle("syn-384", "gate_decisions")
     for row in gate.itertuples():
         assert r.gate_of(row.plate_id, row.target_id) == row.gate           # expectation matrix holds per quadrant
-    assert r.text("figure_data.csv")                                        # plate heatmap handles 16 x 24
+
+
+@acceptance("T-384", 3)
+def test_T_384_plate_heatmap_data(tmp_path):
+    assert run_package("syn-384", tmp_path).text("figure_data.csv")         # plate heatmap handles 16 x 24
 
 
 @acceptance("T-DUP", 2)
@@ -228,14 +238,18 @@ def test_T_DUP_replicate_policy_and_flags(tmp_path):
     assert d01.empty                                                         # n = 1: dispersion QC absent
 
 
-@acceptance("T-NOIPC", 3)
+@acceptance("T-NOIPC", 2)
 def test_T_NOIPC_scope_none(tmp_path):
     r = run_package("syn-v1", tmp_path)
     assert not (r.calls.call == "invalid").any()
     assert not r.verdicts.check_id.eq("ipc_matrix_control").any()
-    assert "IPC not used" in r.text("report.md")
     withheld = r.calls[r.calls.call == "withheld"]
     assert set(zip(withheld.plate_id, withheld.target_id, strict=True)) == {("W02", "Pf")}
+
+
+@acceptance("T-NOIPC", 3)
+def test_T_NOIPC_report_states_ipc_not_used(tmp_path):
+    assert "IPC not used" in run_package("syn-v1", tmp_path).text("report.md")
 
 
 def _observations(variant: str, tmp_path: Path) -> pd.DataFrame:

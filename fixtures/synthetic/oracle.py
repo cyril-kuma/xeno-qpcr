@@ -80,12 +80,16 @@ def _verdict(plate, target, check, status, on_fail, reason="", wells=(), detail=
             "reason_code": reason, "evidence_wells": ";".join(wells), "detail": detail or ""}
 
 
+def _control_cap(rules):
+    return rules.get("control_cq_cap", rules["positive_cq_max"])
+
+
 def _control_check(df, plate, target, role, check, code, rules, verdicts, on_fail="withhold"):
     wells = df[(df.role == role) & (df.target == target)]
     if wells.empty:
         verdicts.append(_verdict(plate, target, check, "not_evaluable", on_fail, "NOT_EVALUABLE_no_wells"))
         return
-    bad = wells[(wells.state == "amplified") & (wells.cq <= rules["control_cq_cap"])]
+    bad = wells[(wells.state == "amplified") & (wells.cq <= _control_cap(rules))]
     verdicts.append(_verdict(plate, target, check, "fail" if len(bad) else "pass", on_fail,
                              code if len(bad) else "", sorted(bad.well, key=_well_key)))
 
@@ -115,7 +119,8 @@ def _curve(df, plate, target, rules, verdicts, curves):
     std["log_q"] = np.log10(pd.to_numeric(std["quantity"], errors="coerce"))
     amp = std[std.state == "amplified"]
     levels_present = amp.log_q.nunique()
-    complete = levels_present >= rules["min_std_levels"]
+    enough = levels_present >= rules["min_std_levels"]
+    complete = enough and levels_present == std.log_q.nunique()
     verdicts.append(_verdict(plate, target, "standards_complete", "pass" if complete else "fail", "withhold",
                              "" if complete else "FAIL_standards_incomplete", (),
                              f"levels_amplified={levels_present}"))
@@ -135,8 +140,10 @@ def _curve(df, plate, target, rules, verdicts, curves):
         codes.append("FAIL_curve_slope")
     if not (rules["efficiency_range_pct"][0] <= eff <= rules["efficiency_range_pct"][1]):
         codes.append("FAIL_curve_efficiency")
-    verdicts.append(_verdict(plate, target, "curve_fit", "fail" if codes else "pass", "withhold",
-                             "|".join(codes), (), f"slope={slope:.4f};r2={r2:.5f};eff={eff:.2f}"))
+    status = ("fail" if codes else "pass") if enough else "not_evaluable"
+    verdicts.append(_verdict(plate, target, "curve_fit", status, "withhold",
+                             "|".join(codes) if enough else "NOT_EVALUABLE_curve", (),
+                             f"slope={slope:.4f};r2={r2:.5f};eff={eff:.2f}"))
     # replicate dispersion of the standards (review): evidence = the replicate farthest from the fitted line
     resid = (amp.cq - (slope * amp.log_q + icpt)).abs()
     amp = amp.assign(resid=resid)
@@ -223,7 +230,7 @@ def _specificity(df, plate, desc, rules, comp, verdicts):
         present_by_sample.setdefault(row.sample_id, set()).add(row.target_id)
     for _, row in c[c.expected == "absent"].iterrows():
         obs = df[(df.well == row.well) & (df.target == row.target_id) & (df.role == "sample")]
-        if obs.empty or not ((obs.state == "amplified") & (obs.cq <= rules["control_cq_cap"])).any():
+        if obs.empty or not ((obs.state == "amplified") & (obs.cq <= _control_cap(rules))).any():
             continue
         sources = sorted(present_by_sample.get(row.sample_id, {"host"}))
         for src in sources:

@@ -35,3 +35,12 @@ Only `verdicts.csv` changes; calls, gate decisions, curve fits and replicate pai
 - A plate with no matrix-negative IPC wells gives `ipc_matrix_control` `not_evaluable`.
 - The vendored generator now takes the seed recorded in `failure_manifest.json` and the positive Cq cut-off of its
   expected calls from the plan.
+
+### Phase 0 - standards completeness and control cap
+
+No committed `expected/` file changes.
+
+- `standards_complete` needs an amplified well at every standard level on the plate, not only the minimum number of
+  levels; `curve_fit` is `not_evaluable` below that minimum (design 4.3).
+- The control contamination cap defaults to `positive_cq_max` (design 2.6), so `control_cq_cap` left the default rules
+  and therefore `variant.json` and the generated variants' `plan.json`.

@@ -52,14 +52,18 @@ def test_T_CLOSED_SET(core: Results):
     # plus the specificity fail on V01 exists only once the composition is declared (syn-core+composition, T-F08)
 
 
-@acceptance("T-INV-1", 3)
+@acceptance("T-INV-1", 2)
 def test_T_INV_1_invalid_and_withheld_never_negative(core: Results):
-    summary = core.text("report.md")
-    for state in ("positive", "negative", "invalid", "withheld"):
-        assert state in summary                                   # the call summary prints four states
     c = core.calls
     per_target = c.groupby("target_id").call.value_counts().unstack(fill_value=0)
     assert per_target.get("negative", 0).sum() == 161            # invalid (13) and withheld (48) are not merged in
+
+
+@acceptance("T-INV-1", 3)
+def test_T_INV_1_report_summary_prints_four_states(core: Results):
+    summary = core.text("report.md")
+    for state in ("positive", "negative", "invalid", "withheld"):
+        assert state in summary
 
 
 @acceptance("T-IPC-0", 2)

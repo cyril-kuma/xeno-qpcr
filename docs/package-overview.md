@@ -54,7 +54,8 @@ oracle, and both with the ground truth.
 
 Design follow-up: the completion criteria of design 9.3 and 9.4 name tests that need a command or output of a later
 phase (`qpkg run`, `report.md`, `figure_data.csv`). Each acceptance stub is tagged with the phase in which its
-prerequisite first exists, so those tags differ from 9.3/9.4 until the design is revised.
+prerequisite first exists, and a test that also checks a later output is split in two, so some tags differ from
+9.3/9.4 until the design is revised.
 
 Not tests: the README banner and the documentation corrections are reviewed by reading; the legacy suite itself
 includes one case that reads the tracked legacy sample sheet (`tests/test_sample_sheet.py`); no package test does.

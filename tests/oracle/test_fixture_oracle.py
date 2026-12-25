@@ -56,15 +56,27 @@ def test_plan_rules_reach_both_the_oracle_and_the_ground_truth(tool, tmp_path):
     path = tmp_path / "plan.json"
     path.write_text(json.dumps(plan))
     assert tool.verify(variants=["syn-core"], plan=str(path)) == []
-    tool.generate(tmp_path, variants=["syn-core"], plan=str(path), plates=False)
+    tool.generate(tmp_path, variants=["syn-core"], plan=str(path))
     neutral = json.loads((tmp_path / "syn-core" / "neutral_plan.json").read_text())
     assert neutral["plan_version"] == "neutral-test" and neutral["rules"]["ipc_cq_max"] == 30
 
 
 def test_seed_override_is_the_recorded_seed(tool, tmp_path):
-    tool.generate(tmp_path, variants=["syn-core"], seed=7, plates=False)
+    tool.generate(tmp_path, variants=["syn-core"], seed=7)
     for rel in ("variant.json", "ground_truth/failure_manifest.json"):
         assert json.loads((tmp_path / "syn-core" / rel).read_text())["seed"] == 7
+
+
+def test_control_cap_follows_the_positive_cut_off_of_the_plan(tool, tmp_path):
+    plan = tool.V.core_plan()
+    plan["rules"]["positive_cq_max"] = 37
+    path = tmp_path / "plan.json"
+    path.write_text(json.dumps(plan))
+    assert tool.verify(variants=["syn-core"], plan=str(path)) == []
+    tool.generate(tmp_path, variants=["syn-core"], plan=str(path))
+    v = _read(tmp_path, "syn-core", "expected/verdicts.csv")
+    row = v[(v.check_id == "matrix_negative") & (v.plate_id == "R06") & (v.target_id == "Po")]
+    assert row.status.iloc[0] == "pass"                            # the 37.4 well is beyond the cap
 
 
 def test_derived_variants_take_no_overrides(tool, tmp_path):
@@ -295,16 +307,42 @@ def test_missing_matrix_negative_ipc_wells_are_not_evaluable(tool, built, tmp_pa
     assert _row(_rerun_r01(tool, built, tmp_path, edit), "ipc_matrix_control", "IPC").status == "not_evaluable"
 
 
-def test_ipc_signal_in_an_ntc_well_is_reviewed_and_withholds_nothing(tool, built, tmp_path):
+@pytest.mark.parametrize(("sample", "check"), [("NTC_Pf", "ntc_clean"), ("ExB_Pf", "extraction_blank_clean"),
+                                              ("Pf_STD_1", "standards_complete"), ("Pos_Pf", "positive_control")])
+def test_ipc_signal_in_a_control_well_is_reviewed_and_withholds_nothing(tool, built, tmp_path, sample, check):
     def edit(get, put, rows):
-        r = next(r for r in rows if get(r, "Sample Name") == "NTC_Pf" and get(r, "Target Name") == "IPC")
+        r = next(r for r in rows if get(r, "Sample Name") == sample and get(r, "Target Name") == "IPC")
         put(r, "CT", 25.0)
         put(r, "Amp Status", "Amp")
 
     results = _rerun_r01(tool, built, tmp_path, edit)
-    row = _row(results, "ntc_clean", "IPC")
+    row = _row(results, check, "IPC")
     assert (row.status, row.on_fail) == ("fail", "review")
     assert (results["gate_decisions"].query("plate_id == 'R01'").gate == "open").all()
+
+
+@pytest.mark.parametrize(("silent", "curve"), [((6,), "pass"), ((5, 6), "not_evaluable")])
+def test_silent_standard_levels_close_the_pair(tool, built, tmp_path, silent, curve):
+    def edit(get, put, rows):
+        for r in rows:
+            if get(r, "Sample Name") in {f"Pf_STD_{n}" for n in silent} and get(r, "Target Name") == "Pf":
+                put(r, "CT", "Undetermined")
+                put(r, "Amp Status", "No Amp")
+
+    results = _rerun_r01(tool, built, tmp_path, edit)
+    row = _row(results, "standards_complete", "Pf")
+    assert (row.status, row.reason_code) == ("fail", "FAIL_standards_incomplete")
+    assert _row(results, "curve_fit", "Pf").status == curve
+    gate = results["gate_decisions"].set_index(["plate_id", "target_id"]).gate
+    assert gate[("R01", "Pf")] == "closed"
+
+
+def test_every_run_and_plate_records_its_integrity_checks(built):
+    v = _read(built, "syn-core", "expected/verdicts.csv")
+    assert list(v[v.check_id == "ingest_integrity"].status) == ["pass"]
+    plates = v[v.check_id == "plate_map_gate"]
+    assert sorted(plates.plate_id) == ["R01", "R02", "R03", "R04", "R05", "R06", "V01"]
+    assert (plates.status == "pass").all()
 
 
 def test_exports_without_vendor_statistics_pass_the_crosscheck_as_null(built):

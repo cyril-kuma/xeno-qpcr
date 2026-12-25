@@ -72,3 +72,11 @@ def test_acceptance_marker_is_strict_and_narrow():
     marks = {m.name: m for m in acceptance("T-X", 2)(stub).pytestmark}
     assert marks["xfail"].kwargs["strict"] is True and marks["xfail"].kwargs["raises"] is NotImplementedError
     assert marks["phase"].args == (2,)
+
+
+@pytest.mark.parametrize("artifact", ["report.md", "figure_data.csv"])
+def test_absent_later_phase_artifact_keeps_a_stub_xfailing(artifact, tmp_path):
+    results = importlib.import_module("regression._support").Results(tmp_path)
+    with pytest.raises(NotImplementedError) as err:
+        results.text(artifact)
+    assert (err.value.phase, err.value.what) == (3, artifact)

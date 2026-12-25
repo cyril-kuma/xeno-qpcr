@@ -132,8 +132,8 @@ def build_variant(vid: str, out_root: Path, plan: str | None = None, seed: int |
     return out
 
 
-def generate(out: Path, variants: list[str] | None = None, plan: str | None = None, seed: int | None = None,
-             plates: bool = True) -> list[Path]:
+def generate(out: Path, variants: list[str] | None = None, plan: str | None = None,
+             seed: int | None = None) -> list[Path]:
     names = expand(variants)
     if plan or seed is not None:
         asked = list(variants or [])
@@ -143,9 +143,6 @@ def generate(out: Path, variants: list[str] | None = None, plan: str | None = No
     for vid in names:
         override = V.VARIANTS[vid]["kind"] != "derived"
         built.append(build_variant(vid, out, plan if override else None, seed if override else None))
-    if not plates:
-        for b in built:
-            shutil.rmtree(b / "plates", ignore_errors=True)
     return built
 
 

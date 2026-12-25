@@ -24,7 +24,6 @@ RULES: dict[str, Any] = {
     "positive_cq_max": 40,
     "low_level_cq_min_exclusive": 38,
     "ipc_cq_max": 32,
-    "control_cq_cap": 40,
     "positive_window_cq": 2.0,
     "r2_min": 0.99,
     "slope_range": [-3.58, -3.10],
@@ -145,7 +144,7 @@ def core_plan() -> dict[str, Any]:
 
 
 def rules_of(plan_rules: dict[str, Any]) -> dict[str, Any]:
-    return {**RULES, **{k: v for k, v in plan_rules.items() if k in RULES}}
+    return {**RULES, **{k: v for k, v in plan_rules.items() if k in RULES or k == "control_cq_cap"}}
 
 
 def descriptor(vid: str, spec: dict[str, Any] | None = None) -> dict[str, Any]:
@@ -226,7 +225,8 @@ def neutral_plan(desc: dict[str, Any], base: dict[str, Any], standards: dict[str
                       "replicates": standards["replicates"], "dilution_factor": 10},
         "layout": layout,
         "control_expectations": base["control_expectations"],
-        "rules": {k: rules.get(k, v) for k, v in base["rules"].items()},
+        "rules": {**{k: rules.get(k, v) for k, v in base["rules"].items()},
+                  **{k: v for k, v in rules.items() if k == "control_cq_cap"}},
         "plates": plates,
         "design": {"seed": desc.get("design_seed"),
                    "primary": {name: on[0] for name, on in seen.items() if len(on) > 1}},

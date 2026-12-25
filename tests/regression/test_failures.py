@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import re
+from pathlib import Path
 
 import pandas as pd
 import pytest
@@ -68,7 +69,7 @@ def test_T_F02b_extraction_blank_contamination(core: Results):
     assert core.gate_of("R04", "Po") == "open"
 
 
-@acceptance("T-F03a", 3)
+@acceptance("T-F03a", 2)
 def test_T_F03a_outlier_standard_replicate(core: Results):
     curve = core.curves[(core.curves.plate_id == "R02") & (core.curves.target_id == "Pf")].iloc[0]
     assert curve.r2 == pytest.approx(0.99076, abs=5e-4)
@@ -83,6 +84,10 @@ def test_T_F03a_outlier_standard_replicate(core: Results):
     assert core.gate_of("R02", "Pf") == "open"
     pair = core.calls[(core.calls.plate_id == "R02") & (core.calls.target_id == "Pf")]
     assert len(pair) == 12 and not (pair.call == "withheld").any()
+
+
+@acceptance("T-F03a", 3)
+def test_T_F03a_report_lists_the_review_item(core: Results):
     review_section = [s for s in core.text("report.md").split("\n## ") if s.lower().startswith("review items")]
     assert review_section and "R02" in review_section[0]
 
@@ -120,7 +125,7 @@ def test_T_F05_positive_control_dropout(core: Results):
     assert codes(v.iloc[0].evidence_wells) == ["H9"]
 
 
-@acceptance("T-F06", 3)
+@acceptance("T-F06", 2)
 def test_T_F06_dead_ipc_in_one_matrix_control(core: Results):
     v = core.verdict("ipc_matrix_control", "R03", "IPC", "fail")
     assert len(v) == 1 and v.iloc[0].on_fail == "review"
@@ -129,6 +134,10 @@ def test_T_F06_dead_ipc_in_one_matrix_control(core: Results):
         assert core.gate_of("R03", target) == "open"
     others = core.verdicts[(core.verdicts.check_id == "ipc_matrix_control") & (core.verdicts.status == "fail")]
     assert len(others) == 1                                             # no false IPC-channel fails (legacy: 27)
+
+
+@acceptance("T-F06", 3)
+def test_T_F06_report_lists_the_review_item(core: Results):
     review_section = [s for s in core.text("report.md").split("\n## ") if s.lower().startswith("review items")]
     assert review_section and "ipc_matrix_control" in review_section[0]
 
@@ -141,7 +150,7 @@ def test_T_F07_host_cross_reactivity(core: Results):
     assert float(v.iloc[0].observed_cq) == pytest.approx(37.4, abs=0.05)     # <= 40, so it counts
 
 
-@acceptance("T-F05+F07", 3)
+@acceptance("T-F05+F07", 2)
 def test_T_F05_F07_overlap_and_override(core: Results, tmp_path):
     fails = core.verdicts[(core.verdicts.plate_id == "R06") & (core.verdicts.target_id == "Po")
                           & (core.verdicts.status == "fail")]
@@ -151,21 +160,32 @@ def test_T_F05_F07_overlap_and_override(core: Results, tmp_path):
     assert len(pair) == 12 and (pair.call == "withheld").all()          # plan truth: 1 POS + 11 NEG withheld
 
     ids = list(fails.verdict_id)
-    reason = "Both control wells re-read by the operator; the dropout and the cross-reactive well are documented."
-    base = {"plate_id": "R06", "target_id": "Po", "reason": reason, "author": "tester",
-            "timestamp": "2026-12-25T12:00:00Z", "verdict_table_sha256": core.verdict_table_sha256}
-    partial = tmp_path / "partial.yaml"
-    partial.write_text(_yaml([dict(base, override_id="O1", verdict_ids=[ids[0]])]))
-    r1 = run_package("syn-core", tmp_path / "partial", overrides=partial)
+    r1 = _run_waiving(core, tmp_path / "partial", "O1", ids[:1])
     assert r1.gate_of("R06", "Po") == "closed"                          # naming only one verdict is not enough
 
-    full = tmp_path / "full.yaml"
-    full.write_text(_yaml([dict(base, override_id="O2", verdict_ids=ids)]))
-    r2 = run_package("syn-core", tmp_path / "full", overrides=full)
+    r2 = _run_waiving(core, tmp_path / "full", "O2", ids)
     assert r2.gate_of("R06", "Po") == "open_override"
     pair2 = r2.calls[(r2.calls.plate_id == "R06") & (r2.calls.target_id == "Po")]
     assert not (pair2.call == "withheld").any() and pair2.override_ids.notna().all()
-    assert "O2" in r2.text("report.md") and "O2" in str(r2.manifest["overrides"])
+    assert "O2" in str(r2.manifest["overrides"])
+
+
+@acceptance("T-F05+F07", 3)
+def test_T_F05_F07_report_lists_the_override(core: Results, tmp_path):
+    fails = core.verdicts[(core.verdicts.plate_id == "R06") & (core.verdicts.target_id == "Po")
+                          & (core.verdicts.status == "fail")]
+    assert "O2" in _run_waiving(core, tmp_path / "full", "O2", list(fails.verdict_id)).text("report.md")
+
+
+def _run_waiving(core: Results, out: Path, override_id: str, verdict_ids: list[str]) -> Results:
+    record = {"override_id": override_id, "plate_id": "R06", "target_id": "Po", "verdict_ids": verdict_ids,
+              "reason": "Both control wells re-read by the operator; the dropout and the cross-reactive well are documented.",
+              "author": "tester", "timestamp": "2026-12-25T12:00:00Z",
+              "verdict_table_sha256": core.verdict_table_sha256}
+    out.mkdir()
+    path = out / "overrides.yaml"
+    path.write_text(_yaml([record]))
+    return run_package("syn-core", out, overrides=path)
 
 
 @acceptance("T-F08", 2)

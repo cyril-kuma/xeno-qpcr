@@ -13,8 +13,10 @@ from ._support import (
     acceptance,
     assert_curves_match,
     cli,
+    codes,
     compile_config,
     edit_workbook,
+    oracle,
     run_config,
     run_package,
     set_data_root,
@@ -23,7 +25,7 @@ from ._support import (
 LEGACY_WORDS = ["2026" + "1001", "Six specimens", "Anopheles", "Plasmodium", "mosquito", "blood meal", "three channels"]
 
 
-@acceptance("T-S01", 3)
+@acceptance("T-S01", 2)
 def test_T_S01_qc_reported_not_enforced(core: Results):
     c = core.calls
     for plate, target in CLOSED_PAIRS:
@@ -31,9 +33,17 @@ def test_T_S01_qc_reported_not_enforced(core: Results):
         assert not pair.call.isin(["positive", "negative"]).any()   # the legacy pipeline emitted 11 positives here
     assert (c.call == "withheld").sum() == 48
     assert len(core.rerun) == 4
+
+
+@acceptance("T-S01", 3)
+def test_T_S01_report_lists_closed_pairs_with_reason_codes(core: Results):
     section3 = [s for s in core.text("report.md").split("\n## ") if s.lower().startswith("gate and re-run")][0]
     for plate, target in CLOSED_PAIRS:
         assert plate in section3 and target in section3
+    v = oracle("syn-core", "verdicts")
+    for cell in v[(v.status == "fail") & (v.on_fail == "withhold")].reason_code:
+        for code in codes(cell):
+            assert code in section3, code
 
 
 @acceptance("T-BYPASS", 2)
@@ -82,7 +92,9 @@ def test_T_S03_curve_qc_without_vendor_stats(tmp_path):
     r_core = run_package("syn-core", tmp_path / "core")
     diffs = r_core.curves.filter(like="vendor_diff")
     assert len(diffs) == 21 and diffs.shape[1] and diffs.notna().all().all()
-    assert diffs.abs().to_numpy().max() <= 0.5                                # each difference reported, none exceeds tol
+    for column, tolerance in {"vendor_diff_slope": 0.005, "vendor_diff_intercept": 0.05, "vendor_diff_r2": 0.001,
+                              "vendor_diff_efficiency_pct": 0.1}.items():
+        assert (diffs[column].abs() <= tolerance).all(), column                # each reported, none exceeds its tol
 
 
 @acceptance("T-S04", 1)
@@ -159,5 +171,7 @@ def test_T_S05_no_hardcoded_provenance_or_narrative(tmp_path):
 @acceptance("T-WORD", 3)
 def test_T_WORD_never_claims_compliance(tmp_path):
     for variant in ("syn-core", "syn-generic"):
-        text = run_package(variant, tmp_path / variant).all_output_text().lower()
+        r = run_package(variant, tmp_path / variant)
+        r.text("report.md")
+        text = r.all_output_text().lower()
         assert "compliant" not in text

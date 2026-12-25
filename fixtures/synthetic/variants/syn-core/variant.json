@@ -9,7 +9,6 @@
     "positive_cq_max": 40,
     "low_level_cq_min_exclusive": 38,
     "ipc_cq_max": 32,
-    "control_cq_cap": 40,
     "positive_window_cq": 2.0,
     "r2_min": 0.99,
     "slope_range": [
