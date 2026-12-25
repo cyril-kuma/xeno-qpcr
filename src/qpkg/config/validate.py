@@ -63,6 +63,13 @@ def expectation_coverage(exp: Experiment) -> list[str]:
         if not covered:
             missing.add((role, target_role[target]))
     out += [f"no expectation row for (role {role}, target_role {kind})" for role, kind in sorted(missing)]
+    rows = exp.rules["expectations"]
+    out += [f"rules.expectations: role {role} is not declared in rules.control_roles"
+            for role in sorted({r["role"] for r in rows} - roles - {"sample"})]
+    keys = Counter((r["role"], "target_id", r["target_id"]) if r.get("target_id")
+                   else (r["role"], "target_role", r.get("target_role")) for r in rows)
+    out += [f"rules.expectations: {n} rows for (role {role}, {field} {value})"
+            for (role, field, value), n in keys.items() if n > 1]
     return out
 
 

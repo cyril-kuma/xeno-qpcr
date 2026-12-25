@@ -99,3 +99,4 @@ The design document is not edited; these are recorded for its next revision.
 
 - A plan placing one sample in two slots of one plate no longer compiles: the compiler marks both rows `primary`, and
   load rejects two `primary` rows for one sample.
+- Two plate rows naming one workbook ingest cleanly, so one run's data can be counted as two replicate plates.

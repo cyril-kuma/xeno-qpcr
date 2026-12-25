@@ -105,6 +105,9 @@ def read(path: Path, options: dict[str, Any]) -> RawRun:
     if header_at is None:
         raise UnreadableInput(f"{path}: no header row with the columns {', '.join(sorted(required))}")
     header = {_text(v): j for j, v in enumerate(rows[header_at]) if _text(v)}
+    absent = sorted(set((options or {}).get("columns", {}).values()) - set(header))
+    if absent:
+        raise UnreadableInput(f"{path}: adapter_options names columns the export lacks: {', '.join(absent)}")
     coerce = _Coercer(Path(path), set(spec["no_cq"]))
     out = []
     for line, row in enumerate(rows[header_at + 1:], start=header_at + 2):
@@ -120,6 +123,10 @@ def read(path: Path, options: dict[str, Any]) -> RawRun:
                  and spec["tasks"][task] == "standard"}
         stats = {k: v for k, v in stats.items() if not math.isnan(v)}
         auto = _flag_value(cell(columns["threshold_auto"]))
+        omit = _text(cell(columns["omitted"]))
+        omitted = _flag_value(omit)
+        if omit is not None and omitted is None:
+            raise UnreadableInput(f"{path}: row {line} {columns['omitted']}: {omit!r} is neither true nor false")
         numbers = {key: coerce.number(cell(columns[key]), f"row {line} {columns[key]}")
                    for key in ("cq_vendor", "cq_confidence", "threshold", "baseline_start", "baseline_end")}
         out.append({
@@ -128,7 +135,7 @@ def read(path: Path, options: dict[str, Any]) -> RawRun:
             "target_id": _text(cell(columns["target_id"])) or "",
             "task": spec["tasks"].get(task, task),
             "vendor_flag": _text(cell(columns["vendor_flag"])),
-            "omitted": bool(_flag_value(cell(columns["omitted"]))),
+            "omitted": bool(omitted),
             "threshold_mode": "unknown" if auto is None else ("auto" if auto else "manual"),
             "vendor_stats": stats or None,
             **numbers,

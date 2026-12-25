@@ -6,6 +6,7 @@ import json
 import shutil
 from pathlib import Path
 
+import openpyxl
 import pandas as pd
 import pytest
 import yaml
@@ -600,6 +601,10 @@ def _generator(params: dict):
     (_options('{"tasks": {"STD": 1}}'), "tasks.STD"),
     (_options('{"columns": "x"}'), "'columns' must be"),
     (_options('{"required": ["wel"]}'), "names no column"),
+    (lambda r: _edit_yaml(r / "rules.yaml", lambda d: d["expectations"].append(
+        {**d["expectations"][0], "role": "postive", "target_id": "A"})), "role postive is not declared"),
+    (lambda r: _edit_yaml(r / "rules.yaml", lambda d: d["expectations"].append(dict(d["expectations"][0]))),
+     "2 rows for"),
     (lambda r: _edit_yaml(r / "experiment.yaml", lambda d: d["design"].update(group_by=["stie"])), "'stie'"),
     (_spec("group_by: [stie]\n"), "'stie'"),
     (_spec("types: {stie: int}\n"), "'stie'"),
@@ -805,3 +810,42 @@ def test_a_well_may_differ_in_role_or_omit_a_slot_per_target(first, second):
 @pytest.mark.parametrize("second", [{"sample_id": "S2"}, {"slot": 6}])
 def test_a_well_holds_one_sample_and_one_slot(second):
     assert "well A1 holds" in _one_well({"slot": 5}, second)[0]
+
+
+def _ingest_with(config, tmp_path, column: str, value) -> int:
+    """Ingest the config set with the first result row's `column` cell replaced in a copy of its first workbook."""
+    local = config / "config.local.yaml"
+    plates = shutil.copytree(yaml.safe_load(local.read_text())["data_root"], tmp_path / "plates")
+    path = plates / pd.read_csv(config / "plates.csv").source_file[0]
+    book = openpyxl.load_workbook(path)
+    sheet = book["Results"]
+    header = next(row for row in sheet.iter_rows() if "Well Position" in [c.value for c in row])
+    cell = next(c for c in header if c.value == column)
+    sheet.cell(cell.row + 1, cell.column, value)
+    book.save(path)
+    local.write_text(yaml.safe_dump({"data_root": str(plates)}))
+    return run(["--quiet", "ingest", str(config / "experiment.yaml"), "--out", str(tmp_path / "out")])
+
+
+@pytest.mark.parametrize("value, code, states", [("Yes", 4, None), ("TRUE", 0, 1), (False, 0, 0), (None, 0, 0)])
+def test_omit_cell_is_read_or_refused(config, tmp_path, value, code, states):
+    assert _ingest_with(config, tmp_path, "Omit", value) == code
+    if code == 0:
+        observed = read_table("observation", tmp_path / "out" / "observations.csv")
+        assert (observed.state == "excluded").sum() == states
+
+
+def test_overridden_column_must_be_in_the_export(config, capsys):
+    _options('{"columns": {"omitted": "Omited"}}')(config)
+    assert run(["ingest", str(config / "experiment.yaml"), "--out", str(config / "out")]) == 4
+    assert "lacks: Omited" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("stamp, code", [("yesterday", 5), ("2026-01-01T00:00:00", 5), ("2026-02-30T00:00:00Z", 5),
+                                         ("2026-01-01T00:00:00.5+01:00", 0)])
+def test_override_timestamp_must_be_a_date_time(config, capsys, stamp, code):
+    target = load(config / "experiment.yaml").targets[0].target_id
+    _add_override(config, pd.read_csv(config / "plates.csv").plate_id[0])
+    _edit_yaml(config / "overrides.yaml", lambda d: d[0].update(timestamp=stamp, target_id=target))
+    assert run(["validate", str(config / "experiment.yaml")]) == code
+    assert code == 0 or "timestamp" in capsys.readouterr().err
