@@ -14,6 +14,9 @@ package (working name `qpkg`); no legacy code changed.
   runs the 75 legacy cases unchanged.
 - New top-level directories `src/`, `fixtures/`, `scripts/`, plus `pyproject.toml`
   and new test sub-directories under `tests/`. See `docs/package-overview.md`.
+- `qpkg` Phase 1 (contracts, configuration, ingest, layout): `validate`, `plan compile`, `ingest`, `schema` and
+  `fixture` commands, and the `examples/generic-detection` config set. Status and known follow-ups are in
+  `docs/package-overview.md`.
 
 ## 1.1.0
 
