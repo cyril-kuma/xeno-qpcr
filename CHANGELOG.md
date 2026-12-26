@@ -23,6 +23,10 @@ quantification are not implemented.
   schemas, overridable control roles and block template, and the `examples/plasmodium-18s-detection` worked example.
 - `qpkg` Phase 2 contracts (no behaviour): call state `indeterminate`, new rule vocabulary, feature, check and
   pipeline registries, required `experiment.analysis.pipelines`. See `docs/phase2-rule-contracts.md`.
+- `qpkg` standard-curve fit with confidence intervals, replicate dispersion, cross-plate positive-control trend,
+  `run_mean_sd` window and informational vendor cross-check, run by `qpkg qc`, which also writes `curve_fits.csv` (the
+  cross-check runs whether or not it is required); per-target curve and dispersion limits are now accepted. A required `curve_fit` now needs
+  `qc.curve_fit.confidence_level` (plan key `curve_confidence_level`; the starter profile states it).
 - `qpkg ingest` no longer takes a wrong plate, quantity, reporter or Cq as valid: it aborts (exit 2) when the export's
   experiment name differs from the plates table's optional `experiment_name`, when an exported standard quantity differs
   from the layout beyond the assay's `standards.quantity_rel_tolerance` (a missing tolerance is an error naming that

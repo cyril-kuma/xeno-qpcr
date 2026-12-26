@@ -16,7 +16,14 @@ from ..model.ids import verdict_id
 from ..model.registry import check_spec, register_check
 from ..model.tables import Verdicts, columns_of
 from ..model.types import Experiment
-from . import controls, standards  # noqa: F401 - importing them registers their checks
+from . import (  # noqa: F401 - importing them registers their checks
+    controls,
+    dispersion,
+    standard_curve,
+    standards,
+    trend,
+    vendor_crosscheck,
+)
 from .evaluation import Context, Finding, context
 
 NOT_IMPLEMENTED = "NOT_EVALUABLE_not_implemented"
@@ -91,7 +98,8 @@ def evaluate(validated: Any, rules: dict[str, Any], exp: Experiment) -> Verdicts
     """Run every check the rules require, plus the two records of a passed ingest, over the whole run."""
     ctx = context(validated, rules, exp)
     rules_hash = hashlib.sha256(exp.rules_path.read_bytes()).hexdigest()
-    checks = dict.fromkeys(["ingest_integrity", "plate_map_gate", *rules["qc"]["required_checks"]])
+    # the vendor cross-check is information, so it runs whether or not a rule requires it
+    checks = dict.fromkeys(["ingest_integrity", "plate_map_gate", *rules["qc"]["required_checks"], "vendor_crosscheck"])
     rows = [_row(check, plate, target, finding, rules_hash)
             for check in checks for plate, target, finding in _findings(ctx, check)]
     rows.sort(key=lambda r: (r["plate_id"], r["target_id"], r["check_id"], str(r["scope"].get("group", ""))))

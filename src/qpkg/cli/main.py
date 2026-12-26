@@ -70,7 +70,7 @@ def build_parser() -> argparse.ArgumentParser:
     ig.add_argument("experiment", metavar="EXP")
     ig.add_argument("--out", required=True)
 
-    qc = sub.add_parser("qc", parents=[common], help="S3: verdict table and internal-control flags")
+    qc = sub.add_parser("qc", parents=[common], help="S3: verdict table, internal-control flags and standard curves")
     qc.add_argument("experiment", metavar="EXP")
     qc.add_argument("--in", dest="in_dir", required=True, metavar="DIR", help="the output folder of `ingest`")
 

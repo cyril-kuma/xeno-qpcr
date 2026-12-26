@@ -129,3 +129,14 @@ No committed `expected/` file changes; no oracle rule, generator or variant chan
   `faults.py` (seed 20261226) and `scenarios/digests.json` (content digests of the workbooks each fault changes), all
   written for this repository from the software test's list of expected behaviour. The scenarios are built on `syn-dup`.
 - A change to `syn-dup` or to the injector changes `digests.json`; `qpkg fixture verify` reports it.
+
+### Phase 2 curve checks - dispersion without evidence, new optional rules
+
+No committed `expected/` file of any variant changes.
+
+- `replicate_dispersion` is now `not_evaluable`, not absent or passed, when the curve cannot be fitted or no standard
+  level has two amplified wells, and `NOT_EVALUABLE_no_wells` when a series is omitted in full.
+- The standard dispersion range is compared exactly on the stored text.
+- New descriptor keys, used by tests only: `trend_k_sd` and `trend_on_fail` (cross-plate positive-control trend),
+  `positive_window_k_sd` (`run_mean_sd`), `curve_judge_by` with `curve_confidence_level` (judge on the interval), and
+  per-target `targets[].rules`.

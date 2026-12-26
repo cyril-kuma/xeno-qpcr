@@ -354,3 +354,19 @@ def test_a_shift_le_control_omitted_in_full_has_no_wells_in_oracle_and_package(t
     rows = verdicts_under(tmp_path, plates, SHIFT, "omitted")
     mine = rows[(rows.check_id == "ipc_matrix_control") & (rows.plate_id == "G01")]
     assert list(mine.reason_code) == ["NOT_EVALUABLE_no_wells"]
+
+
+def test_a_tightened_vendor_tolerance_is_reported_by_qc_and_a_new_ingest_drops_the_curves(tmp_path):
+    exp = compile_config(VARIANT, tmp_path)
+    rules = exp.with_name("rules.yaml")
+    doc = yaml.safe_load(rules.read_text())
+    doc["qc"]["vendor_crosscheck"] = {"slope": 0.0}
+    rules.write_text(yaml.safe_dump(doc, sort_keys=False))
+    out = tmp_path / "out"
+    ok("ingest", str(exp), "--out", str(out))
+    ok("qc", str(exp), "--in", str(out))
+    vendor = table(out, "verdicts").query("check_id == 'vendor_crosscheck'")
+    assert "INFO_vendor_mismatch" in set(vendor.reason_code) and set(vendor.on_fail) == {"review"}
+    assert (out / "curve_fits.csv").is_file()
+    ok("ingest", str(exp), "--out", str(out))
+    assert not (out / "curve_fits.csv").exists()

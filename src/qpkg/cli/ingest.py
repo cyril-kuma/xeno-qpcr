@@ -19,7 +19,7 @@ OUTPUTS = {"observations": "observation", "wells": "well", "ingest_audit": "inge
            "plate_map_validation": "plate_map_validation", "specimen_reconciliation": "specimen_reconciliation",
            "plates": "plate"}
 # written by `qpkg qc` from the outputs above, so a new ingest makes them stale
-DERIVED = ("verdicts.csv", "ipc_flags.csv")
+DERIVED = ("verdicts.csv", "ipc_flags.csv", "curve_fits.csv")
 
 
 def _frame(name: str, rows: list[dict]) -> pd.DataFrame:

@@ -295,3 +295,12 @@ def control_checks(exp: Experiment) -> list[str]:
             out += [f"rules: required check {check} has no {role} wells for target {target} on layout {lid}"
                     for lid, target in applies if (role, target) not in layouts[lid]]
     return out
+
+
+def vendor_crosscheck(exp: Experiment) -> list[str]:
+    """The cross-check is information: it may be reviewed or ignored, never withhold a call."""
+    entry = exp.rules["checks"].get("vendor_crosscheck", {})
+    if entry.get("on_fail") != "withhold" and not entry.get("withholds"):
+        return []
+    return ["rules.checks.vendor_crosscheck: the vendor cross-check is informational; on_fail must be review or none "
+            "and withholds empty"]

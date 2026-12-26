@@ -177,7 +177,8 @@ def required_checks_coverable(exp: Experiment) -> list[str]:
     used = {p.layout: exp.layouts[p.layout] for p in exp.plates if p.layout in exp.layouts}
     own_levels = {t.target_id: t.thresholds["curve_fit"]["min_levels"] for t in exp.targets
                   if "min_levels" in t.thresholds.get("curve_fit", {})}
-    parameters = {"curve_fit": ("curve_fit", ("r2_min", "slope_range", "efficiency_pct_range", "min_levels")),
+    parameters = {"curve_fit": ("curve_fit", ("r2_min", "slope_range", "efficiency_pct_range", "min_levels",
+                                "confidence_level")),
                   "standards_complete": ("standards_complete", ("min_replicates_amplified", "routine_levels_required")),
                   "replicate_dispersion": ("replicate_dispersion", ("max_std_replicate_range_cq",))}
     out = []
@@ -251,7 +252,7 @@ VALIDATORS: tuple[Callable[[Experiment], list[str]], ...] = (
     contracts.pipelines, contracts.replicate_table, contracts.group_withholds, contracts.shift_rows,
     contracts.standard_rows, contracts.run_mean_sd_rows,
     contracts.per_target_limits, contracts.positive_control_trend, contracts.standards_units,
-    contracts.control_checks, contracts.non_executable_features,
+    contracts.control_checks, contracts.vendor_crosscheck, contracts.non_executable_features,
 )
 
 

@@ -5,6 +5,7 @@ from __future__ import annotations
 from ..model.registry import register_check
 from .controls import NO_WELLS, applies, by_group, evaluate_control, with_fallback, withheld_scopes
 from .evaluation import Context, Finding, position
+from .rows import limits
 
 CHECK = "standards_complete"
 INCOMPLETE = "FAIL_standards_incomplete"
@@ -38,7 +39,7 @@ def evaluate_standards(ctx: Context, check_id: str, plate: str, target_id: str) 
         if well.amplified and well.quantity is not None:
             amplified[well.quantity] = amplified.get(well.quantity, 0) + 1
     min_replicates = qc["standards_complete"]["min_replicates_amplified"]
-    min_levels = qc.get("curve_fit", {}).get("min_levels", 0)
+    min_levels = limits(ctx, target_id, "curve_fit").get("min_levels", 0)
     short, enough = missing_levels(routine, amplified, min_replicates, min_levels)
     failed = bool(short) or not enough
     silent = [w.well for w in wells if not w.amplified and w.quantity in short]

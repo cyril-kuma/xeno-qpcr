@@ -1,4 +1,5 @@
-"""`qpkg qc EXP --in DIR` (design 7.1, S3): the verdict table and the internal-control flags of an ingested run.
+"""`qpkg qc EXP --in DIR` (design 7.1, S3): the verdict table, the internal-control flags and the standard
+curves of an ingested run.
 
 The observations come from DIR, after DIR is shown to be a completed ingest of this very configuration and these
 very exports; they then pass the plate-map gate again, its only producer of validated observations.
@@ -22,6 +23,7 @@ from ..provenance.manifest import MANIFEST_NAME, start_run
 from ..qc.evaluation import context
 from ..qc.ipc import evaluate_ipc
 from ..qc.plate_map_gate import ValidatedObservations, reconcile
+from ..qc.standard_curve import fit_curves
 from ..qc.verdicts import evaluate
 from .ingest import DERIVED, OUTPUTS, _listed_by_manifest
 from .pipeline import compile_design, load, reconcile_policy
@@ -98,7 +100,9 @@ def run(experiment: Path, source: Path, argv: Sequence[str], warn: Callable[[str
     manifest.inputs = list(earlier["inputs"])        # the exports that were ingested, wherever data_root points now
     validated = _validated(exp, source)
     verdicts = evaluate(validated, exp.rules, exp).frame
-    flags = evaluate_ipc(context(validated, exp.rules, exp))
+    ctx = context(validated, exp.rules, exp)
+    flags = evaluate_ipc(ctx)
+    curves = fit_curves(ctx)
     for role in _unread(exp):
         warn(f"no required check reads the {role} wells")
     for row in verdicts[verdicts["check_id"] == "plate_map_gate"].to_dict("records"):
@@ -113,6 +117,7 @@ def run(experiment: Path, source: Path, argv: Sequence[str], warn: Callable[[str
     manifest.add_output(write_table("verdict", verdicts, source / "verdicts.csv"), "verdict")
     table = pd.DataFrame(flags, columns=columns_of("ipc_flag"), dtype=object)
     manifest.add_output(write_table("ipc_flag", table, source / "ipc_flags.csv"), "ipc_flag")
+    manifest.add_output(write_table("curve_fit", curves, source / "curve_fits.csv"), "curve_fit")
     manifest.notes.append("gate not applied: verdicts withhold nothing until the gate runs")
     manifest.write(source)
     count = verdicts["status"].value_counts()
