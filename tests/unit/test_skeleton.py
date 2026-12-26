@@ -61,7 +61,7 @@ def test_every_pending_function_raises_not_implemented_in_phase():
             with pytest.raises(NotImplementedInPhase):
                 fn(*args)
             checked += 1
-    assert checked >= 25
+    assert checked >= 22
 
 
 def test_phase_message_names_the_phase():

@@ -10,10 +10,10 @@ no check and holds no acceptance value. Where the table or the rules leave it un
   what, it closes its own pair.
 
 `withholds` is the union of the check's entry in `rules.checks`, the expectation rows of the role it reads and the
-pairs the verdict itself resolved; a blocking verdict that names nothing closes its own pair. A verdict without a
-target covers every target of its plate, one without a plate every plate. A run-scope verdict that lists pairs in its
-`withholds` closes those for `this_target` instead of every plate. `{group_by: A}` withholds the samples whose value
-of A is the verdict's `scope.group` value (or is unknown), on every plate; the other samples of a pair stay callable.
+scopes the verdict itself declares; a blocking verdict that names nothing closes its own pair. A verdict without a
+target covers every target of its plate, one without a plate every plate. `{group_by: A}` withholds the samples whose
+value of A is the verdict's `scope.group` value (or is unknown), on every plate; the other samples of a pair stay
+callable.
 """
 
 from __future__ import annotations
@@ -29,6 +29,7 @@ from ..model.errors import GateBypassError, InvalidOverride, SchemaViolation
 from ..model.ids import normalise
 from ..model.overrides import validate_overrides
 from ..model.registry import control_check_role
+from ..model.states import WITHHOLD_SCOPES
 from ..model.tables import GateDecisions, Verdicts, columns_of
 from ..model.types import Experiment, Target
 from .plate_map_gate import ValidatedObservations
@@ -74,7 +75,7 @@ def require_gated(obj: Any) -> GatedObservations:
 
 def _text(value: Any) -> str:
     """A cell as text; an absent value is empty."""
-    return "" if value is None or (not isinstance(value, (dict, list)) and pd.isna(value)) else str(value)
+    return "" if value is None or (not isinstance(value, (dict, list)) and pd.isna(value)) else str(value).strip()
 
 
 class _Run:
@@ -198,36 +199,43 @@ def _missing(run: _Run, records: list[dict[str, Any]], rules_hash: str) -> list[
     return out
 
 
+def _declared(verdict: Mapping[str, Any]) -> list[Any]:
+    """The scopes a verdict records, as `qc` writes them: `{"scope": name}` or `{"group_by": attribute}`."""
+    out: list[Any] = []
+    for entry in verdict.get("withholds", []):
+        if set(entry) == {"scope"} and entry["scope"] in WITHHOLD_SCOPES:
+            out.append(entry["scope"])
+        elif set(entry) == {"group_by"}:
+            out.append(entry)
+        else:
+            raise SchemaViolation(f"verdict {verdict['verdict_id']}: unreadable withholds entry {dict(entry)}")
+    return out
+
+
 def _withheld(run: _Run, verdict: Mapping[str, Any]) -> set[Unit]:
     """The pairs, and the samples of pairs, that a blocking verdict withholds."""
     check, scope = verdict["check_id"], verdict["scope"]
-    resolved = {(w.get("plate_id"), w.get("target_id")) for w in verdict.get("withholds", [])}
-    if not resolved <= set(run.pairs):
-        raise SchemaViolation(f"verdict {verdict['verdict_id']}: withholds names a pair this run does not have")
     target = scope.get("target_id")
-    if scope.get("plate_id"):
-        plates = [scope["plate_id"]]
-    else:                                   # a run verdict that names pairs stays on their plates
-        plates = [p for p in run.plates if not resolved or p in {plate for plate, _ in resolved}]
+    plates = [scope["plate_id"]] if scope.get("plate_id") else run.plates
     named = [target] if target else list(run.targets)
     entries: list[Any] = list(run.rules.get("checks", {}).get(check, {}).get("withholds", []))
     for row in run.rows(check, verdict, named):
         entries += row.get("withholds", [])
-    if not entries and not resolved:
+    entries += _declared(verdict)
+    if not entries:
         entries = ["this_target"]
 
     def pairs(on: Sequence[str], targets: Sequence[str] | None) -> set[Unit]:
         return {(p, t, None) for p, t in run.pairs if p in on and (targets is None or t in targets)}
 
-    out: set[Unit] = {(p, t, None) for p, t in resolved}
+    out: set[Unit] = set()
     for entry in entries:
         if entry == "plate":
             out |= pairs(plates, None)
         elif entry == "this_target":
-            if not (resolved and not scope.get("plate_id")):     # the named pairs are "this target"
-                # an internal control has no calls of its own: withholding "it" withholds what leans on it
-                aimed = run.dependents(target) if target in run.internal else [target] if target else None
-                out |= pairs(plates, aimed)
+            # an internal control has no calls of its own: withholding "it" withholds what leans on it
+            aimed = run.dependents(target) if target in run.internal else [target] if target else None
+            out |= pairs(plates, aimed)
         elif entry == "dependents":
             if check == "specificity":
                 continue          # closes dependents only under a calling rule that relies on specificity; none exists

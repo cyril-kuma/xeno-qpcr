@@ -24,12 +24,13 @@ from qpkg.calling.engine import call
 from qpkg.cli.fixture import find_fixture_dir, load_tool
 from qpkg.cli.pipeline import ingest, load
 from qpkg.model.errors import GateBypassError, InvalidOverride, SchemaViolation
-from qpkg.model.tables import Observations, Verdicts, WellDesign, table_text, write_table
+from qpkg.model.tables import Observations, Verdicts, WellDesign, read_table, table_text, write_table
 from qpkg.model.types import Experiment, PlateRow, Target
 from qpkg.provenance.hashing import sha256_file
 from qpkg.provenance.overrides import append_override
 from qpkg.qc.gate import MISSING_REASON, GatedObservations, apply_gate, require_gated
 from qpkg.qc.plate_map_gate import ReconcilePolicy, ValidatedObservations, reconcile
+from qpkg.qc.verdicts import evaluate
 
 from ._support import CLOSED_PAIRS, VARIANTS, cli, codes, compile_config, oracle
 
@@ -198,7 +199,7 @@ def verdict(check="ntc_clean", plate="P1", target="A", status="fail", on_fail="w
     row = {"verdict_id": vid, "scope": scope, "check_id": check, "status": status, "on_fail": on_fail,
            "rules_hash": HASH}
     if withholds is not None:
-        row["withholds"] = [{"plate_id": p, "target_id": t} for p, t in withholds]
+        row["withholds"] = withholds                      # as `qpkg qc` writes them: the scopes as declared
     return row
 
 
@@ -246,8 +247,8 @@ def test_truth_table_status_by_consequence(status, on_fail, not_evaluable_as, ga
     (["this_target"], verdict(target="I"), {("P1", "A"), ("P1", "B")}),      # an internal control has no calls
     (["this_target"], verdict(target=None), {("P1", "A"), ("P1", "B")}),     # plate verdict
     (["this_target"], verdict(plate=None), {("P1", "A"), ("P2", "A")}),      # run verdict
-    (["this_target"], verdict(plate=None, withholds=[("P2", "A")]), {("P2", "A")}),
-    (["this_target"], verdict(withholds=[("P2", "B")]), {("P1", "A"), ("P2", "B")}),
+    (["this_target"], verdict(withholds=[{"scope": "plate"}]), {("P1", "A"), ("P1", "B")}),
+    ([], verdict(plate=None, withholds=[{"scope": "this_target"}]), {("P1", "A"), ("P2", "A")}),
 ])
 def test_truth_table_cascades(withholds, row, expected):
     _, d, rerun, _ = run_small([row], checks={"ntc_clean": {"on_fail": "withhold", "withholds": withholds}})
@@ -408,7 +409,8 @@ def test_a_changed_verdict_table_makes_an_override_stale():
 
 
 @pytest.mark.parametrize("row", [
-    {**verdict(), "rules_hash": "other"}, verdict(plate="P9"), verdict(target="Z"), verdict(withholds=[("P9", "A")]),
+    {**verdict(), "rules_hash": "other"}, verdict(plate="P9"), verdict(target="Z"), verdict(withholds=[{"plate_id": "P2", "target_id": "A"}]),
+    verdict(withholds=[{"scope": "everything"}]),
 ])
 def test_a_verdict_table_of_another_run_is_refused(row):
     with pytest.raises(SchemaViolation):
@@ -597,16 +599,6 @@ def test_a_missing_internal_control_review_is_listed_on_the_pairs_that_lean_on_i
         (p, t): [f"missing:ipc_matrix_control:{p}:I"] for p, t in EVERY}
 
 
-@pytest.mark.parametrize(("withholds", "expected"), [
-    (["plate"], {("P2", "A"), ("P2", "B")}),
-    (["this_target"], {("P2", "A")}),
-])
-def test_a_run_verdict_that_names_pairs_stays_on_their_plates(withholds, expected):
-    _, d, _, _ = run_small([verdict(plate=None, withholds=[("P2", "A")])],
-                           checks={"ntc_clean": {"on_fail": "withhold", "withholds": withholds}})
-    assert closed(d) == expected
-
-
 @pytest.mark.parametrize("text", ["[{override_id: O9}]\n", "  - override_id: O9\n"])
 def test_appending_to_a_file_that_is_not_a_block_list_is_refused(tmp_path, text):
     path = tmp_path / "overrides.yaml"
@@ -630,3 +622,40 @@ def test_gate_leaves_another_commands_output_folder_alone(folder, tmp_path):
     held = {p.name: p.read_bytes() for p in other.iterdir()}
     assert cli("gate", str(exp), "--in", str(source), "--out", str(other)).returncode == 5
     assert {p.name: p.read_bytes() for p in other.iterdir()} == held
+
+
+# --- the real producer: `qpkg qc` verdicts, as written --------------------------------------------
+
+def test_ingest_qc_gate_closes_the_pairs_the_oracle_closes_on_kind_two(tmp_path):
+    exp = compile_config("syn-rtq-rel", tmp_path)
+    run_dir, out = tmp_path / "run", tmp_path / "gate"
+    for command in (["ingest", str(exp), "--out", str(run_dir)], ["qc", str(exp), "--in", str(run_dir)],
+                    ["gate", str(exp), "--in", str(run_dir), "--out", str(out)]):
+        proc = cli(*command)
+        assert proc.returncode == 0, proc.stderr
+    assert '""scope"": ""this_target""' in (run_dir / "verdicts.csv").read_text()
+    table = Verdicts.read(run_dir / "verdicts.csv")
+    decisions = read_table("gate_decision", out / "gate_decisions.csv")
+    assert as_oracle(decisions, table) == expected_decisions(oracle("syn-rtq-rel", "gate_decisions"))
+
+
+@pytest.mark.parametrize("spelled", ["E1", "E1 "])
+def test_a_group_verdict_from_qc_withholds_that_batch_only(loaded, spelled):
+    _, exp, validated = loaded("syn-core")
+    rules = copy.deepcopy(exp.rules)
+    rules["checks"]["extraction_blank_clean"]["withholds"] = [{"group_by": "batch"}]
+    wells = pd.DataFrame(validated.validation)
+    plate = wells[(wells.plate_id == "R04") & (wells.target_id == "Pm")]
+    blanks = sorted(set(plate[plate.expected_role == "extraction_blank"].expected_sample_id))
+    samples = sorted(set(plate[plate.expected_role == "sample"].expected_sample_id))
+    batch = {**{s: "E2" for s in wells.expected_sample_id}, **{s: "E1" for s in [*blanks, *samples[::2]]}}
+    batch[samples[0]] = spelled
+    listed = pd.DataFrame({"sample_id": list(batch), "batch": list(batch.values())})
+    changed = exp.model_copy(update={"rules": rules, "samples": listed})
+    table = evaluate(validated, rules, changed)
+    gated, _, _ = apply_gate(validated, table, rules, exp=changed, rules_hash=sha256_file(exp.rules_path))
+    frame = gated.frame.query("role == 'sample' and plate_id == 'R04' and target_id == 'Pm'")
+    group_ids = set(table.frame.verdict_id[table.frame.scope.map(lambda x: "group" in x)])
+    assert group_ids
+    by_group = frame.withheld_by.map(lambda ids: bool(group_ids & set(ids)))
+    assert set(frame.sample_id[by_group]) == set(samples[::2])
