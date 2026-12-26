@@ -64,7 +64,7 @@ Invalid configuration exits 5 (duplicate plate id: 3).
 
 Rules that are not run yet fall into two groups:
 
-- **Accepted but not run:** `curve_fit`, `replicate_dispersion`, `specificity` and `vendor_crosscheck` (a required one
+- **Accepted but not run:** `curve_fit`, `replicate_dispersion` and `vendor_crosscheck` (a required one
   gets a `not_evaluable` verdict), gate and calling settings, `detection_calls` and `absolute_quantification`.
 - **Refused (exit 5):** the replicate clause table, `withholds: {group_by}`, `run_mean_sd`, `positive_control_trend`,
   per-target curve and dispersion limits, `quantity_unit`, `unit_conversion` and a standard-series `background`; also
@@ -139,7 +139,7 @@ evidence is absent or the check is not built; it is never a pass. Control wells 
 | `standards_complete` | every routine level has at least `min_replicates_amplified` amplified wells, and at least `curve_fit.min_levels` levels do | Implemented |
 | `curve_fit` | R2, slope and efficiency of Cq against log10(quantity) are within limits | Phase 2: `not_evaluable` |
 | `replicate_dispersion` | standard replicate Cq range is within the limit | Phase 2: `not_evaluable` |
-| `specificity` | validation plates show no off-target amplification; missing evidence is never "clean" | Phase 2: `not_evaluable` |
+| `specificity` | validation plates show no off-target amplification; missing evidence is never "clean" (declared composition; [contracts section 12](phase2-rule-contracts.md)) | Implemented |
 | `vendor_crosscheck` | the package's own fit agrees with the vendor's (informational) | Phase 2: `not_evaluable` |
 | `positive_control_trend` | no plate's positive-control mean drifts from the other plates' | Refused by `validate` |
 
