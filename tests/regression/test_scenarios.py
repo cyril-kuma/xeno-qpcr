@@ -129,12 +129,14 @@ def check_verdicts(expect: dict, scenario_id: str, tmp_path: Path) -> None:
 
 def check_gate(expect: dict, scenario_id: str, tmp_path: Path) -> None:
     gate = read(run_to("gate", scenario_id, tmp_path), "gate_decisions")
+    verdicts = read(tmp_path / "results", "verdicts")
+    check_of = dict(zip(verdicts.verdict_id, verdicts.check_id, strict=True))      # failing_checks holds verdict ids
     closed = {(c["plate_id"], c["target_id"]): c["failing_checks"] for c in expect["closed"]}
     assert keyed(gate[gate.gate != "open"], "plate_id", "target_id") == set(closed)
     assert len(gate) == len(list(scenario_plates(scenario_id).glob("*.xlsx"))) * 3
     for (plate, target), checks in closed.items():
         row = gate[(gate.plate_id == plate) & (gate.target_id == target)].iloc[0]
-        assert row.gate == "closed" and all(check in row.failing_checks for check in checks)
+        assert row.gate == "closed" and set(checks) <= {check_of[i] for i in json.loads(row.failing_checks)}
 
 
 def check_calls(expect: dict, scenario_id: str, tmp_path: Path) -> None:
