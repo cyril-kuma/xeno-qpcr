@@ -36,6 +36,7 @@ def _load(name: str):
 V = _load("variants")
 ORACLE = _load("oracle")
 GEN = _load("gen_variant")
+FAULTS = _load("faults")
 
 CANON_FILES = ("variant.json", "plan.json", "neutral_plan.json", "composition.csv", "plates.digest.json")
 CANON_DIRS = ("ground_truth", "expected")
@@ -57,6 +58,33 @@ def content_digest(path: Path) -> str:
             h.update((json.dumps([_cell(v) for v in row], default=repr, separators=(",", ":")) + "\n").encode())
     wb.close()
     return h.hexdigest()
+
+
+def split(names: list[str] | None) -> tuple[list[str] | None, list[str]]:
+    """(variant ids, scenario ids) named by `--variant`; no name means everything, `scenarios` every scenario."""
+    known = list(FAULTS.scenarios())
+    if not names:
+        return None, known
+    wanted = [s for n in names for s in (known if n == "scenarios" else [n])]
+    return [n for n in wanted if n not in known], [n for n in wanted if n in known]
+
+
+def build_scenarios(ids: list[str], out_root: Path, base_root: Path) -> dict[str, dict[str, str]]:
+    """Inject every scenario of `ids` into the built base variant; returns the digests of the changed workbooks."""
+    base = base_root / FAULTS.table()["base_variant"] / "plates"
+    digests = {}
+    for sid in ids:
+        changed = FAULTS.build(sid, base, out_root / sid)
+        digests[sid] = {n: content_digest(out_root / sid / "plates" / n) for n in changed}
+    return digests
+
+
+def _check_digests(found: dict[str, dict[str, str]]) -> list[str]:
+    committed = json.loads(FAULTS.DIGESTS.read_text())
+    problems = [f"scenario {sid}: workbook digests differ from {FAULTS.DIGESTS.name}"
+                for sid, digests in found.items() if committed.get(sid) != digests]
+    stale = set(committed) - set(FAULTS.scenarios())
+    return problems + [f"scenario {sid}: in {FAULTS.DIGESTS.name} but not in the table" for sid in sorted(stale)]
 
 
 def expand(variants: list[str] | None) -> list[str]:
@@ -134,15 +162,27 @@ def build_variant(vid: str, out_root: Path, plan: str | None = None, seed: int |
 
 def generate(out: Path, variants: list[str] | None = None, plan: str | None = None,
              seed: int | None = None) -> list[Path]:
-    names = expand(variants)
+    wanted, cases = split(variants)
+    base = FAULTS.table()["base_variant"]
+    names = expand(wanted) if wanted is None or wanted else []
     if plan or seed is not None:
+        cases = []
         asked = list(variants or [])
-        if len(asked) != 1 or V.VARIANTS.get(asked[0], {}).get("kind") == "derived":
+        if len(asked) != 1 or V.VARIANTS.get(asked[0], {}).get("kind") in (None, "derived"):
             raise SystemExit("--plan/--seed need exactly one non-derived --variant")
     built = []
     for vid in names:
         override = V.VARIANTS[vid]["kind"] != "derived"
         built.append(build_variant(vid, out, plan if override else None, seed if override else None))
+    if cases:
+        # scenarios sit beside the variants when named, and under scenarios/ when everything is generated
+        root = out / "scenarios" if wanted is None else out
+        with tempfile.TemporaryDirectory() as tmp:
+            source = out if base in names else Path(tmp)
+            if base not in names:
+                build_variant(base, source)
+            build_scenarios(cases, root, source)
+        built += [root / sid for sid in cases]
     return built
 
 
@@ -257,13 +297,19 @@ def verify(variants: list[str] | None = None, plan: str | None = None, seed: int
     runs are compared (determinism), then checked against the oracle.
     """
     problems: list[str] = []
-    names = expand(variants)
+    wanted, cases = split(variants)
+    if plan or seed is not None:
+        cases = []
+    names = expand(wanted) if wanted is None or wanted else []
+    base = FAULTS.table()["base_variant"]
     with tempfile.TemporaryDirectory() as t1, tempfile.TemporaryDirectory() as t2:
         a, b = Path(t1), Path(t2)
         override = bool(plan) or seed is not None
-        generate(a, variants, plan, seed)
-        if override:
+        if override:        # refused by generate() unless it names one non-derived variant
+            generate(a, variants, plan, seed)
             generate(b, variants, plan, seed)
+        elif names:
+            generate(a, names)
         ref_root = b if override else COMMITTED
         for vid in names:
             problems += check_oracle(a / vid)
@@ -271,4 +317,8 @@ def verify(variants: list[str] | None = None, plan: str | None = None, seed: int
                 problems.append(f"{vid}: no {'second run' if override else 'committed copy'} to compare with")
                 continue
             problems += _compare_trees(a / vid, ref_root / vid, vid)
+        if cases:
+            if base not in names:
+                build_variant(base, a)
+            problems += _check_digests(build_scenarios(cases, a / "scenarios", a))
     return problems

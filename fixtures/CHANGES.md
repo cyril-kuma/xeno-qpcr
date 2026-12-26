@@ -120,3 +120,12 @@ Oracle rules added, none of which changes a committed output of any variant:
 - An internal-control expectation may be `shift_le` (`reference_role`, `max_shift_cq`), rule contract 4. With no
   wells of the judged role it is `NOT_EVALUABLE_no_wells`; with no amplified reference well,
   `NOT_EVALUABLE_no_reference`.
+
+### Scenario acceptance suite (Phase 2, PR-S)
+
+No committed `expected/` file changes; no oracle rule, generator or variant changes.
+
+- New `fixtures/synthetic/scenarios/scenarios.json` (Q00-Q12 and the guards L-1 to L-4), the seeded injector
+  `faults.py` (seed 20261226) and `scenarios/digests.json` (content digests of the workbooks each fault changes), all
+  written for this repository from the software test's list of expected behaviour. The scenarios are built on `syn-dup`.
+- A change to `syn-dup` or to the injector changes `digests.json`; `qpkg fixture verify` reports it.
