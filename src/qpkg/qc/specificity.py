@@ -16,7 +16,6 @@ from ..layout.compile import compile_layout
 from ..model.checks import schema_errors
 from ..model.errors import ConfigError, SchemaViolation
 from ..model.ids import verdict_id
-from ..model.registry import register_check
 from ..model.types import Experiment, Target
 from .well_state import CENSORED
 
@@ -221,5 +220,3 @@ def evaluate_specificity(validated: Any, rules: Any, exp: Experiment) -> list[di
         out.append(verdict)
     return out
 
-
-register_check(CHECK_ID, "plate_target", evaluate_specificity)
