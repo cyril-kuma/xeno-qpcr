@@ -1,0 +1,119 @@
+{
+  "variant": "syn-rtq-rel",
+  "label": "SYNTHETIC - simulated data, never real",
+  "kind": "generated",
+  "purpose": "second kind: RT-qPCR gene expression against a reference gene, 384-well, singlicate, no-RT control, no standards",
+  "seed": 20261230,
+  "parent": null,
+  "rules": {
+    "positive_cq_max": 40,
+    "low_level_cq_min_exclusive": 38,
+    "ipc_cq_max": 32,
+    "positive_window_cq": 2.0,
+    "r2_min": 0.99,
+    "slope_range": [
+      -3.58,
+      -3.1
+    ],
+    "efficiency_range_pct": [
+      90,
+      110
+    ],
+    "std_range_max": 1.0,
+    "sample_range_flag": 1.5,
+    "min_std_levels": 5,
+    "min_host_negative_wells": 1,
+    "min_own_positive_wells": 1
+  },
+  "targets": [
+    {
+      "id": "TGT",
+      "reporter": "FAM",
+      "role": "analyte",
+      "shared_oligo_group": null
+    },
+    {
+      "id": "REF",
+      "reporter": "VIC",
+      "role": "reference",
+      "shared_oligo_group": null
+    }
+  ],
+  "ipc": {
+    "scope": "none",
+    "target_id": "IPC",
+    "reporter": "Cy5"
+  },
+  "design": {
+    "kind": "relative_expression",
+    "sample": {
+      "role": "sample",
+      "task": "UNKNOWN"
+    },
+    "controls": [
+      {
+        "role": "ntc",
+        "slot": "ctl_a",
+        "name": "NTC_{target}",
+        "pattern": "^NTC_",
+        "task": "NTC",
+        "behavior": "no_signal",
+        "check": "ntc_clean",
+        "code": "FAIL_ntc_contamination",
+        "on_fail": "withhold",
+        "failure_kind": "ntc_contamination"
+      },
+      {
+        "role": "no_rt",
+        "slot": "ctl_b",
+        "name": "NoRT_{target}",
+        "pattern": "^NoRT_",
+        "task": "NTC",
+        "behavior": "no_signal",
+        "check": "no_rt_clean",
+        "code": "FAIL_no_rt_expectation",
+        "on_fail": "withhold",
+        "failure_kind": "no_rt_contamination"
+      },
+      {
+        "role": "positive",
+        "slot": "ctl_c",
+        "name": "Pos_{target}",
+        "pattern": "^Pos_",
+        "task": "Positive control",
+        "behavior": "window",
+        "check": "positive_control",
+        "on_fail": "withhold",
+        "copies": 30000.0
+      }
+    ],
+    "relative": {
+      "reference": "REF",
+      "calibrator_pattern": "^CAL_",
+      "efficiency": 2.0
+    }
+  },
+  "geometry": "384_quadrants",
+  "n_cycles": 45,
+  "plates": [
+    {
+      "plate_id": "Q01",
+      "class": "routine",
+      "file": "Q01.xlsx",
+      "replicates": 1
+    },
+    {
+      "plate_id": "Q02",
+      "class": "routine",
+      "file": "Q02.xlsx",
+      "replicates": 1
+    },
+    {
+      "plate_id": "Q03",
+      "class": "routine",
+      "file": "Q03.xlsx",
+      "replicates": 1
+    }
+  ],
+  "has_composition": false
+}

@@ -13,7 +13,7 @@ import pandas as pd
 import pytest
 
 ALL = ["syn-core", "syn-core+composition", "syn-s02", "syn-s03", "syn-s04", "syn-384", "syn-dup", "syn-v1",
-       "syn-generic"]
+       "syn-generic", "syn-rtq-rel"]
 LEGACY_WORDS = ["2026" + "1001", "Six specimens", "Anopheles", "Plasmodium", "mosquito", "blood meal",
                 "three channels"]
 
@@ -40,6 +40,7 @@ def test_verify_detects_a_drifted_committed_file(tool, built, tmp_path):
 
 def test_generation_is_deterministic_under_a_seed_override(tool):
     assert tool.verify(variants=["syn-generic"], seed=4242) == []
+    assert tool.verify(variants=["syn-rtq-rel"], seed=4242) == []
 
 
 def test_cli_fixture_verify_single_variant(capsys):
@@ -390,12 +391,16 @@ def test_syn_v1_has_three_targets_and_no_ipc(built):
     assert not _read(built, "syn-v1", "expected/verdicts.csv").check_id.eq("ipc_matrix_control").any()
 
 
-def test_syn_generic_has_no_organism_terms_and_one_replicate_specimen(built):
-    for path in sorted((built / "syn-generic").rglob("*")):
+@pytest.mark.parametrize("variant", ["syn-generic", "syn-rtq-rel"])
+def test_organism_free_variants_hold_no_organism_terms(built, variant):
+    for path in sorted((built / variant).rglob("*")):
         if path.is_file() and path.suffix in {".csv", ".json", ".md"}:
             text = path.read_text(encoding="utf-8")
             for word in LEGACY_WORDS:
                 assert word not in text, (path.name, word)
+
+
+def test_syn_generic_has_one_replicate_specimen(built):
     pairs = _read(built, "syn-generic", "expected/replicate_pairs.csv")
     assert pairs.sample_id.nunique() == 1 and set(pairs.sample_id) == {"S_001"}
     desc = json.loads((built / "syn-generic" / "variant.json").read_text())
@@ -409,3 +414,51 @@ def test_every_variant_is_labelled_synthetic(built):
         assert (built / variant / "README_SYNTHETIC.md").read_text().startswith("# SYNTHETIC DATA")
         ws = openpyxl.load_workbook(next((built / variant / "plates").glob("*.xlsx")), read_only=True)["Results"]
         assert any("SYNTHETIC" in str(v) for row in ws.iter_rows(min_row=1, max_row=13, values_only=True) for v in row)
+
+
+# ----------------------------------------------------------------------------- the second kind: gene expression
+
+def test_syn_rtq_rel_is_a_different_kind_of_assay(built):
+    desc = json.loads((built / "syn-rtq-rel" / "variant.json").read_text())
+    assert desc["design"]["kind"] == "relative_expression" and desc["geometry"] == "384_quadrants"
+    assert [t["role"] for t in desc["targets"]] == ["analyte", "reference"] and desc["ipc"]["scope"] == "none"
+    roles = [c["role"] for c in desc["design"]["controls"]]
+    assert "no_rt" in roles and not {"standard", "extraction_blank", "negative_matrix"} & set(roles)
+    truth = _read(built, "syn-rtq-rel", "ground_truth/wells_truth.csv")
+    assert not (truth.task == "STANDARD").any() and truth.well.str[1:].astype(int).max() > 12
+    calls = _read(built, "syn-rtq-rel", "expected/calls.csv")
+    assert set(calls.n_wells) == {1}                                           # singlicate sample wells
+    assert _read(built, "syn-rtq-rel", "expected/curve_fits.csv").empty
+
+
+def test_syn_rtq_rel_no_rt_role_drives_a_required_check(built):
+    v = _read(built, "syn-rtq-rel", "expected/verdicts.csv")
+    rows = v[v.check_id == "no_rt_clean"]
+    assert len(rows) == 6                                                      # three plates x two targets
+    fail = rows[rows.status == "fail"].iloc[0]
+    assert (fail.plate_id, fail.target_id, fail.on_fail) == ("Q03", "REF", "withhold")
+    assert fail.reason_code == "FAIL_no_rt_expectation" and fail.evidence_wells == "C15"
+    g = _read(built, "syn-rtq-rel", "expected/gate_decisions.csv")
+    assert set(zip(g[g.gate == "closed"].plate_id, g[g.gate == "closed"].target_id, strict=True)) == {
+        ("Q02", "TGT"), ("Q03", "REF")}
+    assert not (v.check_id.isin(["curve_fit", "standards_complete", "extraction_blank_clean"])).any()
+
+
+def test_syn_rtq_rel_expected_outcomes_come_from_the_failure_manifest(built):
+    fm = json.loads((built / "syn-rtq-rel" / "ground_truth" / "failure_manifest.json").read_text())
+    assert {(f["plate"], f["target"], f["kind"]) for f in fm["failures"]} == {
+        ("Q02", "TGT", "ntc_contamination"), ("Q03", "REF", "no_rt_contamination")}
+    truth = _read(built, "syn-rtq-rel", "ground_truth/expected_calls_plan_v21.csv")
+    shut = truth[truth.plate_target_should_be_withheld.notna()]
+    assert set(zip(shut.plate, shut.target, strict=True)) == {("Q02", "TGT"), ("Q03", "REF")}
+
+
+def test_syn_rtq_rel_relative_quantity_follows_the_latent_fold_change(built):
+    import numpy as np
+
+    rel = _read(built, "syn-rtq-rel", "expected/relative_expression.csv")
+    assert set(rel.status) == {"quantified", "withheld"}
+    assert set(rel[rel.status == "withheld"].plate_id) == {"Q02", "Q03"}       # a closed gene closes the pair
+    latent = _read(built, "syn-rtq-rel", "ground_truth/latent_fold_change.csv").set_index("sample_name").true_fold
+    q = rel[rel.status == "quantified"]
+    assert len(q) == 16 and np.corrcoef(np.log2(q.relative_quantity), np.log2(q.sample_id.map(latent)))[0, 1] > 0.9

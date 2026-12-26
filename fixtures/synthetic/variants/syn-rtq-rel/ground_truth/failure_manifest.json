@@ -1,0 +1,29 @@
+{
+  "label": "SYNTHETIC - simulated data, never real",
+  "seed": 20261230,
+  "plates": [
+    "Q01",
+    "Q02",
+    "Q03"
+  ],
+  "failures": [
+    {
+      "failure_id": "F02a",
+      "plate": "Q02",
+      "kind": "ntc_contamination",
+      "target": "TGT",
+      "wells": "NTC_TGT",
+      "expected_pipeline_behaviour": "plate x TGT closed (NTC contamination)",
+      "note": ""
+    },
+    {
+      "failure_id": "F02c",
+      "plate": "Q03",
+      "kind": "no_rt_contamination",
+      "target": "REF",
+      "wells": "NoRT_REF",
+      "expected_pipeline_behaviour": "plate x REF closed (no-RT contamination)",
+      "note": ""
+    }
+  ]
+}

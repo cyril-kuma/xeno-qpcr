@@ -39,6 +39,57 @@ RULES: dict[str, Any] = {
 MODEL = {"intercept": 37.6, "slope": -3.33, "ipc_mean": 25.0, "ipc_sd": 1.2}
 STANDARDS = {"copies": [3.92e7, 3.92e6, 3.92e5, 3.92e4, 3.92e3, 3.92e2], "replicates": 2}
 
+# The assay design of the multiplexed probe-detection family: control roles, the sample names that carry them, the check
+# each one drives, and the internal-control-channel expectation. The generator, the oracle and the structural test read
+# it; they hold no role, target id or control sample name of their own. `behavior` is one of `standards` (a dilution
+# series), `window` (must amplify, near the plate median) or `no_signal` (must stay silent below the control cap).
+# `slot` names a block position of the generator's plate layout; `ipc` is the expectation on the internal-control channel.
+_IPC_SILENT = "no_signal"
+DETECTION_DESIGN: dict[str, Any] = {
+    "kind": "detection",
+    "sample": {"role": "sample", "task": "UNKNOWN"},
+    "controls": [
+        {"role": "standard", "slot": "std", "name": "{target}_STD_{level}", "pattern": "_STD_", "task": "STANDARD",
+         "behavior": "standards", "vendor_stats": True, "ipc": {"check": "standards_complete", "code": "FAIL_ipc_amplified_in_control",
+                                          "mode": _IPC_SILENT}},
+        {"role": "ntc", "slot": "ctl_a", "name": "NTC_{target}", "pattern": "^NTC_", "task": "NTC",
+         "behavior": "no_signal", "check": "ntc_clean", "code": "FAIL_ntc_contamination", "on_fail": "withhold",
+         "failure_kind": "ntc_contamination", "vendor_stats": True,
+         "ipc": {"check": "ntc_clean", "code": "FAIL_ntc_contamination", "mode": _IPC_SILENT}},
+        {"role": "extraction_blank", "slot": "ctl_b", "name": "ExB_{target}", "pattern": "^ExB_", "task": "NTC",
+         "behavior": "no_signal", "check": "extraction_blank_clean", "code": "FAIL_extraction_contamination",
+         "on_fail": "withhold", "failure_kind": "extraction_contamination",
+         "ipc": {"check": "extraction_blank_clean", "code": "FAIL_extraction_contamination", "mode": _IPC_SILENT}},
+        {"role": "positive", "slot": "ctl_c", "name": "Pos_{target}", "pattern": "^Pos_", "task": "Positive control",
+         "behavior": "window", "check": "positive_control", "on_fail": "withhold", "copies": 3.0e4,
+         "ipc": {"check": "positive_control", "code": "FAIL_ipc_amplified_in_control", "mode": _IPC_SILENT}},
+        {"role": "negative_matrix", "slot": "ctl_d", "name": "Neg_Ctl", "pattern": "^Neg_Ctl", "task": "NEGATIVE",
+         "behavior": "no_signal", "check": "matrix_negative", "code": "FAIL_host_cross_reactivity",
+         "on_fail": "withhold",
+         "ipc": {"check": "ipc_matrix_control", "code": "FAIL_ipc_matrix_control", "mode": "amplify_le_max"}},
+    ],
+}
+
+# Gene expression with a reference gene (RT-qPCR): no standards, no extraction blank, no matrix negative; a no-RT
+# control of the lab's own role drives a required check. Neutral names throughout.
+RELATIVE_DESIGN: dict[str, Any] = {
+    "kind": "relative_expression",
+    "sample": {"role": "sample", "task": "UNKNOWN"},
+    "controls": [
+        {"role": "ntc", "slot": "ctl_a", "name": "NTC_{target}", "pattern": "^NTC_", "task": "NTC",
+         "behavior": "no_signal", "check": "ntc_clean", "code": "FAIL_ntc_contamination", "on_fail": "withhold",
+         "failure_kind": "ntc_contamination"},
+        {"role": "no_rt", "slot": "ctl_b", "name": "NoRT_{target}", "pattern": "^NoRT_", "task": "NTC",
+         "behavior": "no_signal", "check": "no_rt_clean", "code": "FAIL_no_rt_expectation", "on_fail": "withhold",
+         "failure_kind": "no_rt_contamination"},
+        {"role": "positive", "slot": "ctl_c", "name": "Pos_{target}", "pattern": "^Pos_", "task": "Positive control",
+         "behavior": "window", "check": "positive_control", "on_fail": "withhold", "copies": 3.0e4},
+    ],
+    # ground truth for relative quantification (test data only): the reference gene and the sample-name pattern of the
+    # calibrator group; `efficiency` is the per-cycle amplification factor the 2^-ddCq arithmetic assumes
+    "relative": {"reference": "REF", "calibrator_pattern": "^CAL_", "efficiency": 2.0},
+}
+
 CORE_TARGETS = [
     {"id": "Pf", "reporter": "FAM", "role": "analyte", "shared_oligo_group": "G1"},
     {"id": "Pm", "reporter": "VIC", "role": "analyte", "shared_oligo_group": "G1"},
@@ -64,6 +115,9 @@ VARIANTS: dict[str, dict[str, Any]] = {
     "syn-dup": {"kind": "generated", "seed": 20261228, "purpose": "K4: replicate wells (n = 1, 2, 3)"},
     "syn-v1": {"kind": "generated", "seed": 20261229, "purpose": "K1: shape of the real data, no IPC"},
     "syn-generic": {"kind": "generated", "seed": 31337, "purpose": "AUDIT S-05: organism-free generic-detection example"},
+    "syn-rtq-rel": {"kind": "generated", "seed": 20261230,
+                    "purpose": "second kind: RT-qPCR gene expression against a reference gene, 384-well, singlicate, "
+                               "no-RT control, no standards"},
 }
 
 
@@ -74,7 +128,8 @@ def _samples(prefix: str, lo: int, hi: int) -> list[str]:
 def generated_spec(vid: str) -> dict[str, Any]:
     """The default JSON spec of a generated variant (also the committed `plan.json`)."""
     base: dict[str, Any] = {"label": LABEL, "variant": vid, "seed": VARIANTS[vid]["seed"], "n_cycles": 45,
-                            "model": MODEL, "rules": RULES, "standards": STANDARDS, "ipc": IPC, "geometry": "96_blocks"}
+                            "model": MODEL, "rules": RULES, "standards": STANDARDS, "ipc": IPC, "geometry": "96_blocks",
+                            "design": copy.deepcopy(DETECTION_DESIGN)}
     if vid == "syn-384":
         t = [{"id": f"T{i + 1}", "reporter": r, "role": "analyte"} for i, r in enumerate(("FAM", "VIC", "NED", "HEX"))]
         base.update(geometry="384_quadrants", targets=t, samples=_samples("SYN", 1, 48),
@@ -136,6 +191,24 @@ def generated_spec(vid: str) -> dict[str, Any]:
                             {"plate_id": "G02", "class": "routine", "replicates": 1, "file": "G02.xlsx",
                              "samples": g2, "failures": []}],
                     withheld_truth=[], design_seed=31337)
+    elif vid == "syn-rtq-rel":
+        t = [{"id": "TGT", "reporter": "FAM", "role": "analyte"}, {"id": "REF", "reporter": "VIC", "role": "reference"}]
+        cal, trt = _samples("CAL", 1, 24), _samples("TRT", 1, 24)
+        base.update(geometry="384_quadrants", targets=t, design=copy.deepcopy(RELATIVE_DESIGN), standards=None,
+                    ipc={"scope": "none", "target_id": "IPC", "reporter": "Cy5"}, samples=cal + trt, prevalence={},
+                    pinned=[], withheld_truth=[],
+                    expression={"reference_log10_copies": [3.8, 4.4], "log2_fold_range": [-3.0, 3.0],
+                                "analyte_to_reference": 0.3},
+                    plates=[{"plate_id": f"Q0{i + 1}", "class": "routine", "replicates": 1, "file": f"Q0{i + 1}.xlsx",
+                             "samples": cal[8 * i: 8 * i + 8] + trt[8 * i: 8 * i + 8],
+                             "failures": ([] if i == 0 else
+                                          [{"id": "F02a", "kind": "ntc_contamination", "target": "TGT", "cq": 33.1,
+                                            "where": "NTC_TGT", "expected": "plate x TGT closed (NTC contamination)"}]
+                                          if i == 1 else
+                                          [{"id": "F02c", "kind": "no_rt_contamination", "target": "REF", "cq": 30.2,
+                                            "where": "NoRT_REF",
+                                            "expected": "plate x REF closed (no-RT contamination)"}])}
+                            for i in range(3)])
     else:
         raise KeyError(vid)
     return base
@@ -159,7 +232,7 @@ def descriptor(vid: str, spec: dict[str, Any] | None = None) -> dict[str, Any]:
         s = spec or generated_spec(vid)
         d.update(rules=s["rules"], seed=s["seed"], targets=[{"id": t["id"], "reporter": t["reporter"], "role": t["role"],
                                            "shared_oligo_group": t.get("shared_oligo_group")} for t in s["targets"]],
-                 ipc=s["ipc"], geometry=s["geometry"], n_cycles=s["n_cycles"],
+                 ipc=s["ipc"], design=s["design"], geometry=s["geometry"], n_cycles=s["n_cycles"],
                  plates=[{"plate_id": p["plate_id"], "class": p["class"], "file": p["file"],
                           "replicates": p["replicates"]} for p in s["plates"]])
         if "design_seed" in s:
@@ -170,7 +243,7 @@ def descriptor(vid: str, spec: dict[str, Any] | None = None) -> dict[str, Any]:
         d.update(rules=rules_of(plan["rules"]),
                  targets=[dict(t, reporter=a["reporter"], shared_oligo_group=a.get("shared_oligo_group"))
                           for t, a in zip(CORE_TARGETS, analytes, strict=True)],
-                 ipc=IPC, geometry="96_blocks", n_cycles=plan["instrument_profile"]["n_cycles"],
+                 ipc=IPC, design=copy.deepcopy(DETECTION_DESIGN), geometry="96_blocks", n_cycles=plan["instrument_profile"]["n_cycles"],
                  plates=[dict(p, replicates=1) for p in CORE_PLATES])
         if info["kind"] == "core":
             d["seed"] = plan["synthetic_model"]["seed"]
@@ -180,9 +253,56 @@ def descriptor(vid: str, spec: dict[str, Any] | None = None) -> dict[str, Any]:
 
 # ---------------------------------------------------------------- the neutral plan `plan compile` reads (design 5.3)
 
-def neutral_plan(desc: dict[str, Any], base: dict[str, Any], standards: dict[str, Any],
+_ENGINE_ROLES = ("ntc", "positive")
+_EXPECT = {"standards": "amplify", "window": "amplify", "no_signal": "undetermined"}
+
+
+def _relative_neutral_plan(desc: dict[str, Any], base: dict[str, Any], truth: pd.DataFrame) -> dict[str, Any]:
+    """The neutral plan of the gene-expression variant: its controls and their expectations come from its design."""
+    design = desc["design"]
+    controls = design["controls"]
+    targets = desc["targets"]
+    assays = [{"id": t["id"], "reporter": t["reporter"], "chemistry": "hydrolysis_probe", "role": t["role"],
+               "block_col": 12 * (i % 2), "block_row": 8 * (i // 2)} for i, t in enumerate(targets)]
+    plates = []
+    for p in desc["plates"]:
+        wells = truth[(truth.plate == p["plate_id"]) & (truth.task == design["sample"]["task"])
+                      & (truth.target == targets[0]["id"])]
+        ordered = sorted(zip(wells.well, wells.sample_name, strict=True), key=lambda w: (int(w[0][1:]), w[0][0]))
+        plates.append(dict(p, slots=list(dict.fromkeys(name for _, name in ordered))))
+    per_role = {c["role"]: {t["role"]: _EXPECT[c["behavior"]] for t in targets} for c in controls}
+    rules = desc["rules"]
+    return {
+        "_label": LABEL,
+        "plan_version": base["plan_version"],
+        "profile": "starter",
+        "analysis": ANALYSIS,
+        "instrument_profile": {"id": "generic_384", "plate_rows": 16, "plate_cols": 24,
+                               "dyes": [a["reporter"] for a in assays], "passive_reference": "ROX",
+                               "export_dialect": base["instrument_profile"]["export_dialect"],
+                               "n_cycles": desc["n_cycles"]},
+        "assays": assays,
+        "layout": {"kind": "target_blocks", "controls_per_target": {c["role"]: 2 for c in controls},
+                   "sample_slots_per_plate": max(len(p["slots"]) for p in plates), "sample_replicates_per_target": 1,
+                   "block_template": {"controls": {"no_rt": [[2, 2], [3, 2]]},
+                                      "names": {"no_rt": "NoRT_{target}"}}},
+        "control_expectations": {**per_role, "sample": {t["role"]: "any" for t in targets}},
+        "control_roles": [{"role": c["role"], "pattern": c["pattern"]} for c in controls],
+        # the check of the lab's own role (`no_rt_clean`) is not named here: the engine has no such check until the
+        # custom-role rules land, and `plan compile` rejects an unknown check; the oracle and the design carry it
+        "required_checks": [c["check"] for c in controls if c["role"] in _ENGINE_ROLES],
+        "rules": {k: rules[k] for k in ("positive_cq_max",)} | {"plate_failure_consequence": "withhold_calls_for_plate_target"},
+        "plates": plates,
+        "design": {"seed": desc.get("design_seed"), "primary": {}},
+    }
+
+
+def neutral_plan(desc: dict[str, Any], base: dict[str, Any], standards: dict[str, Any] | None,
                  truth: pd.DataFrame) -> dict[str, Any]:
     """The neutral plan of a built variant, with the target ids of its workbooks."""
+    if desc["design"]["kind"] == "relative_expression":
+        return _relative_neutral_plan(desc, base, truth)
+    assert standards is not None
     wide = desc["geometry"] == "384_quadrants"
     targets = desc["targets"]
     ipc = desc["ipc"] if desc["ipc"]["scope"] != "none" else None

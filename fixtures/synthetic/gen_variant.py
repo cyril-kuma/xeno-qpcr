@@ -7,6 +7,9 @@ Written for this repository; no third-party code.
 `generate(spec, out)` turns a JSON-serialisable spec (see `variants.py`) into
   <out>/plates/*.xlsx and <out>/ground_truth/{wells_truth,expected_calls_plan_v21,expected_curve_fits}.csv,
   <out>/ground_truth/failure_manifest.json
+The roles, names, tasks and expected behaviour of the control wells come from the variant's assay design
+(`spec["design"]`); this module holds no role, target id or control sample name. Gene-expression designs also get a
+ground-truth relative-quantification table.
 Geometry `96_blocks` tiles one 32-well block per target along the columns; `384_quadrants` gives each target a
 96-well quadrant of a 16 x 24 plate. The first target's wells also carry the internal-control (IPC) reading.
 """
@@ -15,6 +18,7 @@ from __future__ import annotations
 
 import json
 import math
+import re
 from pathlib import Path
 from typing import Any
 
@@ -35,11 +39,11 @@ H_RES = ["Well", "Well Position", "Omit", "Sample Name", "Target Name", "Task", 
 
 
 def block_positions(r0: int, c0: int, n_sample_positions: int, wide: bool) -> dict[str, list[tuple[int, int]]]:
-    """Positions of one 32-well (or 96-well when `wide`) block: standards, controls, sample slots."""
+    """Positions of one 32-well (or 96-well when `wide`) block: standards, control slots (ctl_a-d), sample slots."""
     pos: dict[str, list[tuple[int, int]]] = {
         "std1": [(r0 + r, c0) for r in range(6)], "std2": [(r0 + r, c0 + 1) for r in range(6)],
-        "ntc": [(r0, c0 + 2), (r0 + 1, c0 + 2)], "exb": [(r0 + 2, c0 + 2), (r0 + 3, c0 + 2)],
-        "pos": [(r0 + 6, c0), (r0 + 7, c0)], "neg": [(r0 + 6, c0 + 1), (r0 + 7, c0 + 1)],
+        "ctl_a": [(r0, c0 + 2), (r0 + 1, c0 + 2)], "ctl_b": [(r0 + 2, c0 + 2), (r0 + 3, c0 + 2)],
+        "ctl_c": [(r0 + 6, c0), (r0 + 7, c0)], "ctl_d": [(r0 + 6, c0 + 1), (r0 + 7, c0 + 1)],
     }
     samples = [(r0 + 4 + k, c0 + 2) for k in range(4)]
     last_col = c0 + (11 if wide else 3)
@@ -61,12 +65,19 @@ def build(spec: dict[str, Any], out: Path, write_plates: bool = True) -> None:
     model, rules = spec["model"], spec["rules"]
     targets = [t["id"] for t in spec["targets"]]
     reporter = {t["id"]: t["reporter"] for t in spec["targets"]}
+    design = spec["design"]
+    controls = design["controls"]
+    std_ctl = next((c for c in controls if c["behavior"] == "standards"), None)
+    std_task = std_ctl["task"] if std_ctl else None
+    fit_tasks = {c["task"] for c in controls if c.get("vendor_stats")}
+    sample_task = design["sample"]["task"]
     ipc_on = spec["ipc"]["scope"] != "none"
     ipc_t = spec["ipc"]["target_id"]
     ipc_rep = spec["ipc"]["reporter"]
     host = targets[0]
+    ipc_tasks = {design["sample"]["task"], *(c["task"] for c in controls if c.get("ipc", {}).get("mode") == "amplify_le_max")}
     n_cycles = spec["n_cycles"]
-    std_copies = spec["standards"]["copies"]
+    std_copies = spec["standards"]["copies"] if std_ctl else []
     geometry = spec["geometry"]
     (out / "plates").mkdir(parents=True, exist_ok=True)
     (out / "ground_truth").mkdir(parents=True, exist_ok=True)
@@ -74,10 +85,21 @@ def build(spec: dict[str, Any], out: Path, write_plates: bool = True) -> None:
     # ---- latent specimen truth: copies per (sample, target) ----
     all_samples = spec["samples"]
     copies = {}
-    for name in all_samples:
-        for t in targets:
-            infected = rng.random() < spec["prevalence"][t]
-            copies[(name, t)] = float(10 ** rng.uniform(0.5, 4.5)) if infected else 0.0
+    rel = design.get("relative")
+    if rel:      # gene expression: the reference gene is present everywhere, the analyte is a fold of it
+        expr = spec["expression"]
+        folds = {}
+        for name in all_samples:
+            ref = float(10 ** rng.uniform(*expr["reference_log10_copies"]))
+            fold = 1.0 if re.search(rel["calibrator_pattern"], name) else float(2 ** rng.uniform(*expr["log2_fold_range"]))
+            folds[name] = fold
+            for t in targets:
+                copies[(name, t)] = ref if t == rel["reference"] else ref * expr["analyte_to_reference"] * fold
+    else:
+        for name in all_samples:
+            for t in targets:
+                infected = rng.random() < spec["prevalence"][t]
+                copies[(name, t)] = float(10 ** rng.uniform(0.5, 4.5)) if infected else 0.0
     for entry in spec.get("pinned", []):
         copies[(entry["sample"], entry["target"])] = float(entry["copies"])
 
@@ -101,21 +123,24 @@ def build(spec: dict[str, Any], out: Path, write_plates: bool = True) -> None:
             else:
                 r0, c0 = 0, 4 * ti
             pos = block_positions(r0, c0, n_slots, wide)
-            for lvl in range(6):
-                for rep, key in enumerate(("std1", "std2")):
-                    r, c = pos[key][lvl]
-                    q = std_copies[lvl]
-                    wells[(r, c)] = dict(name=f"{t}_STD_{lvl + 1}", task="STANDARD", target=t, copies=q, qty=q,
-                                         ct=sample_ct(q, 0.12), state="STD", lvl=lvl, rep=rep)
-            for key, nm, task in (("ntc", f"NTC_{t}", "NTC"), ("exb", f"ExB_{t}", "NTC")):
-                for r, c in pos[key]:
-                    wells[(r, c)] = dict(name=nm, task=task, target=t, copies=0.0, qty=None, ct=None, state="NEG")
-            for r, c in pos["pos"]:
-                wells[(r, c)] = dict(name=f"Pos_{t}", task="Positive control", target=t, copies=3.0e4, qty=None,
-                                     ct=sample_ct(3.0e4, 0.2), state="POS")
-            for r, c in pos["neg"]:
-                wells[(r, c)] = dict(name="Neg_Ctl", task="NEGATIVE", target=t, copies=0.0, qty=None, ct=None,
-                                     state="NEG")
+            for ctl in controls:
+                if ctl["behavior"] == "standards":
+                    for lvl in range(len(std_copies)):
+                        for rep, key in enumerate(("std1", "std2")):
+                            r, c = pos[key][lvl]
+                            q = std_copies[lvl]
+                            wells[(r, c)] = dict(name=ctl["name"].format(target=t, level=lvl + 1), task=ctl["task"],
+                                                 target=t, copies=q, qty=q, ct=sample_ct(q, 0.12), state="STD",
+                                                 lvl=lvl, rep=rep)
+                    continue
+                for r, c in pos[ctl["slot"]]:
+                    nm = ctl["name"].format(target=t)
+                    if ctl["behavior"] == "window":
+                        wells[(r, c)] = dict(name=nm, task=ctl["task"], target=t, copies=ctl["copies"], qty=None,
+                                             ct=sample_ct(ctl["copies"], 0.2), state="POS")
+                    else:
+                        wells[(r, c)] = dict(name=nm, task=ctl["task"], target=t, copies=0.0, qty=None, ct=None,
+                                             state="NEG")
             for k, (r, c) in enumerate(pos["samples"]):
                 sname = plate["samples"][k // n_rep]
                 cp = copies[(sname, t)]
@@ -125,7 +150,7 @@ def build(spec: dict[str, Any], out: Path, write_plates: bool = True) -> None:
                         ct, state = sample_ct(cp), "POS"
                     else:
                         state = "NEG_dropout"
-                wells[(r, c)] = dict(name=sname, task="UNKNOWN", target=t, copies=cp, qty=None, ct=ct, state=state,
+                wells[(r, c)] = dict(name=sname, task=sample_task, target=t, copies=cp, qty=None, ct=ct, state=state,
                                      rep=k % n_rep)
         # IPC readings in the host target's wells (samples and matrix negatives)
         ipc = {}
@@ -133,12 +158,12 @@ def build(spec: dict[str, Any], out: Path, write_plates: bool = True) -> None:
             for rc, d in wells.items():
                 if d["target"] != host:
                     continue
-                val = float(rng.normal(model["ipc_mean"], model["ipc_sd"])) if d["task"] in ("UNKNOWN", "NEGATIVE") else None
+                val = float(rng.normal(model["ipc_mean"], model["ipc_sd"])) if d["task"] in ipc_tasks else None
                 ipc[rc] = dict(name=d["name"], task=d["task"], target=ipc_t, copies=0.0, qty=None, ct=val,
                                state="IPC_POS" if val else "IPC_NEG")
         # ---- failure injection ----
         for f in plate.get("failures", []):
-            _inject(f, wells)
+            _inject(f, wells, design)
             failures.append({"failure_id": f["id"], "plate": pid, "kind": f["kind"], "target": f.get("target", ""),
                              "wells": f.get("where", ""), "expected_pipeline_behaviour": f["expected"],
                              "note": f.get("note", "")})
@@ -146,9 +171,9 @@ def build(spec: dict[str, Any], out: Path, write_plates: bool = True) -> None:
         everything = [(rc, d) for rc, d in wells.items()] + [(rc, d) for rc, d in ipc.items()]
         everything.sort(key=lambda kv: (kv[0][0] * 100 + kv[0][1], 0 if kv[1]["target"] != ipc_t else 1))
         fit = {}
-        for t in targets:
-            xs = [math.log10(d["qty"]) for d in wells.values() if d["target"] == t and d["task"] == "STANDARD" and d["ct"] is not None]
-            ys = [d["ct"] for d in wells.values() if d["target"] == t and d["task"] == "STANDARD" and d["ct"] is not None]
+        for t in targets if std_ctl else []:
+            xs = [math.log10(d["qty"]) for d in wells.values() if d["target"] == t and d["task"] == std_task and d["ct"] is not None]
+            ys = [d["ct"] for d in wells.values() if d["target"] == t and d["task"] == std_task and d["ct"] is not None]
             m, b = np.polyfit(xs, ys, 1)
             fit[t] = dict(slope=round(float(m), 9), icpt=round(float(b), 9),
                           r2=round(float(np.corrcoef(xs, ys)[0, 1] ** 2), 9),
@@ -170,9 +195,9 @@ def build(spec: dict[str, Any], out: Path, write_plates: bool = True) -> None:
             g = group.get((d["name"], t))
             cmean = float(np.mean(g)) if g else None
             csd = float(np.std(g, ddof=1)) if g and len(g) > 1 else None
-            std = d["task"] == "STANDARD"
+            std = d["task"] == std_task
             f = fit.get(t) if t != ipc_t else None
-            has_fit = f is not None and d["task"] in ("STANDARD", "NTC")
+            has_fit = f is not None and d["task"] in fit_tasks
             res.append([wi, wp, False, d["name"], t, d["task"], rep_name, "NFQ-MGB", ctv, cmean, csd,
                         d["qty"] if std else None, d["qty"] if std else None, 0.1 if std else None,
                         round(f["icpt"], 2) if has_fit else None, round(f["r2"], 3) if has_fit else None,
@@ -187,7 +212,7 @@ def build(spec: dict[str, Any], out: Path, write_plates: bool = True) -> None:
             truth_rows.append(dict(plate=pid, well=wp, target=t, sample_name=d["name"], task=d["task"],
                                    true_copies=d["copies"], true_ct=ct, truth_state=d["state"],
                                    failure_ids=";".join(d.get("fids", []))))
-            if d["task"] == "UNKNOWN" and t != ipc_t:
+            if d["task"] == sample_task and t != ipc_t:
                 call_inputs.setdefault((pid, d["name"], t), []).append(dict(well=wp, ct=ct, copies=d["copies"],
                                                                          state=d["state"], fids=d.get("fids", [])))
         if write_plates:
@@ -195,11 +220,13 @@ def build(spec: dict[str, Any], out: Path, write_plates: bool = True) -> None:
     # ---- ground truth tables ----
     T = pd.DataFrame(truth_rows)
     T.to_csv(out / "ground_truth" / "wells_truth.csv", index=False, lineterminator="\n")
-    pd.DataFrame(fits).to_csv(out / "ground_truth" / "expected_curve_fits.csv", index=False, lineterminator="\n")
+    pd.DataFrame(fits, columns=["plate", "target", "slope", "icpt", "r2", "eff"]).to_csv(out / "ground_truth" / "expected_curve_fits.csv", index=False, lineterminator="\n")
     withhold = {(w["plate"], w["target"]): w["reason"] for w in spec.get("withheld_truth", [])}
+    for pair, why in _withheld_by_injection(spec, design).items():   # a failed withholding control closes its pair
+        withhold.setdefault(pair, why)
     ipc_by = {}
     for r in truth_rows:
-        if r["target"] == ipc_t and ipc_on and r["task"] == "UNKNOWN":
+        if r["target"] == ipc_t and ipc_on and r["task"] == sample_task:
             ipc_by.setdefault((r["plate"], r["sample_name"]), []).append(r["true_ct"])
     rows = []
     for (pid, name, t), wl in sorted(call_inputs.items()):
@@ -221,24 +248,65 @@ def build(spec: dict[str, Any], out: Path, write_plates: bool = True) -> None:
                          plate_target_should_be_withheld=withhold.get((pid, t), ""), n_wells=len(wl),
                          n_amplified=len(cts), replicate_flags=";".join(flags)))
     pd.DataFrame(rows).to_csv(out / "ground_truth" / "expected_calls_plan_v21.csv", index=False, lineterminator="\n")
+    if rel:
+        _relative_truth(T, rel, withhold, sample_task).to_csv(
+            out / "ground_truth" / "expected_relative_expression.csv", index=False, lineterminator="\n")
+        pd.DataFrame({"sample_name": list(folds), "true_fold": [round(v, 9) for v in folds.values()]}).to_csv(
+            out / "ground_truth" / "latent_fold_change.csv", index=False, lineterminator="\n")
     (out / "ground_truth" / "failure_manifest.json").write_text(json.dumps(
         dict(label=spec["label"], seed=spec["seed"], plates=plate_ids, failures=failures), indent=2) + "\n")
 
 
-def _inject(f: dict, wells) -> None:
+def _withheld_by_injection(spec: dict, design: dict) -> dict[tuple[str, str], str]:
+    """Plate x target pairs the ground truth closes because a control that withholds was made to fail."""
+    kinds = {c["failure_kind"]: c for c in design["controls"] if c.get("failure_kind") and c.get("on_fail") == "withhold"}
+    return {(p["plate_id"], f["target"]): f["kind"].replace("_", " ")
+            for p in spec["plates"] for f in p.get("failures", []) if f["kind"] in kinds}
+
+
+def _relative_truth(T: pd.DataFrame, rel: dict, withhold: dict, sample_task: str) -> pd.DataFrame:
+    """2^-ddCq from the true Cq values (test data only): calibrator group = samples matching `calibrator_pattern`."""
+    ref, eff = rel["reference"], rel["efficiency"]
+    rows = []
+    s = T[T.task == sample_task]
+    for pid, g in s.groupby("plate", sort=False):
+        cq = {(r.sample_name, r.target): r.true_ct for r in g.itertuples()}
+        for tgt in sorted(set(g.target) - {ref}):
+            names = sorted(set(g.sample_name))
+            closed = (pid, tgt) in withhold or (pid, ref) in withhold
+            d = {n: cq[(n, tgt)] - cq[(n, ref)] for n in names
+                 if not pd.isna(cq.get((n, tgt))) and not pd.isna(cq.get((n, ref)))}
+            cal = [v for n, v in d.items() if re.search(rel["calibrator_pattern"], n)]
+            for n in names:
+                if closed:
+                    status, dcq, ddcq, rq = "withheld", None, None, None
+                elif n not in d or not cal:
+                    status, dcq, ddcq, rq = "not_quantifiable", None, None, None
+                else:
+                    dcq, ddcq = d[n], d[n] - sum(cal) / len(cal)
+                    status, rq = "quantified", eff ** -ddcq
+                rows.append(dict(plate=pid, sample_name=n, target=tgt, reference=ref,
+                                 true_dcq=None if dcq is None else round(dcq, 9),
+                                 true_ddcq=None if ddcq is None else round(ddcq, 9),
+                                 relative_quantity=None if rq is None else round(rq, 9), status=status))
+    return pd.DataFrame(rows)
+
+
+def _inject(f: dict, wells, design: dict) -> None:
     kind, tgt = f["kind"], f.get("target")
     fid = f["id"]
+    by_kind = {c["failure_kind"]: c for c in design["controls"] if c.get("failure_kind")}
+    std = next((c for c in design["controls"] if c["behavior"] == "standards"), None)
 
     def named(name, target):
         return sorted(((rc, d) for rc, d in wells.items() if d["name"] == name and d["target"] == target))
 
-    if kind in ("ntc_contamination", "extraction_contamination"):
-        nm = f"NTC_{tgt}" if kind == "ntc_contamination" else f"ExB_{tgt}"
-        rc, d = named(nm, tgt)[0]
+    if kind in by_kind:          # a control that must stay silent is given a signal
+        rc, d = named(by_kind[kind]["name"].format(target=tgt), tgt)[0]
         d["ct"], d["state"] = float(f["cq"]), "CONTAM"
         d.setdefault("fids", []).append(fid)
     elif kind == "std_outlier":
-        cand = [(rc, d) for rc, d in named(f"{tgt}_STD_{f['level']}", tgt) if d["rep"] == f["rep"]]
+        cand = [(rc, d) for rc, d in named(std["name"].format(target=tgt, level=f["level"]), tgt) if d["rep"] == f["rep"]]
         rc, d = cand[0]
         d["ct"] += float(f["delta"])
         d.setdefault("fids", []).append(fid)
