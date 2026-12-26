@@ -81,7 +81,7 @@ def test_a_key_is_classified_once(accepted):
 
 
 def test_every_new_rule_feature_is_declared_not_executable_until_its_engine_pr():
-    assert {f for f, feature in features.FEATURES.items() if feature.executable} == set()
+    assert {f for f, feature in features.FEATURES.items() if feature.executable} == {"check_specificity"}
     assert all(feature.owner for feature in features.FEATURES.values())
     assert features.FEATURES["standards_background"].permanent_until == "Phase 4"
 

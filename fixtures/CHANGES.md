@@ -100,3 +100,14 @@ Known follow-ups:
 - The detection family's `neutral_plan.json` still takes its control roles, layout counts and control expectations from
   `core/neutral_plan.json`, not from the assay design. A `--plan` override that renames a detection design's roles or
   sample-name patterns therefore yields a neutral plan that does not describe its own workbooks.
+
+### Specificity - evidence must be observed, and an observed bleed always fails
+
+No committed `expected/` file changes. The oracle's `specificity` rule (contracts section 12) is tightened:
+
+- A declared-`present` well counts as own-positive evidence only when it is detected (amplified at or below the control
+  cap), no longer merely because it is declared.
+- Host-negative evidence is needed by every analyte target (the fewest of any target is reported), and an
+  `inconclusive` well is no evidence.
+- A detection in a well declared `absent` fails the check even when other evidence is short, instead of being reported
+  as `insufficient_evidence`.

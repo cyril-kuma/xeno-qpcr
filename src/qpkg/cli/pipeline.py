@@ -19,6 +19,7 @@ from ..provenance.hashing import sha256_file
 from ..qc.export_checks import reporters, run_identity, standard_quantities
 from ..qc.ingest_guard import guard
 from ..qc.plate_map_gate import ReconcilePolicy, ValidatedObservations, reconcile, reconcile_specimens
+from ..qc.specificity import check_composition
 from ..qc.well_state import assign_states
 
 
@@ -82,7 +83,7 @@ def _adapters(exp: Experiment) -> list[str]:
 
 def load(path: Path) -> Experiment:
     return load_experiment(path, expand_layout=expand, check_layout=validate,
-                           validators=(_assigned_wells, _primary_once, _adapters))
+                           validators=(_assigned_wells, _primary_once, _adapters, check_composition))
 
 
 @dataclass
