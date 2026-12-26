@@ -150,14 +150,16 @@ def test_there_is_a_probe_for_every_feature():
 
 
 @pytest.mark.parametrize("probe, feature, mutate", PROBES, ids=IDS)
-def test_probe_is_schema_valid_and_rejected_as_not_executable(config, capsys, probe, feature, mutate):
+def test_probe_is_schema_valid_and_rejected_until_its_feature_is_executable(config, capsys, probe, feature, mutate):
     assert run(["--quiet", "validate", str(config / "experiment.yaml")]) == 0      # the unchanged example is fine
     mutate(config)
     assert schema_problems(config) == []
+    if features.FEATURES[feature].executable:
+        assert run(["--quiet", "validate", str(config / "experiment.yaml")]) == 0
+        return
     assert run(["validate", str(config / "experiment.yaml")]) == 5
     err = capsys.readouterr().err
     assert feature in err or features.FEATURES[feature].summary in err
-    assert not features.FEATURES[feature].executable
 
 
 @pytest.mark.parametrize("probe, feature, mutate", [p for p in PROBES if p[1] != "standards_background"], ids=[
@@ -566,6 +568,7 @@ def test_register_check_binds_behaviour_to_a_declared_id_and_scope(clean_registr
         registry.register_check("specificity", "cohort", fn)
     with pytest.raises(ValueError, match="lower-case"):
         registry.register_check("Bad Id", "run", fn)
+    registry._CHECKS["control:*"] = registry.CheckSpec("control:*", "plate_target")   # as before qc registered it
     registry.register_check("control:*", "plate_target", fn)             # the one function of every control role
     assert registry.check_spec("control:no_rt").fn is fn
     registry.register_check("site_specific", "plate", fn)

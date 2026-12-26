@@ -14,9 +14,9 @@ from typing import Any
 import yaml
 
 from ..model.checks import schema_errors
-from ..model.coverage import CHECK_NEEDS, coverage
+from ..model.coverage import BUILTIN_ROLES, CHECK_NEEDS, coverage
 from ..model.errors import ConfigError, UnreadableInput
-from ..model.registry import control_check_role
+from ..model.registry import CONTROL_CHECK_PREFIX, control_check_role
 from ..model.schema_defs import sid
 
 DEFAULTS_FILE = Path(__file__).resolve().parent / "plan_defaults.yaml"
@@ -184,7 +184,8 @@ def _expectations(plan: dict, values: _Values, roles: list[dict], kinds: set[str
 
 
 def _required_checks(values: _Values, layouts: dict, internal: set[str], warnings: list[str]) -> list[str]:
-    """The checks the plan or profile requires; otherwise every check the layouts hold control wells for.
+    """The checks the plan or profile requires; otherwise every check the layouts hold control wells for, and
+    `control:<role>` for every custom control role on the layouts.
 
     A check with wells for only some targets stays required, so `validate` reports the ones without.
     """
@@ -201,6 +202,9 @@ def _required_checks(values: _Values, layouts: dict, internal: set[str], warning
             needs = {"curve_fit": "two standard levels", "replicate_dispersion": "two standard wells at one level"}
             warnings.append(f"check {check} is not required: no layout has "
                             f"{needs.get(check, f'the {role} wells it reads')}")
+    custom = {w["role"] for layout in layouts.values() for w in layout["wells"]} - BUILTIN_ROLES
+    required += [check for check in (f"{CONTROL_CHECK_PREFIX}{role}" for role in sorted(custom))
+                 if control_check_role(check)]
     values.record("omitted_checks", omitted, "derived")
     return values.record("required_checks", required, "derived")
 

@@ -80,9 +80,20 @@ def _adapters(exp: Experiment) -> list[str]:
     return out
 
 
+def compile_design(exp: Experiment) -> WellDesign:
+    """The design rows of every plate of the run."""
+    return WellDesign(pd.concat([compile_layout(exp.layouts[p.layout], p, exp.assignment, _internal_controls(exp)).frame
+                                 for p in exp.plates], ignore_index=True))
+
+
 def load(path: Path) -> Experiment:
     return load_experiment(path, expand_layout=expand, check_layout=validate,
                            validators=(_assigned_wells, _primary_once, _adapters))
+
+
+def reconcile_policy(exp: Experiment) -> ReconcilePolicy:
+    hints = {r["role"]: r["task_hint"] for r in exp.rules["control_roles"] if "task_hint" in r}
+    return ReconcilePolicy(hints, exp.doc.get("design", {}).get("id_rule", "exact"))
 
 
 @dataclass
@@ -142,9 +153,7 @@ def ingest(exp: Experiment, warn: Callable[[str], None] = lambda _: None) -> Ing
     design = WellDesign(pd.concat(designs, ignore_index=True))
     observations = Observations(pd.concat(observed, ignore_index=True))
     id_rule = exp.doc.get("design", {}).get("id_rule", "exact")
-    hints = {r["role"]: r["task_hint"] for r in exp.rules["control_roles"] if "task_hint" in r}
-    policy = ReconcilePolicy(hints, id_rule)
-    validated = reconcile(observations, design, policy)
+    validated = reconcile(observations, design, reconcile_policy(exp))
     specimens: list[dict] = []
     if exp.assignment is not None:
         key = exp.doc.get("design", {}).get("join_key", "sample_id")

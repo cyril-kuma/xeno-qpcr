@@ -1,0 +1,61 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "qpkg.ipc_flag/1",
+  "title": "qpkg.ipc_flag/1",
+  "type": "object",
+  "required": [
+    "plate_id",
+    "target_id",
+    "scope",
+    "ipc_wells",
+    "ipc_pass"
+  ],
+  "properties": {
+    "plate_id": {
+      "type": "string"
+    },
+    "target_id": {
+      "type": "string"
+    },
+    "scope": {
+      "enum": [
+        "per_well",
+        "per_sample",
+        "per_plate"
+      ]
+    },
+    "sample_id": {
+      "type": "string"
+    },
+    "well": {
+      "type": "string"
+    },
+    "ipc_wells": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "ipc_cq": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "ipc_pass": {
+      "type": "boolean"
+    },
+    "excluded_wells": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.\\-]*$"
+    }
+  }
+}

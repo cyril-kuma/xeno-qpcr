@@ -8,13 +8,14 @@ not reported.** Calling accepts only observations that have passed a gate, so a 
 positive or negative calls, only `withheld` ones and a re-run list. This repository's legacy scripts do not do that
 (see the banner in `README.md`).
 
-## Status: Phase 1 (contracts, configuration, ingest, layout)
+## Status: Phase 1, plus the Phase 2 verdict table
 
 | Exists and works | Scheduled (raises `NotImplementedInPhase`) |
 |---|---|
-| `qpkg validate`: schema and cross-field validation of a config set, every violation listed | `qc`, `gate`, `call`, `run`, `override` (Phase 2) |
+| `qpkg validate`: schema and cross-field validation of a config set, every violation listed | `gate`, `call`, `run`, `override` (Phase 2) |
 | `qpkg plan compile`: neutral plan (`neutral-0.1` / `0.2`) to a config set, defaults reported | `report`, `export`, `import`, `compare-legacy`, `miqe` (Phase 3) |
 | `qpkg ingest`: QuantStudio xlsx to validated observations, wells, audit, reconciliation, plates table and `run_manifest.json` | plugin discovery, `generic_csv` |
+| `qpkg qc EXP --in DIR`: `verdicts.csv` and `ipc_flags.csv` of an ingested run; nothing is withheld yet (no gate) | curve fit, dispersion, trend, specificity: a required one is `not_evaluable` |
 | `qpkg schema emit` / `check`; `qpkg fixture generate` / `verify` | |
 | `examples/`: a neutral two-target config set and one worked study example | |
 

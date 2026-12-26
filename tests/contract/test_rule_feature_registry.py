@@ -80,8 +80,9 @@ def test_a_key_is_classified_once(accepted):
     assert not INGEST_PATHS & (baseline() | features.covered_paths())
 
 
-def test_every_new_rule_feature_is_declared_not_executable_until_its_engine_pr():
-    assert {f for f, feature in features.FEATURES.items() if feature.executable} == set()
+def test_a_rule_feature_is_executable_only_once_its_engine_pr_has_landed():
+    assert {f for f, feature in features.FEATURES.items() if feature.executable} == {
+        "outcome_shift_le", "check_control_role"}                                  # PR-C1
     assert all(feature.owner for feature in features.FEATURES.values())
     assert features.FEATURES["standards_background"].permanent_until == "Phase 4"
 

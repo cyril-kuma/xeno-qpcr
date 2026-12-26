@@ -100,3 +100,21 @@ Known follow-ups:
 - The detection family's `neutral_plan.json` still takes its control roles, layout counts and control expectations from
   `core/neutral_plan.json`, not from the assay design. A `--plan` override that renames a detection design's roles or
   sample-name patterns therefore yields a neutral plan that does not describe its own workbooks.
+
+### Verdict framework - the no-RT control is `control:no_rt`; the oracle reads omitted wells and `shift_le`
+
+`syn-rtq-rel` only: `expected/verdicts.csv`, `expected/gate_decisions.csv` and `expected/calls.csv` (`withheld_by`)
+change, and so do its `variant.json`, `plan.json` and `neutral_plan.json`. No plate workbook or ground truth changes.
+
+- The check of the custom role is now named as the engine names it, `control:no_rt` (rule contract 7), instead of the
+  design's placeholder `no_rt_clean`; the neutral plan requires it, so the engine evaluates it. Statuses, reason codes,
+  evidence wells and closed pairs are unchanged.
+
+Oracle rules added, none of which changes a committed output of any variant:
+
+- A well the export marks omitted is `excluded`: no rule reads it. A control whose wells are all omitted is
+  `not_evaluable`, and so are the standards checks of a series omitted in full. A sample whose wells for a target are
+  all omitted gets no call row; what calling reports for it is for PR-E to decide.
+- A failing `standards_complete` lists the silent wells of the short levels as evidence, and reads an optional
+  `min_replicates_amplified` (1 when a descriptor states none).
+- An internal-control expectation may be `shift_le` (`reference_role`, `max_shift_cq`), rule contract 4.

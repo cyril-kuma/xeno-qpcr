@@ -123,6 +123,7 @@
   ],
   "required_checks": [
     "ntc_clean",
+    "control:no_rt",
     "positive_control"
   ],
   "rules": {

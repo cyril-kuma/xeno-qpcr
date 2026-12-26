@@ -2,9 +2,10 @@
 
 This addendum settles the vocabulary and the configuration rules that the Phase 2 QC, gate, calling and
 quantification code share. It is the written specification of the oracle (`fixtures/synthetic/oracle.py`) and of the
-engine for these rules. **No rule here is executable yet**: each is accepted by the schemas, refused by
-`qpkg validate` (exit 5, naming the feature) and enabled by the engine PR named in the registry
-(`src/qpkg/model/features.py`). The pipeline names of section 10 are the exception: they are selectable now and
+engine for these rules. Each rule is accepted by the schemas and, until the engine PR named in the registry
+(`src/qpkg/model/features.py`) flips its feature, refused by `qpkg validate` (exit 5, naming the feature).
+Executable now: sections 4 (`shift_le`) and 7 (`control:<role>`). The verdict side of section 3 is implemented, but
+`group_by` stays refused until the gate applies it. The pipeline names of section 10 are the exception: they are selectable now and
 executed only from the owner PRs. Every number in an example is illustrative; the engine holds no acceptance default,
 and values live in profiles, fixtures and example configurations only.
 
@@ -87,6 +88,14 @@ named by the failing control well. The verdict withholds the calls, for the verd
 value of `A` is *g*, on every plate of the run**; samples with another value are unaffected. The verdict records
 `scope.group = {attribute: A, value: g}`. If the failing control well's sample has no value for `A`, the verdict is
 `not_evaluable` (never a silent pass) and follows `gate.not_evaluable_as`.
+
+**The verdict table the gate reads.** `withholds` records the scopes as declared, not resolved pairs: each entry is
+`{"scope": "this_target" | "dependents" | "plate"}` or `{"group_by": <attribute>}`, and the gate resolves them. A
+withholding verdict that names no scope records `this_target` (design 4.5). A verdict that must withhold by group but
+has no group to name (no wells, a sample without the value, a level omitted in full) is `not_evaluable` and records
+`this_target` beside `group_by`. A check that fails in several groups writes one row per group, so
+(plate, target, check) is not unique; `verdict_id` is. `plate_id` and `target_id` repeat the scope as flat columns,
+`*` standing for every plate or target.
 
 **Worked example.** `samples.csv` has a column `batch`: S_001-S_005 are in batch E1 and S_006-S_010 in batch E2. The
 extraction blank `ExB_E1` is a member of E1 and amplifies at Cq 36 for target A, so `extraction_blank_clean` fails
