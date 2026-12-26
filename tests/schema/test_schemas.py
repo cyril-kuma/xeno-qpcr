@@ -13,7 +13,7 @@ from qpkg.model.schema_defs import SCHEMA_NAMES, build_schema
 EXPECTED = {"experiment", "plate", "instrument", "assay", "well", "observation", "expectation", "sample", "verdict",
             "gate_decision", "override", "call", "manifest", "rules", "layout", "plan", "assignment", "ingest_audit",
             "plate_map_validation", "specimen_reconciliation", "specimen_result", "plan_compile_report",
-            "ipc_flag"}
+            "ipc_flag", "composition"}
 
 
 def _committed(name: str) -> dict:

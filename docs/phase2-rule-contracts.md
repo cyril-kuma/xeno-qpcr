@@ -4,10 +4,11 @@ This addendum settles the vocabulary and the configuration rules that the Phase 
 quantification code share. It is the written specification of the oracle (`fixtures/synthetic/oracle.py`) and of the
 engine for these rules. Each rule is accepted by the schemas and, until the engine PR named in the registry
 (`src/qpkg/model/features.py`) flips its feature, refused by `qpkg validate` (exit 5, naming the feature).
-Executable now: sections 4 (`shift_le`) and 7 (`control:<role>`). The verdict side of section 3 is implemented, but
-`group_by` stays refused until the gate applies it. The pipeline names of section 10 are the exception: they are selectable now and
-executed only from the owner PRs. Every number in an example is illustrative; the engine holds no acceptance default,
-and values live in profiles, fixtures and example configurations only.
+Executable now: sections 4 (`shift_le`), 7 (`control:<role>`) and 12 (specificity). The verdict side
+of section 3 is implemented, but `group_by` stays refused until the gate applies it. The pipeline names of section 10
+are the exception: they are selectable now and executed only from the owner PRs.
+Every number in an example is illustrative; the engine holds no acceptance default, and values live in profiles,
+fixtures and example configurations only.
 
 Conventions used by every rule:
 
@@ -235,3 +236,35 @@ that is not listed does not run.
   is validated against; `control:<role>` ids are accepted for declared custom roles.
 - **Pipeline registry**: `register_pipeline(name, fn, params_schema=...)` binds a function and the schema of the
   parameters it reads.
+
+## 12 Check `specificity` with a declared composition
+
+**Configuration.** `rules.checks.specificity` gives the consequence, and
+`rules.qc.specificity.required_evidence: {host_negative_wells, own_positive_wells}` (both at least 1) the evidence;
+the second is required when an experiment with a `validation` plate configures the check. The composition is
+`composition.csv` beside `experiment.yaml`: `plate_id, well, target_id, sample_id, expected, material`, where
+`expected` says whether the probe set of `target_id` must (`present`) or must not (`absent`) detect the sample, and
+`material` (optional) is `host_negative`, `target_positive` or `other`. Only plates of class `validation` are
+declared; a plate with any row declares every analyte sample well.
+
+**Semantics.** `qpkg qc` runs the check whenever `rules.checks.specificity` is configured. One verdict per `validation` plate (scope `plate`, target `*`), run by `qpkg qc`. A well is *detected* when amplified at or below
+`qc.control_amplification_cq_max` (absent: the target's effective cut-off). `inconclusive` and `excluded` wells are no
+evidence. Each analyte target needs `own_positive_wells` detected wells declared `present` and `host_negative_wells`
+read wells declared `absent` of material `host_negative`. A detected well declared `absent` is an off-target relation
+*source -> target*, one for each target its sample is declared to hold on that plate, or `host` when it holds none.
+
+- Any relation: `fail`, `cross_reactive`, whether or not the other evidence is complete.
+- No relation and short evidence, or no composition: `not_evaluable`, `insufficient_evidence`; never a pass.
+- Otherwise `pass`.
+
+A required check with no `validation` plate is `not_evaluable` on every plate. A `host_negative` well counts as host evidence only when its sample holds no target on that plate; the engine is stricter than the oracle here, which counts every `host_negative` well. A non-pass verdict
+`withholds` the declared scopes (`this_target` when the check names none); `excluded_wells` lists the omitted wells it
+declared.
+
+A shared-oligo group is named as `declared_relation` and suppresses nothing. A `withhold` whose only scope is
+`dependents` is recorded as `review` while no calling rule that relies on specificity (`codetection_exclusion`) is
+enabled (design 4.5).
+
+**Worked example.** S1 is declared to hold A, H to hold host material only; the cap is 40. B reads S1 at 33.5 and
+nothing else off-target: `fail`, A -> B. With that well not amplified and A's well on H excluded:
+`not_evaluable`, `host_negative=0<1`.

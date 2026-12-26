@@ -236,27 +236,37 @@ def _specificity(df, plate, desc, rules, comp, verdicts):
                                  "missing=composition"))
         return
     c = comp[comp.plate_id == plate]
-    host_wells = c[c.material == "host_negative"].well.nunique()
-    own_pos = {t: c[(c.target_id == t) & (c.expected == "present")].well.nunique() for t in targets}
-    short = [f"{t}:own_positive={own_pos[t]}<{rules['min_own_positive_wells']}" for t in targets
-             if own_pos[t] < rules["min_own_positive_wells"]]
-    if host_wells < rules["min_host_negative_wells"]:
-        short.append(f"host_negative={host_wells}<{rules['min_host_negative_wells']}")
-    if short:
+    cap = _control_cap(rules)
+    holds: dict[str, set[str]] = {}
+    for row in c[c.expected == "present"].itertuples():
+        holds.setdefault(row.sample_id, set()).add(row.target_id)
+    positives: dict[str, set[str]] = {t: set() for t in targets}
+    negatives: dict[str, set[str]] = {t: set() for t in targets}
+    relations: dict[tuple[str, str], list[str]] = {}
+    for _, row in c.iterrows():
+        obs = df[(df.well == row.well) & (df.target == row.target_id) & (df.role == desc["design"]["sample"]["role"])]
+        obs = obs[~obs.state.isin(["inconclusive", "excluded"])]      # a well that was not read is no evidence
+        if obs.empty:
+            continue
+        detected = bool(((obs.state == "amplified") & (obs.cq <= cap)).any())
+        if row.expected == "present":
+            if detected:
+                positives[row.target_id].add(row.well)
+            continue
+        if row.material == "host_negative":
+            negatives[row.target_id].add(row.well)
+        if detected:
+            for src in sorted(holds.get(row.sample_id, {"host"})):
+                relations.setdefault((src, row.target_id), []).append(row.well)
+    short = [f"{t}:own_positive={len(positives[t])}<{rules['min_own_positive_wells']}" for t in targets
+             if len(positives[t]) < rules["min_own_positive_wells"]]
+    fewest = min(len(negatives[t]) for t in targets)
+    if fewest < rules["min_host_negative_wells"]:
+        short.append(f"host_negative={fewest}<{rules['min_host_negative_wells']}")
+    if short and not relations:                        # an observed off-target detection fails regardless
         verdicts.append(_verdict(plate, "*", "specificity", "not_evaluable", "review", "insufficient_evidence", (),
                                  ";".join(short)))
         return
-    relations: dict[tuple[str, str], list[str]] = {}
-    present_by_sample: dict[str, set[str]] = {}
-    for row in c[c.expected == "present"].itertuples():
-        present_by_sample.setdefault(row.sample_id, set()).add(row.target_id)
-    for _, row in c[c.expected == "absent"].iterrows():
-        obs = df[(df.well == row.well) & (df.target == row.target_id) & (df.role == desc["design"]["sample"]["role"])]
-        if obs.empty or not ((obs.state == "amplified") & (obs.cq <= _control_cap(rules))).any():
-            continue
-        sources = sorted(present_by_sample.get(row.sample_id, {"host"}))
-        for src in sources:
-            relations.setdefault((src, row.target_id), []).append(row.well)
     rel_txt = ";".join(f"{a}>{b}@{'|'.join(sorted(set(w), key=_well_key))}" for (a, b), w in sorted(relations.items()))
     wells = sorted({w for ws in relations.values() for w in ws}, key=_well_key)
     groups = sorted({t["shared_oligo_group"] for t in desc["targets"] if t.get("shared_oligo_group")})
