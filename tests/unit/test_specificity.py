@@ -10,8 +10,8 @@ from __future__ import annotations
 import copy
 import json
 import re
-from pathlib import Path
 from decimal import Decimal
+from pathlib import Path
 
 import pandas as pd
 import pytest
