@@ -203,9 +203,10 @@ def evaluate_specificity(validated: Any, rules: Any, exp: Experiment) -> list[di
         found = _plate_verdict(exp, rules, plate.plate_id, frame, design)
         closed = sorted({t for _, t in design} if "plate" in scopes else
                         {t.target_id for t in exp.targets if t.target_role == "analyte"}) if scopes else []
+        scope = {"level": "plate_target", "plate_id": plate.plate_id, "target_id": ALL_TARGETS}
         verdict = {
-            "verdict_id": verdict_id("plate_target", plate.plate_id, ALL_TARGETS, CHECK_ID, rules_hash),
-            "scope": {"level": "plate_target", "plate_id": plate.plate_id, "target_id": ALL_TARGETS},
+            "verdict_id": verdict_id(scope, CHECK_ID, rules_hash),
+            "scope": scope,
             "check_id": CHECK_ID,
             "on_fail": on_fail,
             "withholds": [] if found["status"] == "pass" else
