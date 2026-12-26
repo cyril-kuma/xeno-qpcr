@@ -206,6 +206,21 @@
       "source": "plan"
     },
     {
+      "key": "curve_confidence_level",
+      "value": 0.95,
+      "source": "profile"
+    },
+    {
+      "key": "vendor_crosscheck_tolerance",
+      "value": {
+        "slope": 0.005,
+        "intercept": 0.05,
+        "r2": 0.001,
+        "efficiency_pct": 0.1
+      },
+      "source": "profile"
+    },
+    {
       "key": "standards_complete",
       "value": {
         "min_replicates_amplified": 1,
@@ -434,6 +449,6 @@
   ],
   "profile": {
     "name": "starter",
-    "sha256": "15c313c0c54b85f2d04166b5a27b65d27d2fe0664f826755397f34f46ac090f9"
+    "sha256": "6e74ca554dc372879b19c097d3f444aa87b921681d730f16374edd3876c48e83"
   }
 }

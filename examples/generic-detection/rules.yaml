@@ -59,6 +59,12 @@ qc:
     - 90
     - 110
     min_levels: 5
+    confidence_level: 0.95
+  vendor_crosscheck:
+    slope: 0.005
+    intercept: 0.05
+    r2: 0.001
+    efficiency_pct: 0.1
   standards_complete:
     min_replicates_amplified: 1
     routine_levels_required: all

@@ -20,7 +20,7 @@ a second (gene-expression) fixture kind, the per-plate verdict table (`qpkg qc`)
 | `qpkg validate`: schema and cross-field validation of a config set, every violation listed | `call`, `run` (Phase 2) |
 | `qpkg plan compile`: neutral plan (`neutral-0.1` / `0.2`) to a config set, defaults reported | `report`, `export`, `import`, `compare-legacy`, `miqe` (Phase 3) |
 | `qpkg ingest`: QuantStudio xlsx to validated observations, wells, audit, reconciliation, plates table and `run_manifest.json` | plugin discovery, `generic_csv` |
-| `qpkg qc EXP --in DIR`: `verdicts.csv` and `ipc_flags.csv` of an ingested run; `qpkg gate` then decides what is withheld | curve fit, dispersion, vendor cross-check: a required one is `not_evaluable` |
+| `qpkg qc EXP --in DIR`: `verdicts.csv`, `ipc_flags.csv` and `curve_fits.csv` of an ingested run; `qpkg gate` then decides what is withheld | a required check with no data is `not_evaluable` |
 | `qpkg schema emit` / `check`; `qpkg fixture generate` / `verify` | |
 | `qpkg gate` and `qpkg override add`: gate decisions, re-run list and hash-bound overrides, from a folder's `observations.csv` and `verdicts.csv` | |
 | `examples/`: a neutral two-target config set and one worked study example | |
