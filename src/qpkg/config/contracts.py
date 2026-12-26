@@ -147,6 +147,8 @@ def shift_rows(exp: Experiment) -> list[str]:
             out.append(f"{where}: shift reference_role {ref!r} is not declared in rules.control_roles")
         elif ref == row["role"]:
             out.append(f"{where}: shift reference_role must differ from the row's own role")
+        elif ref == "sample":
+            out.append(f"{where}: shift reference_role sample is not a control role")
         else:
             out += [f"{where}: shift reference_role {ref!r} has no wells for target {t.target_id} on layout {lid}"
                     for lid, pairs in layouts.items() for t in exp.targets

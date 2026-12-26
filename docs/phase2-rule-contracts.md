@@ -95,7 +95,7 @@ withheld and those of S_006-S_010 stay callable (subject to their own verdicts).
 ## 4 Expectation outcome `shift_le` (probe P03)
 
 **Configuration.** An expectation row with `outcome: shift_le` carries `shift: {reference_role, max_shift_cq}`. The
-reference role is a declared control role, other than the row's own, with wells for the same target on every layout
+reference role is a declared control role (not `sample`), other than the row's own, with wells for the same target on every layout
 of the run that has wells of the row's role for a target the row applies to;
 `max_shift_cq` is at least 0.
 

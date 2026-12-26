@@ -339,7 +339,8 @@ def test_shift_reference_role_is_a_declared_other_role_with_wells(config, capsys
             outcome="shift_le", shift={"reference_role": role, "max_shift_cq": 1.0}, window=None)
             or row(d, "positive").pop("window"))
 
-    for role, message in (("nope", "not declared in rules.control_roles"), ("positive", "must differ")):
+    for role, message in (("nope", "not declared in rules.control_roles"), ("positive", "must differ"),
+                          ("sample", "is not a control role")):
         shift(role)(config)
         assert run(["validate", str(config / "experiment.yaml")]) == 5
         assert message in capsys.readouterr().err
