@@ -29,6 +29,10 @@ package (working name `qpkg`); no legacy code changed.
   `ingest_audit.csv`; the plates table (run date, operator, extra columns) is written as `plates.csv`; `primary` is
   unique per (sample, target), internal controls aside; a rotor of up to 100 positions declares as 1 x N; ingest says
   "QC not performed (Phase 2 not run)" in its output and manifest.
+- `qpkg qc EXP --in DIR` (Phase 2, PR-C1): per-plate verdicts for every plate x target pair (`verdicts.csv`) and
+  internal-control flags (`ipc_flags.csv`) of an ingested run, including `control:<role>` checks and the `shift_le`
+  rule; `outcome_shift_le` and `check_control_role` are now executable. Nothing is withheld until the gate lands. See
+  `docs/phase2-rule-contracts.md`.
 
 ## 1.1.0
 
