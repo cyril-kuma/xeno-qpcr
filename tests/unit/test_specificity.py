@@ -171,7 +171,7 @@ def test_qpkg_qc_runs_the_configured_check_from_the_shipped_profile(tmp_path):
 
 
 def test_qpkg_qc_gives_no_evidence_a_verdict_from_the_shipped_profile(tmp_path):
-    """T-S02: no composition is a not_evaluable row, never an absent one and never a pass."""
+    """T-S02: a composition without host-negative or own-positive wells is a not_evaluable row, never an absent one and never a pass."""
     row = qc_row("syn-s02", tmp_path)
     assert (row["status"], row["reason_code"]) == ("not_evaluable", "insufficient_evidence")
 
@@ -233,7 +233,8 @@ def test_f08_one_bleed_is_named_at_layer_level(tmp_path):
 def test_s02_names_both_kinds_of_missing_evidence(tmp_path):
     (v,) = package_verdicts("syn-s02", tmp_path)
     assert v["status"] == "not_evaluable" and v["reason_code"] == "insufficient_evidence"
-    assert "host_negative" in str(v["observed"]) and "own_positive" in str(v["observed"])
+    assert v["observed"]["missing"] == ["Pf:own_positive=0<1", "Pm:own_positive=0<1", "Po:own_positive=0<1",
+                                        "host_negative=0<1"]
 
 
 # The plan's 7.4 mutation: perturbed profile values change the outputs, and package and oracle still agree.
