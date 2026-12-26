@@ -32,7 +32,7 @@
       {"op": "yaml", "file": "rules.yaml", "path": "qc.required_checks", "value": ["ntc_clean", "extraction_blank_clean", "positive_control"]}],
      "expect": [
       {"stage": "ingest", "owner": "PR-B", "pending": false, "expect": {"exit": 0, "stderr": ["QC not performed (Phase 2 not run)"]}},
-      {"stage": "verdicts", "owner": "PR-C1", "pending": true, "expect": {"rows": [{"check_id": "ntc_clean", "plate_id": "D03", "target_id": "T1", "status": "fail"}], "only_failing": ["ntc_clean"]}},
+      {"stage": "verdicts", "owner": "PR-C1", "pending": false, "expect": {"rows": [{"check_id": "ntc_clean", "plate_id": "D03", "target_id": "T1", "status": "fail"}], "only_failing": ["ntc_clean"]}},
       {"stage": "gate", "owner": "PR-C1 + PR-D", "pending": true, "expect": {"closed": [{"plate_id": "D03", "target_id": "T1", "failing_checks": ["ntc_clean"]}]}}]
     },
     {"id": "Q03", "title": "every well of plate D02 is 3 Cq late",
@@ -169,7 +169,7 @@
       {"op": "yaml", "file": "rules.yaml", "path": "qc.required_checks", "value": ["ntc_clean"]}],
      "expect": [
       {"stage": "ingest", "owner": "Phase 1", "pending": false, "expect": {"exit": 0}},
-      {"stage": "verdicts", "owner": "PR-C1", "pending": true, "expect": {"rows": [{"check_id": "ntc_clean", "plate_id": "D03", "target_id": "T1", "status": "fail"}, {"check_id": "ntc_clean", "plate_id": "D04", "target_id": "T2", "status": "not_evaluable"}], "covered": ["ntc_clean"]}},
+      {"stage": "verdicts", "owner": "PR-C1", "pending": false, "expect": {"rows": [{"check_id": "ntc_clean", "plate_id": "D03", "target_id": "T1", "status": "fail"}, {"check_id": "ntc_clean", "plate_id": "D04", "target_id": "T2", "status": "not_evaluable"}], "covered": ["ntc_clean"]}},
       {"stage": "gate", "owner": "PR-C1 + PR-D", "pending": true, "expect": {"closed": [{"plate_id": "D03", "target_id": "T1", "failing_checks": ["ntc_clean"]}, {"plate_id": "D04", "target_id": "T2", "failing_checks": ["ntc_clean"]}]}}]
     }
   ]

@@ -125,7 +125,7 @@ def test_the_oracle_agrees_on_the_control_verdicts(tool, faults, base, built_sce
     for row in scenario["expect"]:
         expect = row["expect"]
         if row["stage"] == "verdicts":
-            wanted |= {(r["check_id"], r["plate_id"], r["target_id"]) for r in expect.get("rows", []) if r["status"] == "fail"}
+            wanted |= {(r["check_id"], r["plate_id"], r["target_id"]) for r in expect.get("rows", []) if r["status"] != "pass"}
     assert found == wanted
 
 
