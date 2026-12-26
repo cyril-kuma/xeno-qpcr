@@ -2,8 +2,8 @@
 
 ## Unreleased
 
-The replacement package `qpkg` (working name) up to the Phase 2 rule contracts, and
-documentation corrections; no legacy code changed. QC verdicts, gate, calling and
+The replacement package `qpkg` (working name) up to the Phase 2 verdict table, and
+documentation corrections; no legacy code changed. The gate, calling and
 quantification are not implemented.
 
 - README: banner stating that QC is reported, not enforced and that results

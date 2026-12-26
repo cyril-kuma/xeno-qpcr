@@ -24,8 +24,9 @@ a second (gene-expression) fixture kind, and the per-plate verdict table (`qpkg 
 | `qpkg schema emit` / `check`; `qpkg fixture generate` / `verify` | |
 | `examples/`: a neutral two-target config set and one worked study example | |
 
-The Phase 2 rule vocabulary is specified in [phase2-rule-contracts.md](phase2-rule-contracts.md); `validate` refuses those extensions; the base
-Phase 2 rules are accepted but not run yet. Both `experiment.yaml` and a neutral plan must name their `analysis.pipelines` (section 10 there).
+The Phase 2 rule vocabulary is specified in [phase2-rule-contracts.md](phase2-rule-contracts.md); `validate` refuses the extensions that
+are not executable yet. `qpkg qc` evaluates the control and standards-completeness rules; curve, dispersion,
+specificity, gate and calling rules are accepted but not run. Both `experiment.yaml` and a neutral plan must name their `analysis.pipelines` (section 10 there).
 
 In `tests/regression`, converted tests carry `@converted`; the rest are strict xfails naming their phase.
 

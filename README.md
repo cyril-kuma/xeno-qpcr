@@ -13,14 +13,16 @@ the licence, repository home and persistent identifier of the package are still 
 ## Status
 
 **`qpkg` cannot yet tell you whether a sample is positive.** It validates a configuration, reads and checks plate
-exports, and writes per-plate QC verdicts (`qpkg qc`). The gate, calling and quantification are still being built (Phase 2).
+exports, and writes per-plate QC verdicts (`qpkg qc`). Nothing is withheld or called yet: the gate, calling and
+quantification are still being built (Phase 2), as are the curve-fit, replicate-dispersion and specificity checks.
 
 | Works now | Not yet |
 |---|---|
 | `qpkg validate`: schema and cross-file checks of a configuration set | `gate`, `call`, `run`, `override` (Phase 2) |
 | `qpkg plan compile`: one neutral plan to a configuration set | `report`, `export`, `import`, `compare-legacy`, `miqe` (Phase 3) |
 | `qpkg ingest`: QuantStudio xlsx to observations, wells, audit, reconciliation and run manifest | RDML, RDES and generic CSV input |
-| `qpkg schema emit` / `check`, `qpkg fixture generate` / `verify` | running any QC or calling rule; [rule-contract extensions](docs/methods.md#configuration-s0-implemented) are refused |
+| `qpkg qc`: control and standards-completeness verdicts, internal-control flags | curve fit, replicate dispersion, specificity and vendor cross-check (a required one is `not_evaluable`) |
+| `qpkg schema emit` / `check`, `qpkg fixture generate` / `verify` | [some rule-contract extensions](docs/methods.md#configuration-s0-implemented), which `validate` refuses |
 
 An `ingest` that exits 0 means the files were read and match the design, **not** that the data passed QC.
 
@@ -45,7 +47,11 @@ qpkg validate examples/generic-detection/experiment.yaml
 qpkg fixture generate --variant syn-generic --out /tmp/qpkg-fixture
 echo "data_root: /tmp/qpkg-fixture/syn-generic/plates" > examples/generic-detection/config.local.yaml
 qpkg ingest examples/generic-detection/experiment.yaml --out /tmp/qpkg-ingest
+qpkg qc examples/generic-detection/experiment.yaml --in /tmp/qpkg-ingest
 ```
+
+`qc` writes `verdicts.csv` and `ipc_flags.csv` beside the ingest outputs. Read the verdicts: exit 0 means they were
+written, not that every check passed.
 
 For your own assay, start from an example's `neutral_plan.json` and compile it with
 `qpkg plan compile PLAN --out DIR`. The starter profile's acceptance values are examples; confirm each one.
