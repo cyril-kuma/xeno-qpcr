@@ -125,7 +125,7 @@ def evaluate_specificity(ctx: Context, check_id: str, plate_id: str) -> list[Fin
     positives: dict[str, set[str]] = {t: set() for t in analytes}
     negatives: dict[str, set[str]] = {t: set() for t in analytes}
     relations: dict[tuple[str, str], dict[str, float]] = {}
-    missed, unread, omitted, tested = [], [], [], 0
+    missed, unread, omitted = [], [], []
     for row in rows:
         well, target = row["well"], row["target_id"]
         if design.get((well, target)) != ("sample", row["sample_id"]):
@@ -143,7 +143,6 @@ def evaluate_specificity(ctx: Context, check_id: str, plate_id: str) -> list[Fin
             else:
                 missed.append(f"{well}:{target}")
             continue
-        tested += 1
         if row.get("material") == "host_negative" and row["sample_id"] not in holds:
             negatives[target].add(well)
         if detected:
