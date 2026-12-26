@@ -139,8 +139,9 @@ positive-control wells on at least three plates.
 mean Cq of those wells. For each plate *p*, take the other plates' *m* values: their mean *mu* and sample standard
 deviation *s* (n - 1). Plate *p* is flagged when **|m_p - mu| > k * s**. At least three plates are needed (two other
 plates give a standard deviation); fewer gives `not_evaluable`. The verdict fails when any plate is flagged, lists
-the flagged plates in `observed`, and withholds the plate x target pairs of the flagged plates. Leaving the plate
-under test out of its own reference is what lets a single drifting plate be seen.
+the flagged plates in `observed`. The configured consequence (`on_fail` and `withholds` of
+`checks.positive_control_trend`) governs; for this run-scope check `this_target` means the plate x target pairs of
+the flagged plates. Leaving the plate under test out of its own reference is what lets a single drifting plate be seen.
 
 **Worked example (k = 3).** Plate means 30.2 (G01), 30.1 (G02), 30.3 (G03), 32.4 (G04). G04 against the others
 (mu = 30.2, s = 0.1): the difference is 2.2, above 0.3, so G04 is flagged. G01 against the others
