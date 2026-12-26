@@ -1,5 +1,5 @@
 {
-  "plan_sha256": "7ca0b4e389547c04b4e105e9ddf7a480840109983319174b1b80d1b3090cc0c9",
+  "plan_sha256": "19525e71298a143fb16b0b999203381056c3f313ed2b2169e4fa948be944359b",
   "plan_version": "neutral-0.2",
   "values": [
     {
@@ -38,6 +38,18 @@
         "statement": "abdominal infection prevalence",
         "excludes": [
           "sporozoite rate"
+        ]
+      },
+      "source": "plan"
+    },
+    {
+      "key": "analysis",
+      "value": {
+        "pipelines": [
+          {
+            "name": "detection_calls",
+            "params": {}
+          }
         ]
       },
       "source": "plan"

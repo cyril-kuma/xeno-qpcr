@@ -342,6 +342,27 @@ MUTATIONS = {
     "samples_schema": (lambda r: (r / "samples.schema.yaml").write_text("required: [site]\n"), "'site' is missing"),
     "expected_controls": (lambda r: _edit_yaml(_layout(r), lambda d: d.update(expected_controls={"ntc": {"A": 9}})),
                           "expected_controls says 9"),
+    "pipelines": (lambda r: _edit_yaml(r / "experiment.yaml", lambda d: d["analysis"]["pipelines"].append(
+                  {"name": "made_up", "params": {}})), "unknown pipeline 'made_up'"),
+    "replicate_table": (_rules(lambda d: d["calling"].update(replicate_policy={"table": [
+                        {"n_amplified": 1, "call": "positive"}]})), "last clause must state no condition"),
+    "group_withholds": (_rules(lambda d: d["checks"]["ntc_clean"].update(withholds=[{"group_by": "batch"}])),
+                        "is not a sample attribute"),
+    "shift_rows": (_rules(lambda d: d["expectations"][0].update(
+                   outcome="shift_le", shift={"reference_role": "nope", "max_shift_cq": 1.5})),
+                   "is not declared in rules.control_roles"),
+    "per_target_limits": (lambda r: _edit_yaml(_assay(r), lambda d: d["targets"][0].update(
+                          thresholds={"provenance": "test", "curve_fit": {"slope_range": [-3.1, -3.58]}})),
+                          "must run from low to high"),
+    "positive_control_trend": (_rules(lambda d: d["qc"].update(positive_control_trend={"k_sd": 2})),
+                               "is not a required check"),
+    "standards_units": (lambda r: _edit_yaml(_assay(r), lambda d: d["targets"][0]["standards"].update(
+                        quantity_unit="u", unit_conversion={"to_unit": "u", "factor": 2})),
+                        "to_unit equals quantity_unit"),
+    "control_checks": (_rules(lambda d: d["checks"].update({"control:ghost": {"on_fail": "review", "withholds": []}})),
+                       "names role 'ghost'"),
+    "non_executable_features": (lambda r: _edit_yaml(_assay(r), lambda d: d["targets"][0]["standards"].update(
+                                background=0.5)), "not supported until Phase 4"),
     "required_checks_coverable": (_wells(lambda w: w.__setitem__(slice(None), [e for e in w if e["role"] != "ntc"])),
                                   "required check ntc_clean has no ntc wells"),
 }

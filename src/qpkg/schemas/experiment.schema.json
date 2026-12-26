@@ -10,7 +10,8 @@
     "assays",
     "layouts",
     "plates",
-    "rules"
+    "rules",
+    "analysis"
   ],
   "additionalProperties": false,
   "properties": {
@@ -102,6 +103,36 @@
             "integer",
             "null"
           ]
+        }
+      }
+    },
+    "analysis": {
+      "type": "object",
+      "required": [
+        "pipelines"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "pipelines": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": [
+              "name",
+              "params"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "name": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9_]*$"
+              },
+              "params": {
+                "type": "object"
+              }
+            }
+          }
         }
       }
     }

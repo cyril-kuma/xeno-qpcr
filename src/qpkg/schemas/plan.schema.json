@@ -299,6 +299,36 @@
     "claim": {
       "type": "object"
     },
+    "analysis": {
+      "type": "object",
+      "required": [
+        "pipelines"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "pipelines": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": [
+              "name",
+              "params"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "name": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9_]*$"
+              },
+              "params": {
+                "type": "object"
+              }
+            }
+          }
+        }
+      }
+    },
     "replicate_policy": {
       "type": "object"
     },
@@ -308,8 +338,7 @@
     "positive_window": {
       "type": "object",
       "required": [
-        "center",
-        "half_width_cq"
+        "center"
       ],
       "additionalProperties": false,
       "properties": {
@@ -317,13 +346,52 @@
           "enum": [
             "plate_median",
             "run_median",
-            "reference_series"
+            "reference_series",
+            "run_mean_sd"
           ]
         },
         "half_width_cq": {
           "type": "number"
+        },
+        "k_sd": {
+          "type": "number",
+          "exclusiveMinimum": 0
         }
-      }
+      },
+      "allOf": [
+        {
+          "if": {
+            "required": [
+              "center"
+            ],
+            "properties": {
+              "center": {
+                "const": "run_mean_sd"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "k_sd"
+            ],
+            "not": {
+              "required": [
+                "half_width_cq"
+              ]
+            }
+          },
+          "else": {
+            "required": [
+              "half_width_cq"
+            ],
+            "not": {
+              "required": [
+                "k_sd"
+              ]
+            }
+          }
+        }
+      ]
     },
     "curve_min_levels": {
       "type": "integer"
@@ -368,10 +436,27 @@
           "withholds": {
             "type": "array",
             "items": {
-              "enum": [
-                "this_target",
-                "dependents",
-                "plate"
+              "oneOf": [
+                {
+                  "enum": [
+                    "this_target",
+                    "dependents",
+                    "plate"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "required": [
+                    "group_by"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "group_by": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  }
+                }
               ]
             }
           }

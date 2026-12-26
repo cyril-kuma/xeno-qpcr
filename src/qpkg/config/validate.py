@@ -9,8 +9,9 @@ from collections.abc import Callable
 from ..model.coverage import CHECK_NEEDS, coverage
 from ..model.errors import ConfigError
 from ..model.ids import RULES, normalise
-from ..model.states import CHECK_IDS
+from ..model.registry import is_known_check
 from ..model.types import Experiment
+from . import contracts
 
 
 def _wells(exp: Experiment):
@@ -134,7 +135,7 @@ def ipc(exp: Experiment) -> list[str]:
 
 def registered_checks(exp: Experiment) -> list[str]:
     used = [*exp.rules["qc"]["required_checks"], *exp.rules["checks"]]
-    out = [f"rules: unknown check {c}" for c in sorted(set(used) - set(CHECK_IDS))]
+    out = [f"rules: unknown check {c}" for c in sorted(c for c in set(used) if not is_known_check(c))]
     out += [f"rules.checks: required check {c} has no consequence"
             for c in exp.rules["qc"]["required_checks"] if c not in exp.rules["checks"]]
     return out
@@ -242,6 +243,10 @@ VALIDATORS: tuple[Callable[[Experiment], list[str]], ...] = (
     unique_ids, targets_exist, plates_and_layouts, reporters, expectation_coverage, control_patterns_exclusive,
     thresholds, ipc, registered_checks, consequences_agree,
     required_checks_coverable, assignment, id_rule, overrides,
+    # the Phase 2 rule vocabulary (PR-A); the last one refuses every feature the engine cannot execute yet
+    contracts.pipelines, contracts.replicate_table, contracts.group_withholds, contracts.shift_rows,
+    contracts.per_target_limits, contracts.positive_control_trend, contracts.standards_units,
+    contracts.control_checks, contracts.non_executable_features,
 )
 
 

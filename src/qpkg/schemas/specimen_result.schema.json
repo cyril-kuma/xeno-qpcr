@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "qpkg.specimen_result/1",
+  "title": "qpkg.specimen_result/1",
+  "type": "object",
+  "required": [
+    "sample_id",
+    "result",
+    "target_calls",
+    "reasons"
+  ],
+  "properties": {
+    "sample_id": {
+      "type": "string"
+    },
+    "result": {
+      "enum": [
+        "detected",
+        "not_detected",
+        "indeterminate"
+      ]
+    },
+    "target_calls": {
+      "type": "object",
+      "additionalProperties": {
+        "enum": [
+          "positive",
+          "negative",
+          "indeterminate",
+          "invalid",
+          "withheld"
+        ]
+      }
+    },
+    "reasons": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.\\-]*$"
+    }
+  }
+}

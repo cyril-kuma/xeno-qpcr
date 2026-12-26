@@ -34,6 +34,7 @@
         "amplify",
         "amplify_le_max",
         "within_window",
+        "shift_le",
         "any"
       ]
     },
@@ -43,8 +44,7 @@
     "window": {
       "type": "object",
       "required": [
-        "center",
-        "half_width_cq"
+        "center"
       ],
       "additionalProperties": false,
       "properties": {
@@ -52,11 +52,67 @@
           "enum": [
             "plate_median",
             "run_median",
-            "reference_series"
+            "reference_series",
+            "run_mean_sd"
           ]
         },
         "half_width_cq": {
           "type": "number"
+        },
+        "k_sd": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "required": [
+              "center"
+            ],
+            "properties": {
+              "center": {
+                "const": "run_mean_sd"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "k_sd"
+            ],
+            "not": {
+              "required": [
+                "half_width_cq"
+              ]
+            }
+          },
+          "else": {
+            "required": [
+              "half_width_cq"
+            ],
+            "not": {
+              "required": [
+                "k_sd"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "shift": {
+      "type": "object",
+      "required": [
+        "reference_role",
+        "max_shift_cq"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "reference_role": {
+          "type": "string"
+        },
+        "max_shift_cq": {
+          "type": "number",
+          "minimum": 0
         }
       }
     },
@@ -84,10 +140,27 @@
     "withholds": {
       "type": "array",
       "items": {
-        "enum": [
-          "this_target",
-          "dependents",
-          "plate"
+        "oneOf": [
+          {
+            "enum": [
+              "this_target",
+              "dependents",
+              "plate"
+            ]
+          },
+          {
+            "type": "object",
+            "required": [
+              "group_by"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "group_by": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
         ]
       }
     },
@@ -139,6 +212,23 @@
     {
       "if": {
         "required": [
+          "outcome"
+        ],
+        "properties": {
+          "outcome": {
+            "const": "shift_le"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "shift"
+        ]
+      }
+    },
+    {
+      "if": {
+        "required": [
           "aggregation"
         ],
         "properties": {
@@ -151,6 +241,20 @@
         "required": [
           "min_fraction"
         ]
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "shift"
+        ]
+      },
+      "then": {
+        "properties": {
+          "outcome": {
+            "const": "shift_le"
+          }
+        }
       }
     }
   ]

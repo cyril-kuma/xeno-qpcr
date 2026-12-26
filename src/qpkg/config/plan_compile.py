@@ -462,6 +462,10 @@ def compile_plan(plan_path: Path, out_dir: Path, *, expand_layout: Callable,
 
     design = plan.get("design", {})
     claim = values.pick("claim")
+    analysis = values.pick("analysis")
+    if analysis is None:
+        raise ConfigError("plan: analysis is needed (state analysis.pipelines, or name a profile); "
+                          "the engine has no default analysis")
     experiment = {
         "schema": sid("experiment"),
         "experiment_id": values.default("experiment_id"),
@@ -474,6 +478,7 @@ def compile_plan(plan_path: Path, out_dir: Path, *, expand_layout: Callable,
         "rules": "rules.yaml",
         "design": {"assignment": "assignment.csv", "group_by": [], "join_key": "sample_id",
                    "seed": design.get("seed")},
+        "analysis": analysis,
     }
     required = _required_checks(values, expanded, {a["id"] for a in internal}, warnings)
     _unread_roles(values, expanded, required, warnings)

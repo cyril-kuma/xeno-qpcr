@@ -10,7 +10,16 @@ import copy
 from typing import Any
 
 from .._identity import SCHEMA_PREFIX
-from .states import CONSEQUENCES, RECONCILE_STATUSES, SPECIMEN_STATUSES
+from .states import (
+    CALL_STATES,
+    CHECK_SCOPES,
+    CONSEQUENCES,
+    RECONCILE_STATUSES,
+    REPLICATE_CALLS,
+    SPECIMEN_RESULTS,
+    SPECIMEN_STATUSES,
+    WITHHOLD_SCOPES,
+)
 
 DIALECT = "https://json-schema.org/draft/2020-12/schema"
 ID_PATTERN = r"^[A-Za-z0-9][A-Za-z0-9_.\-]*$"
@@ -28,6 +37,13 @@ _STR = {"type": "string"}
 _NUM = {"type": "number"}
 _INT = {"type": "integer"}
 _STRS = {"type": "array", "items": _STR}
+_POSITIVE_NUM = {"type": "number", "exclusiveMinimum": 0}
+# Plate x target pairs a failing verdict closes: a named scope, or every pair sharing one value of a sample attribute.
+_WITHHOLD = {"oneOf": [
+    {"enum": list(WITHHOLD_SCOPES)},
+    {"type": "object", "required": ["group_by"], "additionalProperties": False,
+     "properties": {"group_by": {"type": "string", "minLength": 1}}},
+]}
 
 
 def sid(name: str, major: int = 1) -> str:
@@ -52,9 +68,21 @@ def _schema(name: str, required: list[str], properties: dict[str, Any], *, addit
     return body
 
 
+def _analysis() -> dict[str, Any]:
+    """The analyses an experiment runs, by registered name; the engine has no default (`model.registry`)."""
+    pipeline = {
+        "type": "object",
+        "required": ["name", "params"],
+        "additionalProperties": False,
+        "properties": {"name": _NAME, "params": {"type": "object"}},
+    }
+    return {"type": "object", "required": ["pipelines"], "additionalProperties": False,
+            "properties": {"pipelines": {"type": "array", "minItems": 1, "items": pipeline}}}
+
+
 def _experiment() -> dict[str, Any]:
     return _schema("experiment",
-        ["schema", "experiment_id", "instrument_profile", "assays", "layouts", "plates", "rules"],
+        ["schema", "experiment_id", "instrument_profile", "assays", "layouts", "plates", "rules", "analysis"],
         {
             "schema": {"const": sid("experiment")},
             "experiment_id": _ID,
@@ -80,6 +108,7 @@ def _experiment() -> dict[str, Any]:
                 "properties": {"assignment": _STR, "group_by": _STRS, "join_key": _STR, "id_rule": _STR,
                                "seed": _NULLABLE_INT},
             },
+            "analysis": _analysis(),
         }, additional=False)
 
 
@@ -125,7 +154,17 @@ def _assay() -> dict[str, Any]:
             "routine_levels": {"type": "array", "items": _NUM},
             "replicates": {"type": "integer", "minimum": 1},
             "dilution_factor": _NUM,
+            "quantity_unit": {"type": "string", "minLength": 1},
+            "unit_conversion": {
+                "type": "object",
+                "required": ["to_unit", "factor"],
+                "additionalProperties": False,
+                "properties": {"to_unit": {"type": "string", "minLength": 1}, "factor": _POSITIVE_NUM},
+            },
+            "background": {"type": ["number", "object"]},
         },
+        "additionalProperties": False,
+        "dependentRequired": {"unit_conversion": ["quantity_unit"]},
     }
     target = {
         "type": "object",
@@ -146,6 +185,8 @@ def _assay() -> dict[str, Any]:
                     "positive_cq_max": _NUM,
                     "low_level_cq_min_exclusive": _NUM,
                     "provenance": _STR,
+                    "curve_fit": _curve_fit_limits(),
+                    "replicate_dispersion": _dispersion_limits(),
                 },
             },
             "oligos": _NULLABLE_OBJ,
@@ -201,29 +242,44 @@ def _expectation() -> dict[str, Any]:
         "role": _STR,
         "target_role": {"enum": ["analyte", "internal_control", "reference", "calibrator", "*"]},
         "target_id": _NULLABLE_STR,
-        "outcome": {"enum": ["undetermined", "amplify", "amplify_le_max", "within_window", "any"]},
+        "outcome": {"enum": ["undetermined", "amplify", "amplify_le_max", "within_window", "shift_le", "any"]},
         "max_cq": _NUM,
         "window": {
             "type": "object",
-            "required": ["center", "half_width_cq"],
+            "required": ["center"],
             "additionalProperties": False,
             "properties": {
-                "center": {"enum": ["plate_median", "run_median", "reference_series"]},
+                "center": {"enum": ["plate_median", "run_median", "reference_series", "run_mean_sd"]},
                 "half_width_cq": _NUM,
+                "k_sd": _POSITIVE_NUM,
             },
+            # a fixed-width window states its half width; run_mean_sd states a number of standard deviations
+            "allOf": [
+                {"if": {"required": ["center"], "properties": {"center": {"const": "run_mean_sd"}}},
+                 "then": {"required": ["k_sd"], "not": {"required": ["half_width_cq"]}},
+                 "else": {"required": ["half_width_cq"], "not": {"required": ["k_sd"]}}},
+            ],
+        },
+        "shift": {
+            "type": "object",
+            "required": ["reference_role", "max_shift_cq"],
+            "additionalProperties": False,
+            "properties": {"reference_role": _STR, "max_shift_cq": {"type": "number", "minimum": 0}},
         },
         "aggregation": {"enum": ["all_wells", "any_well", "min_fraction"], "default": "all_wells"},
         "min_fraction": _NUM,
         "verdict_code": _STR,
         "on_fail": {"enum": list(CONSEQUENCES)},
-        "withholds": {"type": "array", "items": {"enum": ["this_target", "dependents", "plate"]}},
+        "withholds": {"type": "array", "items": _WITHHOLD},
         "corrective_action": _STR,
     }, additional=False)
     body["allOf"] = [
         {"if": {"required": [key], "properties": {key: {"const": value}}}, "then": {"required": [parameter]}}
         for key, value, parameter in (("outcome", "amplify_le_max", "max_cq"), ("outcome", "within_window", "window"),
-                                      ("aggregation", "min_fraction", "min_fraction"))
+                                      ("outcome", "shift_le", "shift"), ("aggregation", "min_fraction", "min_fraction"))
     ]
+    # the parameters of shift_le are read by no other outcome
+    body["allOf"].append({"if": {"required": ["shift"]}, "then": {"properties": {"outcome": {"const": "shift_le"}}}})
     return body
 
 
@@ -242,10 +298,13 @@ def _verdict() -> dict[str, Any]:
             "type": "object",
             "required": ["level"],
             "properties": {
-                "level": {"enum": ["well", "plate_target", "plate", "run"]},
+                "level": {"enum": list(CHECK_SCOPES)},
                 "plate_id": _STR,
                 "target_id": _STR,
                 "role": _STR,
+                # a verdict about a group of samples (for example one extraction batch): the attribute and its value
+                "group": {"type": "object", "required": ["attribute", "value"], "additionalProperties": False,
+                          "properties": {"attribute": _STR, "value": _STR}},
             },
         },
         "check_id": _STR,
@@ -294,7 +353,7 @@ def _call() -> dict[str, Any]:
         "plate_id": _STR,
         "sample_id": _STR,
         "target_id": _STR,
-        "call": {"enum": ["positive", "negative", "invalid", "withheld"]},
+        "call": {"enum": list(CALL_STATES)},
         "tier": {"enum": ["standard", "low_level", None]},
         "cq": _NULLABLE_NUM,
         "quantity": _NULLABLE_NUM,
@@ -352,16 +411,38 @@ def _manifest() -> dict[str, Any]:
         })
 
 
-def _rules() -> dict[str, Any]:
+def _curve_fit_limits() -> dict[str, Any]:
+    """Standard-curve limits: `qc.curve_fit`, and the per-target override of an assay's `thresholds.curve_fit`."""
     pair = {"type": "array", "items": _NUM, "minItems": 2, "maxItems": 2}
+    return {"type": "object", "additionalProperties": False,
+            "properties": {"r2_min": _NUM, "slope_range": pair, "efficiency_pct_range": pair, "min_levels": _INT}}
+
+
+def _dispersion_limits() -> dict[str, Any]:
+    return {"type": "object", "additionalProperties": False, "properties": {"max_std_replicate_range_cq": _NUM}}
+
+
+def _rules() -> dict[str, Any]:
     consequence = {
         "type": "object",
         "required": ["on_fail", "withholds"],
         "additionalProperties": False,
         "properties": {
             "on_fail": {"enum": list(CONSEQUENCES)},
-            "withholds": {"type": "array", "items": {"enum": ["this_target", "dependents", "plate"]}},
+            "withholds": {"type": "array", "items": _WITHHOLD},
         },
+    }
+    clause = {
+        "type": "object",
+        "required": ["call"],
+        "additionalProperties": False,
+        "properties": {
+            "n_amplified": {"type": "integer", "minimum": 1},
+            "cq_max": _NUM,
+            "cq_min_exclusive": _NUM,
+            "call": {"enum": list(REPLICATE_CALLS)},
+        },
+        "dependentRequired": {"cq_max": ["n_amplified"], "cq_min_exclusive": ["n_amplified"]},
     }
     role = {
         "type": "object",
@@ -385,10 +466,12 @@ def _rules() -> dict[str, Any]:
                     "low_level_cq_min_exclusive": _NUM,
                     "replicate_policy": {
                         "type": "object",
-                        "required": ["positive_if"],
                         "additionalProperties": False,
                         "properties": {"positive_if": {"enum": ["any", "majority", "all"]},
+                                       "table": {"type": "array", "minItems": 1, "items": clause},
                                        "max_sample_replicate_range_cq": _NUM},
+                        # one way of reducing the replicate wells: the simple policy, or the clause table
+                        "oneOf": [{"required": ["positive_if"]}, {"required": ["table"]}],
                     },
                     "rules": _STRS,
                 },
@@ -406,22 +489,18 @@ def _rules() -> dict[str, Any]:
                 "additionalProperties": False,
                 "properties": {
                     "required_checks": _STRS,
-                    "curve_fit": {
-                        "type": "object",
-                        "additionalProperties": False,
-                        "properties": {"r2_min": _NUM, "slope_range": pair, "efficiency_pct_range": pair,
-                                       "min_levels": _INT},
-                    },
+                    "curve_fit": _curve_fit_limits(),
                     "standards_complete": {
                         "type": "object",
                         "additionalProperties": False,
                         "properties": {"min_replicates_amplified": _INT,
                                        "routine_levels_required": {"enum": ["all"]}},
                     },
-                    "replicate_dispersion": {
+                    "replicate_dispersion": _dispersion_limits(),
+                    "positive_control_trend": {
                         "type": "object",
                         "additionalProperties": False,
-                        "properties": {"max_std_replicate_range_cq": _NUM},
+                        "properties": {"k_sd": _POSITIVE_NUM},
                     },
                     "control_amplification_cq_max": _NUM,
                 },
@@ -563,6 +642,7 @@ def _plan() -> dict[str, Any]:
             },
             "plates": {"type": "array", "items": plate, "minItems": 1},
             "claim": {"type": "object"},
+            "analysis": _analysis(),
             "replicate_policy": {"type": "object"},
             # acceptance policy; `profile` names a shipped profile whose keys the plan overrides
             "profile": _ID,
@@ -631,6 +711,16 @@ def _specimen_reconciliation() -> dict[str, Any]:
     })
 
 
+def _specimen_result() -> dict[str, Any]:
+    """One specimen after collapse over its targets (design 2.10); PR-G adds the columns it needs."""
+    return _schema("specimen_result", ["sample_id", "result", "target_calls", "reasons"], {
+        "sample_id": _STR,
+        "result": {"enum": list(SPECIMEN_RESULTS)},
+        "target_calls": {"type": "object", "additionalProperties": {"enum": list(CALL_STATES)}},
+        "reasons": _STRS,
+    })
+
+
 def _plan_compile_report() -> dict[str, Any]:
     return _schema("plan_compile_report", ["plan_sha256", "plan_version", "values", "files"], {
         "plan_sha256": _STR,
@@ -664,6 +754,7 @@ _BUILDERS = {
     "ingest_audit": _ingest_audit,
     "plate_map_validation": _plate_map_validation,
     "specimen_reconciliation": _specimen_reconciliation,
+    "specimen_result": _specimen_result,
     "plan_compile_report": _plan_compile_report,
 }
 

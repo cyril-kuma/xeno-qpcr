@@ -25,6 +25,7 @@
       "enum": [
         "positive",
         "negative",
+        "indeterminate",
         "invalid",
         "withheld"
       ]
