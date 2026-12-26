@@ -22,6 +22,7 @@ from ..model.schema_defs import sid
 DEFAULTS_FILE = Path(__file__).resolve().parent / "plan_defaults.yaml"
 ASSIGNMENT_COLUMNS = ["sample", "plate", "slot", "role", "replicate_of"]
 PLATE_COLUMNS = ["plate_id", "plate_class", "layout", "source_file", "adapter"]
+OPTIONAL_PLATE_COLUMNS = ["experiment_name"]      # written only when the plan names it for some plate
 _PLAN_CONTROLS = {"NTC": "ntc"}
 # plan.rules.plate_failure_consequence -> what a failing check does where neither plan nor profile says otherwise
 _CONSEQUENCE = {"withhold_calls_for_plate_target": "withhold", "review": "review", "none": "none"}
@@ -440,6 +441,9 @@ def compile_plan(plan_path: Path, out_dir: Path, *, expand_layout: Callable,
         series = {"levels": standards["copies"], "replicates": standards["replicates"]}
         if "dilution_factor" in standards:
             series["dilution_factor"] = standards["dilution_factor"]
+        tolerance = values.pick("quantity_rel_tolerance", "standards")      # plan or profile; never an engine default
+        if tolerance is not None:
+            series["quantity_rel_tolerance"] = tolerance
     targets = []
     for assay in plan["assays"]:
         target = {"target_id": assay["id"], "reporter": assay["reporter"], "chemistry": assay["chemistry"],
@@ -490,7 +494,9 @@ def compile_plan(plan_path: Path, out_dir: Path, *, expand_layout: Callable,
     assignment = _assignment(plan)
     adapter = _dialect_adapter(values.record("export_dialect", profile["export_dialect"], "plan"))
     plates = [{"plate_id": p["plate_id"], "plate_class": p["class"], "layout": ids[shape],
-               "source_file": p["file"], "adapter": adapter} for p, shape in zip(plan["plates"], shapes, strict=True)]
+               "source_file": p["file"], "adapter": adapter, "experiment_name": p.get("experiment_name", "")}
+              for p, shape in zip(plan["plates"], shapes, strict=True)]
+    plate_columns = PLATE_COLUMNS + [c for c in OPTIONAL_PLATE_COLUMNS if any(p[c] for p in plates)]
     samples = [{"sample_id": s, "sample_kind": "specimen"} for s in sorted({row["sample"] for row in assignment})]
     report = {
         "plan_sha256": hashlib.sha256(raw).hexdigest(),
@@ -513,7 +519,7 @@ def compile_plan(plan_path: Path, out_dir: Path, *, expand_layout: Callable,
         for ref, layout in layouts.items():
             _write_yaml(staged / ref, layout)
         _write_yaml(staged / "rules.yaml", rules)
-        _write_csv(staged / "plates.csv", PLATE_COLUMNS, plates)
+        _write_csv(staged / "plates.csv", plate_columns, [{k: p[k] for k in plate_columns} for p in plates])
         _write_csv(staged / "samples.csv", ["sample_id", "sample_kind"], samples)
         _write_csv(staged / "assignment.csv", ASSIGNMENT_COLUMNS, assignment)
         (staged / "plan_compile_report.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")

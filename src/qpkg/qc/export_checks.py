@@ -37,17 +37,24 @@ def standard_quantities(plate: PlateRow, raw: pd.DataFrame, design: pd.DataFrame
                         targets: Mapping[str, Target]) -> tuple[bool, list[str]]:
     """The exported Quantity of every well whose layout declares one, within the assay's relative tolerance.
 
-    The tolerance is `standards.quantity_rel_tolerance` of the well's target; without one the values must be equal.
+    The tolerance is `standards.quantity_rel_tolerance` of the well's target. The engine holds no value for it: a
+    target whose layout declares a quantity but whose assay states no tolerance is a problem naming the key.
     """
     if not raw.attrs.get("has_quantity", False):
         return False, []
     declared = design[design["quantity"].notna()]
-    exported = raw.set_index(["well", "target_id"])["quantity"]
+    # a duplicated well x target is the plate-map gate's finding (exit 6); here its first row stands in
+    exported = raw.drop_duplicates(["well", "target_id"]).set_index(["well", "target_id"])["quantity"]
+    undeclared = sorted({t for t in declared["target_id"]
+                         if "quantity_rel_tolerance" not in ((targets[t].standards or {}) if t in targets else {})})
+    if undeclared:
+        return True, [f"plate {plate.plate_id}: the layout declares standard quantities for target(s) "
+                      f"{', '.join(undeclared)} but the assay states no standards.quantity_rel_tolerance to compare "
+                      "the export with"]
     bad = []
     for row in declared.itertuples():
         got = exported.get((row.well, row.target_id), math.nan)
-        standards = (targets[row.target_id].standards or {}) if row.target_id in targets else {}
-        tolerance = standards.get("quantity_rel_tolerance", 0)
+        tolerance = targets[row.target_id].standards["quantity_rel_tolerance"]
         if pd.isna(got) or abs(got - row.quantity) > tolerance * abs(row.quantity):
             bad.append(f"{row.well} {row.target_id}: layout {row.quantity:g}, export "
                        + ("empty" if pd.isna(got) else f"{got:g}"))

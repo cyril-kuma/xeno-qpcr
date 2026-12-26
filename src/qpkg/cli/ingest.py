@@ -7,8 +7,9 @@ from pathlib import Path
 
 import pandas as pd
 
-from ..model.errors import IngestIntegrityError, PlateMapError
-from ..model.tables import columns_of, write_table
+from ..model.checks import schema_errors
+from ..model.errors import IngestIntegrityError, PlateMapError, SchemaViolation
+from ..model.tables import columns_of, parse_row, write_table
 from ..provenance.manifest import MANIFEST_NAME, start_run
 from .pipeline import ingest, load
 
@@ -24,9 +25,17 @@ def _frame(name: str, rows: list[dict]) -> pd.DataFrame:
 
 
 def _plates_table(exp, path: Path) -> Path:
-    """The plates table as the user wrote it, every column kept (run date, operator, extra columns)."""
+    """The plates table as the user wrote it, every column kept (run date, operator, extra columns).
+
+    `write_table` writes only the columns its schema names, so the extra columns need this path; each row is
+    still checked against the `plate` schema first.
+    """
     rows = exp.documents[exp.doc["plates"]]
     columns = list(rows[0]) if rows else []
+    problems = [p for i, row in enumerate(rows) for p in schema_errors("plate", parse_row("plate", row),
+                                                                       f"plates row {i + 1}")]
+    if problems:
+        raise SchemaViolation("\n".join(problems[:20]))
     pd.DataFrame(rows, columns=columns, dtype=object).to_csv(path, index=False, lineterminator="\n")
     return path
 

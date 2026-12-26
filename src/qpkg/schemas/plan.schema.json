@@ -152,6 +152,10 @@
         },
         "dilution_factor": {
           "type": "number"
+        },
+        "quantity_rel_tolerance": {
+          "type": "number",
+          "minimum": 0
         }
       }
     },
@@ -284,6 +288,9 @@
           "replicates": {
             "type": "integer",
             "minimum": 1
+          },
+          "experiment_name": {
+            "type": "string"
           },
           "slots": {
             "type": "array",

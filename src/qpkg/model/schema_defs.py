@@ -601,6 +601,7 @@ def _plan() -> dict[str, Any]:
         "required": ["plate_id", "class", "file"],
         "additionalProperties": False,
         "properties": {"plate_id": _ID, "class": _STR, "file": _STR, "replicates": positive,
+                       "experiment_name": _STR,
                        "slots": {"type": "array", "items": {"type": "string", "minLength": 1}, "minItems": 1}},
     }
     instrument = dict(_instrument()["properties"])
@@ -621,7 +622,8 @@ def _plan() -> dict[str, Any]:
             "assays": {"type": "array", "items": assay, "minItems": 1},
             "standards": {"type": "object", "required": ["copies", "replicates"], "additionalProperties": False,
                           "properties": {"levels": _INT, "copies": {"type": "array", "items": _NUM},
-                                         "replicates": positive, "dilution_factor": _NUM}},
+                                         "replicates": positive, "dilution_factor": _NUM,
+                                         "quantity_rel_tolerance": {"type": "number", "minimum": 0}}},
             "layout": {"type": "object", "required": ["kind", "controls_per_target"], "additionalProperties": False,
                        "properties": {"kind": {"enum": ["target_blocks", "target_rows", "multiplex_wells"]},
                                       "controls_per_target": {"type": "object", "additionalProperties": _INT},

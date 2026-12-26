@@ -31,6 +31,14 @@ resolved-config hash. The export dialect (sheet, column headers, status vocabula
 column is read twice, the second time straight from the worksheet XML, and any difference aborts (exit 2). A plate-map
 or specimen mismatch writes the reconciliation table and the manifest, no observations, and exits 6.
 
+The export is also checked against the configuration, and any disagreement aborts (exit 2) with `ingest_audit.csv`
+and the manifest written: the preamble's experiment name against the plates table's optional `experiment_name`, the
+exported standard Quantity against the layout within the assay's `standards.quantity_rel_tolerance` (from the plan or
+its profile; no engine value, absent means an error naming the key), the Reporter against the assay's, and any Cq above
+the instrument's `n_cycles`. Rows with no sample, target and task are skipped and listed in the audit. `plates.csv` in
+the output is the plates table with all its columns. `qpkg ingest` reports "QC not performed (Phase 2 not run)" on
+stderr and in the manifest notes: exit 0 is not a pass.
+
 ## Acceptance values: none in the engine
 
 The plan states the assay's acceptance values and consequences, or names the shipped profile
@@ -124,6 +132,5 @@ The design document is not edited; these are recorded for its next revision.
 
 ## Known follow-ups
 
-- A plan placing one sample in two slots of one plate no longer compiles: the compiler marks both rows `primary`, and
-  load rejects two `primary` rows for one sample.
-- Two plate rows naming one workbook ingest cleanly, so one run's data can be counted as two replicate plates.
+- A plan names an export's experiment only through the optional per-plate `experiment_name`; without it the name is
+  recorded in `ingest_audit.csv` as `undeclared` and not compared, so two swapped exports of one study go unnoticed.

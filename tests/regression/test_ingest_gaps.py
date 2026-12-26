@@ -6,6 +6,7 @@ Every fault is injected by editing a generated workbook or config set, never by 
 from __future__ import annotations
 
 import json
+import shutil
 from pathlib import Path
 
 import pandas as pd
@@ -20,7 +21,7 @@ from qpkg.layout.compile import compile_layout
 from qpkg.model.checks import schema_errors
 from qpkg.model.types import PlateRow
 
-from ._support import Results, cli, compile_config, edit_workbook, set_data_root
+from ._support import VARIANTS, Results, cli, compile_config, edit_workbook, plates_for, set_data_root
 
 R01 = "SYNTHETIC_18S_qPCR_R01.xlsx"
 NAME = "SYNTHETIC_Plas_18S_{}"          # the experiment name the generator writes into each preamble
@@ -112,6 +113,28 @@ def test_Q1_an_undeclared_name_is_recorded_not_compared(tmp_path):
     assert set(audit.experiment_name_status) == {"undeclared"} and audit.experiment_name.notna().all()
 
 
+def test_Q1_a_plan_carries_the_experiment_names_to_the_plates_table(tmp_path):
+    plan = json.loads((VARIANTS / "syn-core" / "neutral_plan.json").read_text())
+    for p in plan["plates"]:
+        p["experiment_name"] = NAME.format(p["plate_id"])
+    path = tmp_path / "plan.json"
+    path.write_text(json.dumps(plan))
+    assert run(["--quiet", "plan", "compile", str(path), "--out", str(tmp_path / "config")]) == 0
+    exp = tmp_path / "config" / "experiment.yaml"
+    set_data_root(exp, plates_for("syn-core"))
+    assert cli("ingest", str(exp), "--out", str(tmp_path / "ok")).returncode == 0
+    assert set(Results(tmp_path / "ok").table("ingest_audit").experiment_name_status) == {"match"}
+    # the real Q06 fault: the exports of two runs filed under each other's plate
+    plates = tmp_path / "swapped"
+    shutil.copytree(plates_for("syn-core"), plates)
+    first, second = plates / R01, plates / R01.replace("R01", "R02")
+    held = first.read_bytes()
+    first.write_bytes(second.read_bytes())
+    second.write_bytes(held)
+    set_data_root(exp, plates)
+    assert cli("ingest", str(exp), "--out", str(tmp_path / "bad")).returncode == 2
+
+
 def test_Q1_two_plate_rows_naming_one_workbook_abort(tmp_path):
     result, _ = _ingest(tmp_path, plates=lambda f: f.assign(source_file=[R01, R01, *f.source_file[2:]]))
     assert result.returncode == 5
@@ -139,9 +162,36 @@ def test_Q2_the_declared_tolerance_decides(tmp_path):
             if target.get("standards"):
                 target["standards"]["quantity_rel_tolerance"] = 0.02
 
-    assert _ingest(tmp_path / "exact", _scale_pf_standards(1.01))[0].returncode == 2     # none declared = equal
     assert _ingest(tmp_path / "within", _scale_pf_standards(1.01), assay=tolerance)[0].returncode == 0
     assert _ingest(tmp_path / "beyond", _scale_pf_standards(1.05), assay=tolerance)[0].returncode == 2
+    assert _ingest(tmp_path / "tighter", _scale_pf_standards(1.005), assay=lambda d: tolerance(d) or [
+        t["standards"].update(quantity_rel_tolerance=0.001) for t in d["targets"] if t.get("standards")]
+    )[0].returncode == 2
+
+
+def test_Q2_the_tolerance_comes_from_the_plan_or_its_profile_never_the_engine(tmp_path):
+    def drop(doc):
+        for target in doc["targets"]:
+            (target.get("standards") or {}).pop("quantity_rel_tolerance", None)
+
+    result, _ = _ingest(tmp_path / "none", assay=drop)
+    assert result.returncode == 2 and "standards.quantity_rel_tolerance" in result.stderr
+    exp = compile_config("syn-core", tmp_path / "compiled")
+    report = json.loads((exp.parent / "plan_compile_report.json").read_text())
+    assert [v["source"] for v in report["values"] if v["key"] == "quantity_rel_tolerance"] == ["profile"]
+
+
+def test_Q2_a_duplicated_standard_row_is_the_plate_maps_finding(tmp_path):
+    def duplicate(ws):
+        for r, columns in _each_row(ws):
+            if ws.cell(r, columns["Task"]).value == "STANDARD" and ws.cell(r, columns["Target Name"]).value == "Pf":
+                row = ws.max_row + 1
+                for c in columns.values():
+                    ws.cell(row, c, ws.cell(r, c).value)
+                return
+
+    result, _ = _ingest(tmp_path, duplicate)
+    assert result.returncode == 6 and "several rows for one well x target" in result.stderr
 
 
 def test_Q2_an_empty_standard_quantity_is_a_disagreement(tmp_path):
