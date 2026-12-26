@@ -120,3 +120,14 @@ Oracle rules added, none of which changes a committed output of any variant:
 - An internal-control expectation may be `shift_le` (`reference_role`, `max_shift_cq`), rule contract 4. With no
   wells of the judged role it is `NOT_EVALUABLE_no_wells`; with no amplified reference well,
   `NOT_EVALUABLE_no_reference`.
+
+### Specificity - evidence must be observed, and an observed bleed always fails
+
+No committed `expected/` file changes. The oracle's `specificity` rule (contracts section 12) is tightened:
+
+- A declared-`present` well counts as own-positive evidence only when it is detected (amplified at or below the control
+  cap), no longer merely because it is declared.
+- Host-negative evidence is needed by every analyte target (the fewest of any target is reported), and an
+  `inconclusive` well is no evidence.
+- A detection in a well declared `absent` fails the check even when other evidence is short, instead of being reported
+  as `insufficient_evidence`.
