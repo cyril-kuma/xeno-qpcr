@@ -55,3 +55,11 @@ No committed `expected/` file changes; no oracle rule changes.
 The engine no longer supplies acceptance values, so each variant's `neutral_plan.json` now names
 `"profile": "starter"`, and states the study family's matrix-control verdict code `FAIL_host_cross_reactivity` (the
 engine's own code is `FAIL_matrix_negative_amplified`).
+
+### Phase 2 contracts - neutral plans name their analysis
+
+No committed `expected/` file changes; no oracle rule changes (the oracle reads the variant descriptor, not the plan).
+
+Every variant's `neutral_plan.json` gains `"analysis": {"pipelines": [{"name": "detection_calls", "params": {}}]}`,
+because `experiment.analysis.pipelines` is now required and the engine has no default. The fixture builder
+(`variants.py::ANALYSIS`) writes it; the vendored `core/neutral_plan.json` generator input is unchanged.

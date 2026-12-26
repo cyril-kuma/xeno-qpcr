@@ -12,7 +12,7 @@ from qpkg.model.schema_defs import SCHEMA_NAMES, build_schema
 
 EXPECTED = {"experiment", "plate", "instrument", "assay", "well", "observation", "expectation", "sample", "verdict",
             "gate_decision", "override", "call", "manifest", "rules", "layout", "plan", "assignment", "ingest_audit",
-            "plate_map_validation", "specimen_reconciliation", "plan_compile_report"}
+            "plate_map_validation", "specimen_reconciliation", "specimen_result", "plan_compile_report"}
 
 
 def _committed(name: str) -> dict:
@@ -86,7 +86,9 @@ def test_manifest_gate_counts_are_typed():
 
 def test_experiment_is_closed_and_manifest_schema_is_versioned():
     exp = {"schema": "qpkg.experiment/1", "experiment_id": "e1", "claim": {"analyte_class": "a", "sample_description": "s",
-           "statement": "x"}, "instrument_profile": "i", "assays": ["a"], "layouts": ["l"], "plates": "p", "rules": "r"}
+           "statement": "x"}, "instrument_profile": "i", "assays": ["a"], "layouts": ["l"], "plates": "p", "rules": "r",
+           "analysis": {"pipelines": [{"name": "detection_calls", "params": {}}]}}
     assert _validator("experiment").is_valid(exp)
+    assert not _validator("experiment").is_valid({k: v for k, v in exp.items() if k != "analysis"})   # no default
     assert not _validator("experiment").is_valid({**exp, "surprise": 1})
     assert not _validator("manifest").is_valid({"schema": "qpkg.manifest/2"})

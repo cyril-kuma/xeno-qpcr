@@ -2,6 +2,14 @@
   "_label": "SYNTHETIC - simulated data, never real",
   "plan_version": "neutral-0.2",
   "profile": "starter",
+  "analysis": {
+    "pipelines": [
+      {
+        "name": "detection_calls",
+        "params": {}
+      }
+    ]
+  },
   "claim": {
     "analyte_class": "Plasmodium 18S",
     "sample_description": "synthetic Anopheles gambiae abdomen extracts",

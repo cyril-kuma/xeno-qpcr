@@ -2,6 +2,14 @@
   "_label": "SYNTHETIC - example configuration for the synthetic generic-detection data",
   "plan_version": "neutral-0.2",
   "profile": "starter",
+  "analysis": {
+    "pipelines": [
+      {
+        "name": "detection_calls",
+        "params": {}
+      }
+    ]
+  },
   "instrument_profile": {
     "id": "generic_96",
     "plate_rows": 8,

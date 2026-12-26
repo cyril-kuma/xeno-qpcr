@@ -19,6 +19,8 @@ import pandas as pd
 
 HERE = Path(__file__).resolve().parent
 LABEL = "SYNTHETIC - simulated data, never real"
+# What every built variant analyses: the neutral plan must name its pipelines (the engine has no default).
+ANALYSIS = {"pipelines": [{"name": "detection_calls", "params": {}}]}
 
 RULES: dict[str, Any] = {
     "positive_cq_max": 40,
@@ -220,6 +222,7 @@ def neutral_plan(desc: dict[str, Any], base: dict[str, Any], standards: dict[str
         "_label": LABEL,
         "plan_version": base["plan_version"],
         "profile": "starter",
+        "analysis": ANALYSIS,
         # the verdict code the oracle writes for this study family
         "expectation_rows": {"negative_matrix": {"analyte": {"verdict_code": "FAIL_host_cross_reactivity"}}},
         "instrument_profile": profile,

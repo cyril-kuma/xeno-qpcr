@@ -17,6 +17,8 @@ package (working name `qpkg`); no legacy code changed.
 - `qpkg` Phase 1 (contracts, configuration, ingest, layout): `validate`, `plan compile`, `ingest`, `schema` and
   `fixture` commands, and the `examples/generic-detection` config set. Status and known follow-ups are in
   `docs/package-overview.md`.
+- `qpkg` Phase 2 contracts (no behaviour): call state `indeterminate`, new rule vocabulary, feature, check and
+  pipeline registries, required `experiment.analysis.pipelines`. See `docs/phase2-rule-contracts.md`.
 
 ## 1.1.0
 

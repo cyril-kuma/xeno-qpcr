@@ -17,3 +17,7 @@ design:
   group_by: []
   join_key: sample_id
   seed: 31337
+analysis:
+  pipelines:
+  - name: detection_calls
+    params: {}

@@ -2,6 +2,14 @@
   "_label": "SYNTHETIC - simulated data, never real",
   "plan_version": "neutral-0.1",
   "profile": "starter",
+  "analysis": {
+    "pipelines": [
+      {
+        "name": "detection_calls",
+        "params": {}
+      }
+    ]
+  },
   "expectation_rows": {
     "negative_matrix": {
       "analyte": {

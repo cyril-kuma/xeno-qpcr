@@ -72,6 +72,45 @@
               },
               "provenance": {
                 "type": "string"
+              },
+              "curve_fit": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "r2_min": {
+                    "type": "number"
+                  },
+                  "slope_range": {
+                    "type": "array",
+                    "items": {
+                      "type": "number"
+                    },
+                    "minItems": 2,
+                    "maxItems": 2
+                  },
+                  "efficiency_pct_range": {
+                    "type": "array",
+                    "items": {
+                      "type": "number"
+                    },
+                    "minItems": 2,
+                    "maxItems": 2
+                  },
+                  "min_levels": {
+                    "type": "integer",
+                    "minimum": 1
+                  }
+                }
+              },
+              "replicate_dispersion": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "max_std_replicate_range_cq": {
+                    "type": "number",
+                    "minimum": 0
+                  }
+                }
               }
             }
           },
@@ -139,7 +178,41 @@
         },
         "dilution_factor": {
           "type": "number"
+        },
+        "quantity_unit": {
+          "type": "string",
+          "minLength": 1
+        },
+        "unit_conversion": {
+          "type": "object",
+          "required": [
+            "to_unit",
+            "factor"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "to_unit": {
+              "type": "string",
+              "minLength": 1
+            },
+            "factor": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
+          }
+        },
+        "background": {
+          "type": [
+            "number",
+            "object"
+          ]
         }
+      },
+      "additionalProperties": false,
+      "dependentRequired": {
+        "unit_conversion": [
+          "quantity_unit"
+        ]
       }
     }
   }

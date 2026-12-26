@@ -37,6 +37,22 @@
         },
         "role": {
           "type": "string"
+        },
+        "group": {
+          "type": "object",
+          "required": [
+            "attribute",
+            "value"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "attribute": {
+              "type": "string"
+            },
+            "value": {
+              "type": "string"
+            }
+          }
         }
       }
     },

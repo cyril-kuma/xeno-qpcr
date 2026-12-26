@@ -16,6 +16,7 @@ import yaml
 from ..model.checks import schema_errors
 from ..model.coverage import CHECK_NEEDS, coverage
 from ..model.errors import ConfigError, UnreadableInput
+from ..model.registry import control_check_role
 from ..model.schema_defs import sid
 
 DEFAULTS_FILE = Path(__file__).resolve().parent / "plan_defaults.yaml"
@@ -206,7 +207,9 @@ def _required_checks(values: _Values, layouts: dict, internal: set[str], warning
 def _unread_roles(values: _Values, layouts: dict, required: list[str], warnings: list[str]) -> None:
     """Report the control roles on the layouts that no required check reads."""
     used = {w["role"] for layout in layouts.values() for w in layout["wells"]} - {"sample"}
-    unread = sorted(used - {CHECK_NEEDS[c][0] for c in required if c in CHECK_NEEDS})
+    read = {CHECK_NEEDS[c][0] for c in required if c in CHECK_NEEDS}
+    read |= {control_check_role(c) for c in required}
+    unread = sorted(used - read)
     warnings += [f"no required check reads the {role} wells" for role in unread]
     values.record("unread_control_roles", unread, "derived")
 
@@ -245,7 +248,7 @@ def _rules(plan: dict, values: _Values, ipc_scope: str, kinds: set[str], require
             if "curve_min_levels" in plan:
                 raise ConfigError(f"plan curve_min_levels: {levels} levels are needed but standards list {n_levels}")
             warnings.append(f"curve_min_levels of the profile lowered from {levels} to the {n_levels} standard levels")
-            levels = values.record("curve_min_levels", n_levels, "derived")
+            levels = values.record("curve_min_levels", max(n_levels, 1), "derived")
         qc["curve_fit"] = {**fit, "min_levels": levels}
     if "standards_complete" in required:
         qc["standards_complete"] = need("standards_complete")
@@ -462,6 +465,10 @@ def compile_plan(plan_path: Path, out_dir: Path, *, expand_layout: Callable,
 
     design = plan.get("design", {})
     claim = values.pick("claim")
+    analysis = values.pick("analysis")
+    if analysis is None:
+        raise ConfigError("plan: analysis is needed (state analysis.pipelines); "
+                          "the engine has no default analysis")
     experiment = {
         "schema": sid("experiment"),
         "experiment_id": values.default("experiment_id"),
@@ -474,6 +481,7 @@ def compile_plan(plan_path: Path, out_dir: Path, *, expand_layout: Callable,
         "rules": "rules.yaml",
         "design": {"assignment": "assignment.csv", "group_by": [], "join_key": "sample_id",
                    "seed": design.get("seed")},
+        "analysis": analysis,
     }
     required = _required_checks(values, expanded, {a["id"] for a in internal}, warnings)
     _unread_roles(values, expanded, required, warnings)

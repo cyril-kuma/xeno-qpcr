@@ -1,5 +1,5 @@
 {
-  "plan_sha256": "2a89867657b46fa529c29d5d69cc4b71b98ebd5863dacc5903eb31c690175f52",
+  "plan_sha256": "43fd0bffb36e40620b6d157c8ff1ec02a8827d40b433724b2e4986e28fa32c80",
   "plan_version": "neutral-0.2",
   "values": [
     {
@@ -31,6 +31,18 @@
         "analyte_class": "nucleic_acid",
         "sample_description": "synthetic_specimen",
         "statement": "detection of targets A and B in synthetic specimens"
+      },
+      "source": "plan"
+    },
+    {
+      "key": "analysis",
+      "value": {
+        "pipelines": [
+          {
+            "name": "detection_calls",
+            "params": {}
+          }
+        ]
       },
       "source": "plan"
     },
