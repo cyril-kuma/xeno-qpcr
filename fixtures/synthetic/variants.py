@@ -297,8 +297,8 @@ def _relative_neutral_plan(desc: dict[str, Any], base: dict[str, Any], truth: pd
                    "block_template": {"controls": cells, "names": {c["role"]: c["name"] for c in controls}}},
         "control_expectations": {**per_role, "sample": {t["role"]: "any" for t in targets}},
         "control_roles": [{"role": c["role"], "pattern": c["pattern"]} for c in controls],
-        # the check of the lab's own role (`no_rt_clean`) is not named here: the engine has no such check until the
-        # custom-role rules land, and `plan compile` rejects an unknown check; the oracle and the design carry it
+        # the check of the lab's own role (`no_rt_clean`) is not named here: the engine's contract for it is
+        # `control:no_rt`, which it refuses as not executable yet; the oracle and the design carry it
         "required_checks": [c["check"] for c in controls if not c.get("custom")],
         "rules": {k: rules[k] for k in ("positive_cq_max", "control_amplification_cq_max") if k in rules}
                  | {"plate_failure_consequence": "withhold_calls_for_plate_target"},

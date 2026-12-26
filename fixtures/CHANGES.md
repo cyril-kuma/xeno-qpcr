@@ -87,8 +87,8 @@ truth or oracle output changes.
   (Q02 x analyte) and a contaminated no-RT (Q03 x reference); both close their plate x target pair.
 - Caveat on engine coverage of the second kind: the tests take `syn-rtq-rel` through the engine only as far as plan
   compile and ingest. Its gates and calls are checked through the oracle. `no_rt_clean` is not in the neutral plan's
-  `required_checks`, because the engine has no check for a custom role yet; that follows with the contracts and verdict
-  work.
+  `required_checks`: the engine's contract for it is `control:no_rt`, which it cannot execute yet; that follows with the
+  verdict work.
 - Relative-quantification ground truth (test data only, no engine behaviour): the generator writes
   `ground_truth/expected_relative_expression.csv` and the latent fold changes; the oracle writes
   `expected/relative_expression.csv` (2^-ddCq against the declared reference gene and calibrator group, efficiency
