@@ -349,6 +349,33 @@ def test_shift_reference_role_is_a_declared_other_role_with_wells(config, capsys
         shutil.copy(EXAMPLE / "rules.yaml", config / "rules.yaml")
 
 
+@pytest.mark.parametrize("role, target_role", [("sample", "internal_control"), ("standard", "analyte"),
+                                               ("no_rt", "analyte")])
+def test_a_shift_le_row_no_required_check_judges_is_refused(config, capsys, role, target_role):
+    def change(doc):
+        doc["control_roles"].append({"role": "no_rt"})
+        doc["expectations"] = [r for r in doc["expectations"]
+                               if (r["role"], r.get("target_role")) != (role, target_role)]
+        doc["expectations"].append({"role": role, "target_role": target_role, "outcome": "shift_le",
+                                    "shift": {"reference_role": "positive", "max_shift_cq": 1.5},
+                                    "verdict_code": "FAIL_shift"})
+
+    rules(change)(config)
+    assert "no required check judges this shift_le row" in refusals(config, capsys)
+
+
+def test_a_shift_le_row_a_required_check_judges_is_accepted(config):
+    def change(doc):
+        doc["expectations"] = [r for r in doc["expectations"]
+                               if (r["role"], r.get("target_role")) != ("positive", "internal_control")]
+        doc["expectations"].append({"role": "positive", "target_role": "internal_control", "outcome": "shift_le",
+                                    "shift": {"reference_role": "negative_matrix", "max_shift_cq": 1.5},
+                                    "verdict_code": "FAIL_shift"})
+
+    rules(change)(config)
+    assert run(["validate", str(config / "experiment.yaml")]) == 0
+
+
 def test_per_target_limits_stay_consistent_and_used(config, capsys):
     def limits(**over):
         return target_a(lambda t: t.update(thresholds={"provenance": "design", **over}))

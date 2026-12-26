@@ -10,8 +10,6 @@ from typing import Any
 from ..config.contracts import row_for
 from .evaluation import SAMPLE_ROLE, Context, Well, decimal, position
 
-COLUMNS = ("plate_id", "target_id", "scope", "sample_id", "well", "ipc_wells", "ipc_cq", "ipc_pass",
-           "excluded_wells")
 # outcomes that expect the internal control to amplify in a control role's wells
 _EXPECTS_SIGNAL = ("amplify", "amplify_le_max", "within_window", "shift_le")
 
@@ -34,31 +32,33 @@ def _flag(ctx: Context, plate: str, target: str, scope: str, wells: list[Well], 
 def evaluate_ipc(ctx: Context) -> list[dict[str, Any]]:
     """One row per (plate, internal control) and, by scope, per sample or per well; none when the scope is none.
 
-    `per_plate` pools the wells of samples and of the control roles whose row expects the internal control to
-    amplify.
+    Every sample of the plate gets a row under `per_sample`, and every sample well of the control or its multiplex
+    partner under `per_well`: one without internal-control wells fails. `per_plate` pools the wells of samples and
+    of the control roles whose row expects the internal control to amplify.
     """
     scope = ctx.rules["ipc"]["scope"]
     if scope == "none":
         return []
     rows = []
-    for plate, target in ctx.pairs():
-        if not ctx.is_internal(target):
-            continue
-        roles = {SAMPLE_ROLE}
-        if scope == "per_plate":
-            roles |= {w.role for w in [*ctx.wells.get((plate, target), []), *ctx.excluded.get((plate, target), [])]
-                      if row_for(ctx.rules["expectations"], w.role, ctx.targets[target]).get("outcome")
-                      in _EXPECTS_SIGNAL}
-        mine, gone = ([w for w in table.get((plate, target), []) if w.role in roles]
-                      for table in (ctx.wells, ctx.excluded))
-        if scope == "per_plate":
-            rows.append(_flag(ctx, plate, target, scope, mine, gone, sample_id="", well=""))
-            continue
-        name = "sample_id" if scope == "per_sample" else "well"
-        for value in sorted({getattr(w, name) for w in [*mine, *gone]}):
-            key = {"sample_id": "", "well": "", name: value}
-            if scope == "per_well":
-                key["sample_id"] = next(w.sample_id for w in [*mine, *gone] if w.well == value)
-            rows.append(_flag(ctx, plate, target, scope, [w for w in mine if getattr(w, name) == value],
-                              [w for w in gone if getattr(w, name) == value], **key))
+    for plate in ctx.plates:
+        for target in sorted(t for t in ctx.targets if ctx.is_internal(t)):
+            roles = {SAMPLE_ROLE}
+            if scope == "per_plate":
+                roles |= {w.role for w in [*ctx.wells.get((plate, target), []), *ctx.excluded.get((plate, target), [])]
+                          if row_for(ctx.rules["expectations"], w.role, ctx.targets[target]).get("outcome")
+                          in _EXPECTS_SIGNAL}
+            mine, gone = ([w for w in table.get((plate, target), []) if w.role in roles]
+                          for table in (ctx.wells, ctx.excluded))
+            if scope == "per_plate":
+                rows.append(_flag(ctx, plate, target, scope, mine, gone, sample_id="", well=""))
+                continue
+            name = "sample_id" if scope == "per_sample" else "well"
+            read = set(ctx.targets) if scope == "per_sample" else {target, ctx.targets[target].multiplexed_with}
+            units = {getattr(w, name): w.sample_id for table in (ctx.wells, ctx.excluded)
+                     for (p, t), wells in table.items() if p == plate and t in read
+                     for w in wells if w.role == SAMPLE_ROLE}
+            for value, sample in sorted(units.items()):
+                key = {"sample_id": sample, "well": "" if scope == "per_sample" else value}
+                rows.append(_flag(ctx, plate, target, scope, [w for w in mine if getattr(w, name) == value],
+                                  [w for w in gone if getattr(w, name) == value], **key))
     return rows

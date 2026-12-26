@@ -312,17 +312,37 @@ def test_one_folder_keeps_one_manifest_and_a_new_ingest_drops_the_verdicts(copy_
     assert not (out / "verdicts.csv").exists() and not (out / "ipc_flags.csv").exists()
 
 
-def test_another_output_folder_leaves_the_ingest_folder_alone(copy_of, tmp_path):
+def test_two_runs_write_identical_verdicts(copy_of):
     exp, out = copy_of
-    before = (out / "run_manifest.json").read_bytes()
-    ok("qc", str(exp), "--in", str(out), "--out", str(tmp_path / "qc"))
-    assert (out / "run_manifest.json").read_bytes() == before
-    assert (tmp_path / "qc" / "verdicts.csv").is_file() and not (out / "verdicts.csv").exists()
+    runs = []
+    for _ in range(2):
+        ok("qc", str(exp), "--in", str(out))
+        runs.append([(out / name).read_bytes() for name in ("verdicts.csv", "ipc_flags.csv")])
+    assert runs[0] == runs[1]
 
 
-def test_two_runs_write_identical_verdicts(copy_of, tmp_path):
+def test_a_qc_that_cannot_load_the_configuration_drops_the_earlier_verdicts(copy_of):
     exp, out = copy_of
-    for name in ("one", "two"):
-        ok("qc", str(exp), "--in", str(out), "--out", str(tmp_path / name))
-    for name in ("verdicts.csv", "ipc_flags.csv"):
-        assert (tmp_path / "one" / name).read_bytes() == (tmp_path / "two" / name).read_bytes()
+    ok("qc", str(exp), "--in", str(out))
+    exp.with_name("rules.yaml").write_text("schema: nonsense\n")
+    refused(exp, out, 5, "rules")
+    assert not (out / "ipc_flags.csv").exists() and (out / "observations.csv").is_file()
+
+
+def test_qc_keeps_a_verdicts_file_no_run_wrote(copy_of):
+    exp, out = copy_of
+    (out / "verdicts.csv").write_text("mine\n")
+    done = cli("qc", str(exp), "--in", str(out))
+    assert done.returncode == 5 and "no earlier run's manifest lists" in done.stderr
+    assert (out / "verdicts.csv").read_text() == "mine\n"
+
+
+def test_a_shift_le_control_omitted_in_full_has_no_wells_in_oracle_and_package(tmp_path):
+    def omit(ws):
+        for i in range(2):
+            set_well(ws, "Neg_Ctl", "IPC", i, omit=True)
+
+    plates = edit_workbook(VARIANT, PLATE, tmp_path, omit)
+    rows = verdicts_under(tmp_path, plates, SHIFT, "omitted")
+    mine = rows[(rows.check_id == "ipc_matrix_control") & (rows.plate_id == "G01")]
+    assert list(mine.reason_code) == ["NOT_EVALUABLE_no_wells"]

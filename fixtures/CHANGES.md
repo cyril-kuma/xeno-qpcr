@@ -117,4 +117,6 @@ Oracle rules added, none of which changes a committed output of any variant:
   all omitted gets no call row; what calling reports for it is for PR-E to decide.
 - A failing `standards_complete` lists the silent wells of the short levels as evidence, and reads an optional
   `min_replicates_amplified` (1 when a descriptor states none).
-- An internal-control expectation may be `shift_le` (`reference_role`, `max_shift_cq`), rule contract 4.
+- An internal-control expectation may be `shift_le` (`reference_role`, `max_shift_cq`), rule contract 4. With no
+  wells of the judged role it is `NOT_EVALUABLE_no_wells`; with no amplified reference well,
+  `NOT_EVALUABLE_no_reference`.

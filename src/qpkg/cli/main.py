@@ -73,7 +73,6 @@ def build_parser() -> argparse.ArgumentParser:
     qc = sub.add_parser("qc", parents=[common], help="S3: verdict table and internal-control flags")
     qc.add_argument("experiment", metavar="EXP")
     qc.add_argument("--in", dest="in_dir", required=True, metavar="DIR", help="the output folder of `ingest`")
-    qc.add_argument("--out", help="output folder (default: the --in folder)")
 
     for name, (phase, summary) in PLANNED.items():
         sp = sub.add_parser(name, help=f"[Phase {phase}] {summary}")
@@ -136,10 +135,9 @@ def _dispatch(args: argparse.Namespace, parser: argparse.ArgumentParser, argv: l
     elif args.command == "qc":
         from . import qc
 
-        out = Path(args.out or args.in_dir)
-        summary = qc.run(Path(args.experiment), Path(args.in_dir), out, [CLI_NAME, *argv],
+        summary = qc.run(Path(args.experiment), Path(args.in_dir), [CLI_NAME, *argv],
                          lambda message: _warn(args, message))
-        _say(args, f"qc complete: {out}: {summary}")
+        _say(args, f"qc complete: {args.in_dir}: {summary}")
     else:
         phase, summary = PLANNED[args.command]
         return todo(phase, f"`{CLI_NAME} {args.command}` ({summary})")

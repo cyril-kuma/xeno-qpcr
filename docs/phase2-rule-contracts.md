@@ -107,7 +107,9 @@ withheld and those of S_006-S_010 stay callable (subject to their own verdicts).
 **Configuration.** An expectation row with `outcome: shift_le` carries `shift: {reference_role, max_shift_cq}`. The
 reference role is a declared control role (not `sample`), other than the row's own, with wells for the same target on every layout
 of the run that has wells of the row's role for a target the row applies to;
-`max_shift_cq` is at least 0.
+`max_shift_cq` is at least 0. A required check must judge the row for every target it applies to that has wells of
+its role (a control check of that role; `standards_complete` for internal-control targets only). A row no check
+judges, such as one for role `sample`, is refused.
 
 **Semantics.** For each well of the row's role and target on a plate, the reference value is the arithmetic mean Cq
 of the amplified wells of `reference_role` on the same plate and the same target. The well passes when it is

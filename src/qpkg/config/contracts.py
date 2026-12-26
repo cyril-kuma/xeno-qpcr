@@ -8,12 +8,23 @@ from __future__ import annotations
 
 import jsonschema
 
-from ..model.coverage import BUILTIN_ROLES
+from ..model.coverage import BUILTIN_ROLES, CHECK_NEEDS
 from ..model.features import non_executable
 from ..model.registry import NO_PARAMS, control_check_role, pipeline_names, pipeline_spec
 from ..model.types import Experiment
 
 _TABLE_CONDITIONS = ("n_amplified", "cq_max", "cq_min_exclusive")
+# built-in check -> the target kinds (internal control or not) whose expectation outcome it judges
+_JUDGED_KINDS = {"ntc_clean": (False, True), "extraction_blank_clean": (False, True), "positive_control": (False, True),
+                 "matrix_negative": (False,), "ipc_matrix_control": (True,), "standards_complete": (True,)}
+
+
+def check_role(check_id: str) -> str:
+    return control_check_role(check_id) or CHECK_NEEDS[check_id][0]
+
+
+def judges(check_id: str, internal: bool) -> bool:
+    return control_check_role(check_id) is not None or internal in _JUDGED_KINDS.get(check_id, ())
 
 
 def row_for(rows: list[dict], role: str, target) -> dict:
@@ -138,11 +149,21 @@ def shift_rows(exp: Experiment) -> list[str]:
     roles = {r["role"] for r in exp.rules["control_roles"]}
     rows = exp.rules["expectations"]
     layouts = _used_layouts(exp)
+    required = exp.rules["qc"]["required_checks"]
+    used = {target for pairs in layouts.values() for _, target in pairs}
     out = []
     for i, row in enumerate(rows):
         if row["outcome"] != "shift_le":
             continue
         where, ref = f"rules.expectations[{i}] ({row['role']})", row["shift"]["reference_role"]
+        mine = [t for t in exp.targets if t.target_id in used and row_for(rows, row["role"], t) is row]
+        unjudged = [t.target_id for t in mine
+                    if not any(judges(c, t.target_role == "internal_control") and check_role(c) == row["role"]
+                               for c in required)]
+        with_wells = {target for pairs in layouts.values() for role, target in pairs if role == row["role"]}
+        if len(unjudged) == len(mine) or with_wells.intersection(unjudged):
+            out.append(f"{where}: no required check judges this shift_le row"
+                       f"{f' for target(s) {chr(44).join(unjudged)}' if unjudged else ''}, so it would be ignored")
         if ref not in roles:
             out.append(f"{where}: shift reference_role {ref!r} is not declared in rules.control_roles")
         elif ref == row["role"]:

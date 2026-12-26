@@ -10,19 +10,12 @@ from __future__ import annotations
 from decimal import Decimal
 from typing import Any
 
-from ..config.contracts import row_for
-from ..model.coverage import CHECK_NEEDS
+from ..config.contracts import check_role, judges, row_for
 from ..model.registry import CONTROL_CHECK_TEMPLATE, control_check_role, register_check
 from .evaluation import Context, Finding, Well, decimal, position
 
 CONTROL_CHECKS = ("ntc_clean", "extraction_blank_clean", "positive_control", "matrix_negative", "ipc_matrix_control")
-# the one built-in check that reads internal-control targets only; `matrix_negative` reads the others only
-_INTERNAL_ONLY, _NEVER_INTERNAL = "ipc_matrix_control", "matrix_negative"
 NO_WELLS = "NOT_EVALUABLE_no_wells"
-
-
-def check_role(check_id: str) -> str:
-    return control_check_role(check_id) or CHECK_NEEDS[check_id][0]
 
 
 def applies(ctx: Context, check_id: str, target_id: str) -> dict[str, Any] | None:
@@ -32,7 +25,7 @@ def applies(ctx: Context, check_id: str, target_id: str) -> dict[str, Any] | Non
     internal-control target only where a row says what is expected of it, and so does `control:<role>` any target.
     """
     internal = ctx.is_internal(target_id)
-    if (check_id == _INTERNAL_ONLY and not internal) or (check_id == _NEVER_INTERNAL and internal):
+    if check_id in CONTROL_CHECKS and not judges(check_id, internal):
         return None
     row = row_for(ctx.rules["expectations"], check_role(check_id), ctx.targets[target_id])
     if not row and (internal or control_check_role(check_id)):

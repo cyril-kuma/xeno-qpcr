@@ -219,8 +219,9 @@ def _shift_control(df, plate, target, role, expect, verdicts):
     here = df[(df.target == target) & (df.state != "excluded")]
     wells = here[here.role == role]
     reference = here[(here.role == expect["reference_role"]) & (here.state == "amplified")]
-    if wells.empty or reference.empty:
-        verdicts.append(_verdict(plate, target, expect["check"], "not_evaluable", "review", "NOT_EVALUABLE_no_reference"))
+    missing = "no_wells" if wells.empty else "no_reference" if reference.empty else ""
+    if missing:
+        verdicts.append(_verdict(plate, target, expect["check"], "not_evaluable", "review", f"NOT_EVALUABLE_{missing}"))
         return
     shift = (wells.cq - reference.cq.mean()).round(9)
     bad = wells[(wells.state != "amplified") | (shift > expect["max_shift_cq"])]

@@ -23,7 +23,7 @@ from ..qc.evaluation import context
 from ..qc.ipc import evaluate_ipc
 from ..qc.plate_map_gate import ValidatedObservations, reconcile
 from ..qc.verdicts import evaluate
-from .ingest import DERIVED, OUTPUTS
+from .ingest import DERIVED, OUTPUTS, _listed_by_manifest
 from .pipeline import compile_design, load, reconcile_policy
 
 _NEEDED = ("observations.csv", "plate_map_validation.csv")
@@ -74,16 +74,25 @@ def _unread(exp: Experiment) -> list[str]:
     return sorted(used - read)
 
 
-def run(experiment: Path, source: Path, out: Path, argv: Sequence[str], warn: Callable[[str], None]) -> str:
-    exp = load(experiment)
-    written = [out / name for name in DERIVED]
+def run(experiment: Path, source: Path, argv: Sequence[str], warn: Callable[[str], None]) -> str:
+    written = [source / name for name in DERIVED]
+    try:
+        exp = load(experiment)
+    except Exception:
+        for stale in _listed_by_manifest(source, written):
+            stale.unlink(missing_ok=True)
+        raise
     inputs = {p.resolve() for p in [*exp.files, *(exp.source_path(plate) for plate in exp.plates)]}
-    clashes = [str(p) for p in [*written, out / MANIFEST_NAME] if p.resolve() in inputs]
+    clashes = [str(p) for p in [*written, source / MANIFEST_NAME] if p.resolve() in inputs]
     if clashes:
-        raise ConfigError(f"--out {out} would overwrite input file(s) of this experiment: {', '.join(clashes)}")
-    for stale in written:
+        raise ConfigError(f"--in {source} would overwrite input file(s) of this experiment: {', '.join(clashes)}")
+    for stale in _listed_by_manifest(source, written):
         stale.unlink(missing_ok=True)
     earlier = _manifest_of(exp, source)
+    unlisted = [p.name for p in written if p.exists()]
+    if unlisted:
+        raise ConfigError(f"--in {source} holds {', '.join(unlisted)} that no earlier run's manifest lists; "
+                          "move it away first")
     manifest = start_run(argv, exp)
     manifest.inputs = list(earlier["inputs"])        # the exports that were ingested, wherever data_root points now
     validated = _validated(exp, source)
@@ -95,18 +104,16 @@ def run(experiment: Path, source: Path, out: Path, argv: Sequence[str], warn: Ca
         if row["excluded_wells"]:
             warn(f"plate {row['plate_id']}: omitted wells were not evaluated: {', '.join(row['excluded_wells'])}")
 
-    out.mkdir(parents=True, exist_ok=True)
-    if out.resolve() == source.resolve():        # one folder, one manifest: it keeps naming the ingest outputs
-        for entry in earlier["outputs"]:
-            name = entry["path"].removesuffix(".csv")
-            if name in OUTPUTS:
-                manifest.add_output(out / entry["path"], OUTPUTS[name])
-        manifest.earlier_commands = earlier["commands"]
-    manifest.add_output(write_table("verdict", verdicts, out / "verdicts.csv"), "verdict")
+    for entry in earlier["outputs"]:                 # one folder, one manifest: it keeps naming the ingest outputs
+        name = entry["path"].removesuffix(".csv")
+        if name in OUTPUTS:
+            manifest.add_output(source / entry["path"], OUTPUTS[name])
+    manifest.earlier_commands = earlier["commands"]
+    manifest.add_output(write_table("verdict", verdicts, source / "verdicts.csv"), "verdict")
     table = pd.DataFrame(flags, columns=columns_of("ipc_flag"), dtype=object)
-    manifest.add_output(write_table("ipc_flag", table, out / "ipc_flags.csv"), "ipc_flag")
+    manifest.add_output(write_table("ipc_flag", table, source / "ipc_flags.csv"), "ipc_flag")
     manifest.notes.append("gate not applied: verdicts withhold nothing until the gate runs")
-    manifest.write(out)
+    manifest.write(source)
     count = verdicts["status"].value_counts()
     return (f"{len(verdicts)} verdicts, {count.get('fail', 0)} fail, {count.get('not_evaluable', 0)} not_evaluable; "
             "the gate has not been applied")

@@ -192,6 +192,17 @@ def test_ipc_flags_by_scope(scope, keys):
     assert [(r["sample_id"], r["well"], r["ipc_pass"]) for r in evaluate_ipc(ctx)] == keys
 
 
+@pytest.mark.parametrize("scope, partner", [("per_sample", None), ("per_well", "A")])
+def test_a_sample_without_internal_control_wells_has_a_failing_flag(scope, partner):
+    ic = Target(target_id="IC", reporter="Cy5", chemistry="probe", target_role="internal_control",
+                multiplexed_with=partner)
+    ctx = context([well("A1", "sample", 25.0, "s1"), well("A2", "sample", 25.0, "s2")], [])
+    ctx.targets["IC"] = ic
+    ctx.wells[("P1", "IC")] = [well("A1", "sample", 25.0, "s1")]
+    ctx.rules["ipc"] = {"scope": scope, "ipc_cq_max": 32}
+    assert [(r["sample_id"], r["ipc_pass"]) for r in evaluate_ipc(ctx)] == [("s1", True), ("s2", False)]
+
+
 @pytest.mark.parametrize("omitted, amplified, expected", [
     # a silent level: one verdict for the batch of its wells
     ([], [well("A2", "standard", None, "blank_e1", quantity=100.0)], [("fail", "E1", ["A2"])]),
