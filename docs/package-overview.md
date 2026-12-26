@@ -12,7 +12,7 @@ scripts do not do it either (see the [legacy banner](../README.md#legacy-pipelin
 ## Status
 
 Merged: Phase 0 (skeleton, synthetic fixture, oracle), Phase 1 (contracts, configuration, ingest, layout), the
-decoupling of the engine from study-specific values and controls, the Phase 2 rule contracts, export integrity checks
+decoupling of the engine from study-specific values and controls, the Phase 2 rule contracts, export integrity checks,
 a second (gene-expression) fixture kind, and the per-plate verdict table (`qpkg qc`). The gate, calling and quantification are not built.
 
 | Exists and works | Scheduled (raises `NotImplementedInPhase`) |
@@ -20,7 +20,7 @@ a second (gene-expression) fixture kind, and the per-plate verdict table (`qpkg 
 | `qpkg validate`: schema and cross-field validation of a config set, every violation listed | `gate`, `call`, `run`, `override` (Phase 2) |
 | `qpkg plan compile`: neutral plan (`neutral-0.1` / `0.2`) to a config set, defaults reported | `report`, `export`, `import`, `compare-legacy`, `miqe` (Phase 3) |
 | `qpkg ingest`: QuantStudio xlsx to validated observations, wells, audit, reconciliation, plates table and `run_manifest.json` | plugin discovery, `generic_csv` |
-| `qpkg qc EXP --in DIR`: `verdicts.csv` and `ipc_flags.csv` of an ingested run; nothing is withheld yet (no gate) | curve fit, dispersion, trend, specificity: a required one is `not_evaluable` |
+| `qpkg qc EXP --in DIR`: `verdicts.csv` and `ipc_flags.csv` of an ingested run; nothing is withheld yet (no gate) | curve fit, dispersion, specificity, vendor cross-check: a required one is `not_evaluable` |
 | `qpkg schema emit` / `check`; `qpkg fixture generate` / `verify` | |
 | `examples/`: a neutral two-target config set and one worked study example | |
 

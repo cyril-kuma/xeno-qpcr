@@ -136,7 +136,7 @@ evidence is absent or the check is not built; it is never a pass. Control wells 
 | `matrix_negative` | no analyte amplifies in the matrix-only control | Implemented |
 | `ipc_matrix_control` | the internal control meets its expectation row in the matrix control | Implemented |
 | `control:<role>` | a custom control role meets its expectation row | Implemented |
-| `standards_complete` | enough levels and replicates amplified | Implemented |
+| `standards_complete` | every routine level has at least `min_replicates_amplified` amplified wells, and at least `curve_fit.min_levels` levels do | Implemented |
 | `curve_fit` | R2, slope and efficiency of Cq against log10(quantity) are within limits | Phase 2: `not_evaluable` |
 | `replicate_dispersion` | standard replicate Cq range is within the limit | Phase 2: `not_evaluable` |
 | `specificity` | validation plates show no off-target amplification; missing evidence is never "clean" | Phase 2: `not_evaluable` |
@@ -157,11 +157,12 @@ handling.
 
 ## Gate (S4, specified, Phase 2)
 
-A plate x target is `closed` when any verdict that withholds it has failed; `review` verdicts are listed but do not
-close. A verdict can withhold its own target, dependent targets, the whole plate, or (rule contracts 3) every sample
-sharing a sample attribute with the failing control; this last form is refused today. A written override can waive named verdicts, giving
-`open_override`. Closed pairs go to a re-run list with reason codes. A `specificity` failure closes dependents only when
-a calling rule relies on specificity.
+A plate x target is `closed` when any verdict that withholds it is `fail` or `not_evaluable`; `not_evaluable` does not
+close when `gate.not_evaluable_as` is `pass` (default `fail`). `review` verdicts are listed but do not close. A verdict
+can withhold its own target, dependent targets, the whole plate, or (rule contracts 3) every sample sharing a sample
+attribute with the failing control; this last form is refused today. A written override can waive named verdicts,
+giving `open_override`. Closed pairs go to a re-run list with reason codes. A `specificity` verdict that is `fail`, or
+`not_evaluable` under the same setting, closes dependents only when a calling rule relies on specificity.
 
 *MIQE topics served (once built):* data quality summary; disposition of outliers and overrides.
 
@@ -171,7 +172,8 @@ For each plate, sample and target:
 
 1. A closed pair is `withheld`. No Cq decision is made.
 2. A well is positive when `amplified` with Cq at or below `positive_cq_max` (inclusive). Later amplification is
-   `negative` with the reason recorded.
+   `negative` with the reason recorded. `no_signal`, `inconclusive` and `undetermined` wells are not positive, so an
+   inconclusive well can end in a `negative` call; `excluded` wells are ignored.
 3. Replicate wells are combined by the replicate policy: `any`, `majority` or `all`, or an ordered clause table that
    may also return `indeterminate` (rule contracts 2; the table is refused today). Disagreeing or widely spread replicates are flagged.
 4. A positive with Cq above `low_level_cq_min_exclusive` is labelled `low_level`.
