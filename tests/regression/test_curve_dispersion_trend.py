@@ -28,7 +28,8 @@ from qpkg.qc.trend import evaluate_trend, flagged_plates
 from qpkg.qc.vendor_crosscheck import evaluate_vendor_crosscheck
 from qpkg.qc.verdicts import evaluate as verdict_table
 from qpkg.qc.window import run_mean_sd
-from tests.regression._support import REPO, VARIANTS, assert_curves_match, compile_config, oracle, plates_for
+
+from ._support import REPO, VARIANTS, assert_curves_match, compile_config, oracle, plates_for
 
 CHECKS = ("curve_fit", "replicate_dispersion", "vendor_crosscheck", "positive_control_trend")
 ALL_VARIANTS = sorted(p.name for p in VARIANTS.iterdir() if (p / "variant.json").is_file())
