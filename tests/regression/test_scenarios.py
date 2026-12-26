@@ -65,7 +65,9 @@ def run_to(target: str, scenario_id: str, tmp_path: Path) -> Path:
     stage("ingest", exp, "--out", str(out))
     stage("qc", exp, "--in", str(out))
     if target in ("gate", "calls"):
-        stage("gate", exp, "--in", str(out), "--out", str(out))
+        gated = tmp_path / "gated"
+        stage("gate", exp, "--in", str(out), "--out", str(gated))
+        out = gated
     if target == "calls":
         stage("call", exp, "--gated", str(out), "--out", str(out))
     return out

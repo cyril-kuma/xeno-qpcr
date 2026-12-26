@@ -60,7 +60,7 @@
       {"op": "yaml", "file": "rules.yaml", "path": "checks.extraction_blank_clean.withholds", "value": [{"group_by": "batch"}]}],
      "expect": [
       {"stage": "ingest", "owner": "PR-B", "pending": false, "expect": {"exit": 0, "stderr": ["QC not performed (Phase 2 not run)"]}},
-      {"stage": "verdicts", "owner": "PR-C1", "pending": true, "expect": {"rows": [{"check_id": "extraction_blank_clean", "plate_id": "D02", "target_id": "T1", "status": "fail"}, {"check_id": "extraction_blank_clean", "plate_id": "D02", "target_id": "T2", "status": "fail"}, {"check_id": "extraction_blank_clean", "plate_id": "D02", "target_id": "T3", "status": "fail"}], "only_failing": ["extraction_blank_clean"], "group": {"attribute": "batch", "value": "E1"}}},
+      {"stage": "verdicts", "owner": "PR-C1", "pending": false, "expect": {"rows": [{"check_id": "extraction_blank_clean", "plate_id": "D02", "target_id": "T1", "status": "fail"}, {"check_id": "extraction_blank_clean", "plate_id": "D02", "target_id": "T2", "status": "fail"}, {"check_id": "extraction_blank_clean", "plate_id": "D02", "target_id": "T3", "status": "fail"}], "only_failing": ["extraction_blank_clean"], "group": {"attribute": "batch", "value": "E1"}}},
       {"stage": "calls", "owner": "PR-C1 + PR-D + PR-E", "pending": true, "expect": {"withheld": {"samples": {"D02": ["SYN_013", "SYN_014", "SYN_015", "SYN_016", "SYN_017"], "D03": ["SYN_019", "SYN_020"]}, "targets": ["T1", "T2", "T3"]}}}]
     },
     {"id": "Q05", "title": "two sample names are exchanged in the export of plate D01",

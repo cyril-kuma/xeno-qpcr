@@ -82,7 +82,8 @@ def test_a_key_is_classified_once(accepted):
 
 def test_a_rule_feature_is_executable_only_once_its_engine_pr_has_landed():
     assert {f for f, feature in features.FEATURES.items() if feature.executable} == {
-        "outcome_shift_le", "check_control_role"}                                  # PR-C1
+        "outcome_shift_le", "check_control_role",                                  # PR-C1
+        "withholds_group_by"}                                                       # PR-D
     assert all(feature.owner for feature in features.FEATURES.values())
     assert features.FEATURES["standards_background"].permanent_until == "Phase 4"
 
