@@ -192,6 +192,48 @@ def test_a_failed_load_keeps_inputs_beside_an_earlier_manifest(tmp_path):
     assert not exp.with_name("observations.csv").exists() and not exp.with_name("run_manifest.json").exists()
 
 
+@pytest.mark.parametrize("manifest", [None, {"outputs": [{"path": "observations.csv"}]}])
+def test_ingest_into_another_config_folder_is_refused_untouched(tmp_path, manifest):
+    exp = compile_config("syn-core", tmp_path / "a")
+    other = compile_config("syn-core", tmp_path / "b").parent
+    if manifest is not None:
+        (other / "run_manifest.json").write_text(json.dumps(manifest))
+    before = {p: p.read_bytes() for p in other.rglob("*") if p.is_file()}
+    result = cli("ingest", str(exp), "--out", str(other))
+    assert result.returncode == 5 and "plates.csv" in result.stderr
+    assert {p: p.read_bytes() for p in other.rglob("*") if p.is_file()} == before
+
+
+@pytest.mark.parametrize("column, value, code", [("CT", None, 4), ("Reporter", "VIC", 2)])
+def test_a_corrected_rerun_into_the_same_folder_succeeds(tmp_path, column, value, code):
+    def fault(ws):
+        header, columns = _titles(ws)
+        if value is None:
+            ws.cell(header, columns[column], "Other")
+        else:
+            _set(ws, lambda g: g("Target Name") == "IPC", column, lambda v: value)
+
+    result, out = _ingest(tmp_path, fault)
+    assert result.returncode == code, result.stderr
+    assert (out.root / "plates.csv").exists() == (code == 2)
+    exp = tmp_path / "config" / "experiment.yaml"
+    set_data_root(exp, plates_for("syn-core"))
+    assert cli("ingest", str(exp), "--out", str(out.root)).returncode == 0
+
+
+def test_an_unreadable_cell_is_reported_with_the_other_disagreements(tmp_path):
+    def wrong_name(frame):
+        return frame.assign(experiment_name=["other run" if p == "R01" else "" for p in frame.plate_id])
+
+    result, out = _ingest(tmp_path, lambda ws: _set(ws, lambda g: g("Well Position") == "A1" and
+                                                   g("Target Name") == "Pf", "CT", lambda v: "12,5"),
+                          plates=wrong_name, file=R01.replace("R01", "R02"))
+    assert result.returncode == 2
+    assert "'12,5' is not a number" in result.stderr and "'other run'" in result.stderr
+    audit = set(out.table("ingest_audit").plate_id)
+    assert "R01" in audit and "R02" not in audit
+
+
 # --- Q-2 ------------------------------------------------------------------------------------------------------
 
 def _scale_pf_standards(factor: float):

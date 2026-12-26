@@ -102,28 +102,28 @@ def ingest(exp: Experiment, warn: Callable[[str], None] = lambda _: None) -> Ing
         adapter = adapters.get_adapter(plate.adapter)
         path = exp.source_path(plate)
         digest = sha256_file(path) if path.is_file() else None
-        raw = adapter.read(path, plate.adapter_options)
         dialect = adapter.dialect(plate.adapter_options)
-        checked = guard(raw, path, dialect)
         digests.setdefault(digest, []).append(plate.plate_id)
-        if plate.experiment_name is None:
-            unchecked.setdefault("no experiment_name is declared, so the export's run identity was not compared",
-                                 []).append(plate.plate_id)
-        for field in ("quantity", "reporter"):
-            if not raw.attrs.get(f"has_{field}", False):
-                unchecked.setdefault(f"the export has no {dialect['columns'][field]} column, so the {field} was "
-                                     "not checked", []).append(plate.plate_id)
-        design = compile_layout(exp.layouts[plate.layout], plate, exp.assignment, _internal_controls(exp)).frame
-        identity, found = run_identity(plate, raw)
-        quantity_done, found_quantity = standard_quantities(plate, raw, design, targets)
-        reporter_done, found_reporter = reporters(plate, raw, targets)
-        problems += [*found, *found_quantity, *found_reporter]
-        empty = raw.attrs.get("empty_wells", [])
-        audit.append({"plate_id": plate.plate_id, "source_file": plate.source_file, "adapter": plate.adapter,
-                      "sha256": digest, "n_rows": len(raw), "coerced_values": raw.attrs.get("coerced_values", 0),
-                      **checked, **identity, "quantity_checked": quantity_done, "reporter_checked": reporter_done,
-                      "n_empty_wells": len(empty), "empty_wells": ";".join(empty)})
         try:
+            raw = adapter.read(path, plate.adapter_options)
+            checked = guard(raw, path, dialect)
+            if plate.experiment_name is None:
+                unchecked.setdefault("no experiment_name is declared, so the export's run identity was not compared",
+                                     []).append(plate.plate_id)
+            for field in ("quantity", "reporter"):
+                if not raw.attrs.get(f"has_{field}", False):
+                    unchecked.setdefault(f"the export has no {dialect['columns'][field]} column, so the {field} was "
+                                         "not checked", []).append(plate.plate_id)
+            design = compile_layout(exp.layouts[plate.layout], plate, exp.assignment, _internal_controls(exp)).frame
+            identity, found = run_identity(plate, raw)
+            quantity_done, found_quantity = standard_quantities(plate, raw, design, targets)
+            reporter_done, found_reporter = reporters(plate, raw, targets)
+            problems += [*found, *found_quantity, *found_reporter]
+            empty = raw.attrs.get("empty_wells", [])
+            audit.append({"plate_id": plate.plate_id, "source_file": plate.source_file, "adapter": plate.adapter,
+                          "sha256": digest, "n_rows": len(raw), "coerced_values": raw.attrs.get("coerced_values", 0),
+                          **checked, **identity, "quantity_checked": quantity_done, "reporter_checked": reporter_done,
+                          "n_empty_wells": len(empty), "empty_wells": ";".join(empty)})
             states = assign_states(raw.assign(plate_id=plate.plate_id), adapter.vocabulary(plate.adapter_options),
                                    exp.instrument.n_cycles)
         except IngestIntegrityError as exc:

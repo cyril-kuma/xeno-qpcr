@@ -37,7 +37,9 @@ exported standard Quantity against the layout within the assay's `standards.quan
 its profile; no engine value, absent means an error naming the key), the Reporter against the assay's, and any Cq above
 the instrument's `n_cycles`. Two plates whose export files are identical also abort. An undeclared
 `experiment_name` or an export without a Quantity or Reporter column does not abort, but is warned on stderr and
-recorded in the audit. An `--out` where ingest would overwrite a file the experiment reads is refused. Rows with no sample, target and task are skipped and listed in the audit. `plates.csv` in
+recorded in the audit. An `--out` where ingest would overwrite a file the experiment reads, or that
+holds a `plates.csv` no earlier run's manifest lists, is refused. Rows with no sample, target and task are skipped and
+listed in the audit. `plates.csv` in
 the output is the plates table with all its columns. `qpkg ingest` reports "QC not performed (Phase 2 not run)" on
 stderr and in the manifest notes: exit 0 is not a pass.
 

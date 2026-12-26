@@ -8,9 +8,8 @@ from pathlib import Path
 
 import pandas as pd
 
-from ..model.checks import schema_errors
-from ..model.errors import ConfigError, IngestIntegrityError, PlateMapError, SchemaViolation
-from ..model.tables import columns_of, parse_row, write_table
+from ..model.errors import ConfigError, IngestIntegrityError, PlateMapError
+from ..model.tables import columns_of, write_table
 from ..provenance.manifest import MANIFEST_NAME, start_run
 from .pipeline import ingest, load
 
@@ -26,18 +25,8 @@ def _frame(name: str, rows: list[dict]) -> pd.DataFrame:
 
 
 def _plates_table(exp, path: Path) -> Path:
-    """The plates table as the user wrote it, every column kept (run date, operator, extra columns).
-
-    `write_table` writes only the columns its schema names, so the extra columns need this path; each row is
-    still checked against the `plate` schema first.
-    """
-    rows = exp.documents[exp.doc["plates"]]
-    columns = list(rows[0]) if rows else []
-    problems = [p for i, row in enumerate(rows) for p in schema_errors("plate", parse_row("plate", row),
-                                                                       f"plates row {i + 1}")]
-    if problems:
-        raise SchemaViolation("\n".join(problems[:20]))
-    pd.DataFrame(rows, columns=columns, dtype=object).to_csv(path, index=False, lineterminator="\n")
+    """The plates table as the user wrote it, every column kept (run date, operator, extra columns)."""
+    pd.DataFrame(exp.documents[exp.doc["plates"]], dtype=object).to_csv(path, index=False, lineterminator="\n")
     return path
 
 
@@ -63,6 +52,10 @@ def run(experiment: Path, out: Path, argv: Sequence[str], warn: Callable[[str], 
     if clashes:
         raise ConfigError(f"--out {out} would overwrite input file(s) of this experiment: {', '.join(clashes)}; "
                           "choose another output folder")
+    plates_out = out / "plates.csv"
+    if plates_out.exists() and plates_out not in _listed_by_manifest(out, written):
+        raise ConfigError(f"--out {out} holds a plates.csv that no earlier run's manifest lists, so it may be a "
+                          "config folder's input; choose another output folder")
     # a re-used directory must not keep tables or a manifest of an earlier run
     for stale in written:
         stale.unlink(missing_ok=True)
@@ -75,28 +68,29 @@ def run(experiment: Path, out: Path, argv: Sequence[str], warn: Callable[[str], 
     def emit(name: str, frame: pd.DataFrame) -> None:
         manifest.add_output(write_table(OUTPUTS[name], frame, out / f"{name}.csv"), OUTPUTS[name])
 
-    manifest.add_output(_plates_table(exp, out / "plates.csv"), OUTPUTS["plates"])
+    def finish(note: str, exit_code: int = 0) -> None:
+        manifest.add_output(_plates_table(exp, plates_out), OUTPUTS["plates"])
+        manifest.notes.append(note)
+        manifest.write(out, exit_code=exit_code)
+
     try:
         result = ingest(exp, warn)
     except IngestIntegrityError as exc:
         if exc.audit:
             emit("ingest_audit", _frame("ingest_audit", exc.audit))
-        manifest.notes.append("aborted: an export does not agree with the configuration")
-        manifest.write(out, exit_code=int(exc.exit_code))
+        finish("aborted: an export does not agree with the configuration", int(exc.exit_code))
         raise
     except PlateMapError as exc:
         if exc.rows:
             emit("plate_map_validation", _frame("plate_map_validation", exc.rows))
         if exc.specimens:
             emit("specimen_reconciliation", _frame("specimen_reconciliation", exc.specimens))
-        manifest.notes.append("aborted: plate-map or specimen reconciliation mismatch")
-        manifest.write(out, exit_code=int(exc.exit_code))
+        finish("aborted: plate-map or specimen reconciliation mismatch", int(exc.exit_code))
         raise
     emit("observations", result.validated.frame)
     emit("wells", result.design.frame)
     emit("ingest_audit", _frame("ingest_audit", result.audit))
     emit("plate_map_validation", _frame("plate_map_validation", result.validated.validation))
     emit("specimen_reconciliation", _frame("specimen_reconciliation", result.specimens))
-    manifest.notes.append(QC_NOTE)
-    manifest.write(out)
+    finish(QC_NOTE)
     return [out / f"{name}.csv" for name in OUTPUTS]
