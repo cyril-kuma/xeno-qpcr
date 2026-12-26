@@ -5,7 +5,9 @@ no check and holds no acceptance value. Where the table or the rules leave it un
 
 - The pairs come from the reconciled plate map, never from the verdict rows.
 - A required check without a verdict where it applies counts as failed, whatever `gate.not_evaluable_as` says.
-- A verdict made under other rules, or naming an unknown plate, target or check, is refused.
+- A verdict made under other rules, or naming an unknown plate or target, or a group value that no listed sample
+  has for that attribute, is refused. A check the rules do not list is accepted: if it withholds and nothing names
+  what, it closes its own pair.
 
 `withholds` is the union of the check's entry in `rules.checks`, the expectation rows of the role it reads and the
 pairs the verdict itself resolved; a blocking verdict that names nothing closes its own pair. A verdict without a
@@ -166,6 +168,11 @@ def _verdict_records(verdicts: Verdicts, run: _Run, rules_hash: str) -> list[dic
             problems.append(f"verdict {vid}: unknown plate {scope['plate_id']!r}")
         if scope.get("target_id") and scope["target_id"] not in run.targets:
             problems.append(f"verdict {vid}: unknown target {scope['target_id']!r}")
+        group = scope.get("group")
+        if group:
+            listed = [a for a in run.attributes.values() if group["attribute"] in a]
+            if listed and group["value"] not in {a[group["attribute"]] for a in listed} - {""}:
+                problems.append(f"verdict {vid}: no sample has {group['attribute']} {group['value']!r}")
         records.append(row)
     if problems:
         raise SchemaViolation("the verdict table does not belong to this run:\n  - " + "\n  - ".join(problems))
@@ -253,6 +260,9 @@ def apply_gate(validated: ValidatedObservations, verdicts: Verdicts, rules: Mapp
                rules_hash: str) -> tuple[GatedObservations, GateDecisions, pd.DataFrame]:
     """The gated observations, one decision per plate x target and the re-run list.
 
+    The re-run list holds the pairs with withheld calls (section `withheld`), then those with review items
+    (section `review`).
+
     `rules_hash` is the digest of the rules file `rules` were read from; every verdict must carry it. A closed pair
     stays in the observations, marked. Overrides waive named blocking verdicts, one pair at a time.
     """
@@ -292,7 +302,14 @@ def apply_gate(validated: ValidatedObservations, verdicts: Verdicts, rules: Mapp
     def ordered(ids: set[str]) -> list[str]:
         return sorted(ids, key=lambda v: (by_id[v]["check_id"], v))
 
-    decisions, rerun, state = [], [], {}
+    def rerun_row(section: str, pair: Pair, ids: list[str], n_withheld: int, action: str,
+                  samples: list[str]) -> dict[str, Any]:
+        return {"section": section, "plate_id": pair[0], "target_id": pair[1], "failing_verdict_ids": ids,
+                "reason_codes": list(dict.fromkeys(by_id[v].get("reason_code") or by_id[v]["check_id"] for v in ids)),
+                "corrective_actions": list(dict.fromkeys(_corrective(run, by_id[v], pair[1]) for v in ids)),
+                "n_calls_withheld": n_withheld, "suggested_action": action, "withheld_samples": samples}
+
+    decisions, rerun, reviews, state = [], [], [], {}
     for pair in run.pairs:
         plate, target = pair
         mine = waived.get(pair, {})
@@ -313,24 +330,22 @@ def apply_gate(validated: ValidatedObservations, verdicts: Verdicts, rules: Mapp
                 "closed" if (closed if s is None else bool(left)) else "open_override" if ids & set(mine) else "open",
                 tuple(ordered(left)), tuple(sorted({o for v in ids for o in mine.get(v, [])})))
         review = {r["verdict_id"] for r in records
-                  if r["on_fail"] == "review" and r["scope"].get("plate_id", plate) == plate
-                  and (r["status"] == "fail" and r["scope"].get("target_id") == target
-                       or "missing" in r and run.concerns(r["scope"]["target_id"], target))}
+                  if r["on_fail"] == "review" and (r["status"] == "fail" or "missing" in r)
+                  and r["scope"].get("plate_id", plate) == plate
+                  and (not r["scope"].get("target_id") or run.concerns(r["scope"]["target_id"], target))}
         partial_samples = [] if closed else withheld
         decisions.append({"plate_id": plate, "target_id": target, "gate": gate, "failing_checks": ordered(everything),
                           "review_checks": ordered(review), "override_ids": used,
                           "rerun_required": closed or bool(withheld), "rules_hash": rules_hash,
                           "withheld_samples": partial_samples})
         if closed or withheld:
-            ids = ordered(everything - set(mine))
-            rerun.append({
-                "plate_id": plate, "target_id": target, "failing_verdict_ids": ids,
-                "reason_codes": list(dict.fromkeys(by_id[v].get("reason_code") or by_id[v]["check_id"] for v in ids)),
-                "corrective_actions": list(dict.fromkeys(_corrective(run, by_id[v], target) for v in ids)),
-                "n_calls_withheld": len(withheld),
-                "suggested_action": f"Re-run plate {plate} for target {target}." if closed else
-                                    f"Re-run the withheld samples of plate {plate} for target {target}.",
-                "withheld_samples": partial_samples})
+            rerun.append(rerun_row(
+                "withheld", pair, ordered(everything - set(mine)), len(withheld),
+                f"Re-run plate {plate} for target {target}." if closed else
+                f"Re-run the withheld samples of plate {plate} for target {target}.", partial_samples))
+        if review:
+            reviews.append(rerun_row("review", pair, ordered(review), 0,
+                                     f"Review the flagged checks of plate {plate} for target {target}.", []))
 
     frame = validated.frame.copy()
     where = {tuple(r[k] for k in _KEY): r for r in validated.validation}
@@ -345,4 +360,4 @@ def apply_gate(validated: ValidatedObservations, verdicts: Verdicts, rules: Mapp
         frame[column] = pd.Series([m[i] for m in marks], index=frame.index, dtype=object)
     return (GatedObservations(frame, _TOKEN),
             GateDecisions.validate(pd.DataFrame(decisions, columns=columns_of("gate_decision"), dtype=object)),
-            pd.DataFrame(rerun, columns=columns_of("rerun_list"), dtype=object))
+            pd.DataFrame(rerun + reviews, columns=columns_of("rerun_list"), dtype=object))

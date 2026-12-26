@@ -43,7 +43,9 @@ def validate_overrides(overrides: Sequence[Mapping[str, Any]], verdicts: Verdict
             problems.append(f"{where}: no such verdict in the verdict table: {', '.join(unknown)}")
         if record.get("verdict_table_sha256") != verdicts.sha256:
             problems.append(f"{where}: verdict_table_sha256 is missing or does not match this verdict table "
-                            f"({verdicts.sha256}); review the current verdicts and record the override again")
+                            f"({verdicts.sha256}); review the current verdicts, delete the record with override_id "
+                            f"{record['override_id']} from the overrides file, then record it again with "
+                            "`override add` if it is still justified")
         out.append(record)
     if problems:
         raise InvalidOverride("invalid override:\n" + "\n".join(f"  - {p}" for p in problems))

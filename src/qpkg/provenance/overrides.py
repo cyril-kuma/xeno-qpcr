@@ -33,8 +33,6 @@ def append_override(path: Path, record: Mapping[str, Any]) -> None:
     """Append `record` to the overrides file, leaving the text of the earlier records as it is."""
     path = Path(path)
     held = read_overrides(path) if path.is_file() else []
-    if record["override_id"] in {r.get("override_id") for r in held}:
-        raise InvalidOverride(f"override {record['override_id']}: the id is already used in {path}")
     text = path.read_text(encoding="utf-8").rstrip() if path.is_file() else ""
     if not held and text == "[]":
         text = ""

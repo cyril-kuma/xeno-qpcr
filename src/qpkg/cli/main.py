@@ -89,7 +89,6 @@ def build_parser() -> argparse.ArgumentParser:
     ov.add_argument("--verdict", action="append", required=True, help="verdict id to waive (repeatable)")
     ov.add_argument("--reason", required=True, help="written reason, at least 30 characters")
     ov.add_argument("--author", required=True)
-    ov.add_argument("--id", dest="override_id", help="default: the next free O<n>")
     ov.add_argument("--overrides", help="file to append to (default: the file the experiment names, which must "
                                      "already exist, for example holding [])")
 
@@ -160,18 +159,17 @@ def _dispatch(args: argparse.Namespace, parser: argparse.ArgumentParser, argv: l
     elif args.command == "gate":
         from . import gate
 
-        closed = gate.run(Path(args.experiment), Path(args.source), Path(args.out),
+        closed, code = gate.run(Path(args.experiment), Path(args.source), Path(args.out),
                           Path(args.overrides) if args.overrides else None, [CLI_NAME, *argv],
-                          lambda message: _warn(args, message))
+                          lambda message: _warn(args, message), args.fail_on_closed)
         _say(args, f"gate complete: {closed} plate x target pair(s) closed: {args.out}")
-        if closed and args.fail_on_closed:
-            return int(Exit.CLOSED_PAIRS)
+        return int(code)
     elif args.command == "override":
         from . import gate
 
         record, path = gate.add_override(
             Path(args.experiment), Path(args.source), Path(args.overrides) if args.overrides else None,
-            {"override_id": args.override_id, "plate_id": args.plate, "target_id": args.target,
+            {"plate_id": args.plate, "target_id": args.target,
              "verdict_ids": args.verdict, "reason": args.reason, "author": args.author},
             lambda message: _warn(args, message))
         _say(args, f"recorded override {record['override_id']} in {path}")

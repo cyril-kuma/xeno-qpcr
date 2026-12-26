@@ -354,7 +354,9 @@ def run_oracle(descriptor: dict[str, Any], plates_dir: Path, composition: Path |
         for target in analytes:
             v = vdf[(vdf.plate_id == plate["plate_id"]) & (vdf.target_id == target)]
             failing = v[(v.on_fail == "withhold") & v.status.isin(["fail", "not_evaluable"])]
-            review = v[(v.on_fail == "review") & (v.status == "fail")]
+            about = [target, "*", descriptor["ipc"].get("target_id", target)]
+            review = vdf[vdf.plate_id.isin([plate["plate_id"], "*"]) & vdf.target_id.isin(about)
+                         & (vdf.on_fail == "review") & (vdf.status == "fail")]
             if len(failing):
                 closed.add((plate["plate_id"], target))
                 closed_by[(plate["plate_id"], target)] = sorted(failing.check_id)

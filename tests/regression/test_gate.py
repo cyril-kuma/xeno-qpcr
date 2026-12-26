@@ -83,6 +83,10 @@ def gate_variant(loaded, variant, overrides=(), verdicts=None, rules=None):
     return (*apply_gate(validated, table, rules or exp.rules, overrides, exp=exp, rules_hash=digest), table)
 
 
+def section(rerun: pd.DataFrame, name: str = "withheld") -> pd.DataFrame:
+    return rerun[rerun.section == name]
+
+
 def as_oracle(decisions: pd.DataFrame, verdicts: Verdicts) -> list[tuple]:
     check_of = dict(zip(verdicts.frame.verdict_id, verdicts.frame.check_id, strict=True))
 
@@ -105,6 +109,10 @@ def test_gate_reproduces_the_oracles_decisions_and_rerun_list(loaded, variant):
     assert as_oracle(decisions.frame, table) == expected_decisions(oracle(variant, "gate_decisions"))
     expected, calls, verdicts = (oracle(variant, n) for n in ("gate_decisions", "calls", "verdicts"))
     closed = [(r.plate_id, r.target_id) for r in expected.itertuples() if r.gate == "closed"]
+    reviewed = section(rerun, "review")
+    assert list(zip(reviewed.plate_id, reviewed.target_id, strict=True)) == [
+        (r.plate_id, r.target_id) for r in expected.fillna("").itertuples() if r.review_checks]
+    rerun = section(rerun)
     assert list(zip(rerun.plate_id, rerun.target_id, strict=True)) == closed
     for row in rerun.itertuples():
         here = (verdicts.plate_id == row.plate_id) & (verdicts.target_id == row.target_id)
@@ -121,7 +129,7 @@ def test_gate_reproduces_the_oracles_decisions_and_rerun_list(loaded, variant):
 
 
 def test_T_RERUN_list_is_the_closed_pairs_of_the_core_fixture(loaded):
-    _, _, rerun, _ = gate_variant(loaded, "syn-core")
+    rerun = section(gate_variant(loaded, "syn-core")[2])
     assert set(zip(rerun.plate_id, rerun.target_id, strict=True)) == CLOSED_PAIRS
     assert list(rerun.n_calls_withheld) == [12] * 4
 
@@ -131,6 +139,7 @@ def test_an_empty_verdict_table_closes_every_pair(loaded):
     empty = adapt(oracle("syn-core", "verdicts").iloc[:0], "x").reindex(
         columns=["verdict_id", "scope", "check_id", "status", "on_fail", "rules_hash"])
     _, decisions, rerun, _ = gate_variant(loaded, "syn-core", verdicts=empty)
+    rerun = section(rerun)
     assert (decisions.frame.gate == "closed").all() and len(rerun) == len(decisions.frame) > 0
     assert set(rerun.reason_codes.sum()) == {MISSING_REASON}
 
@@ -306,6 +315,33 @@ def test_group_and_named_scopes_combine():
     assert withheld_samples(gated) == {("P1", "S1", "A"), ("P1", "S2", "A"), ("P2", "S4", "A")}
 
 
+@pytest.mark.parametrize("value", ["e1", ""])
+def test_a_group_value_no_sample_has_is_refused(value):
+    with pytest.raises(SchemaViolation, match="no sample has batch"):
+        run_small([blank(group=("batch", value))], checks=GROUP)
+
+
+# --- review items ---------------------------------------------------------------------------------
+
+@pytest.mark.parametrize(("row", "scope", "pairs"), [
+    (verdict(check="specificity", target=None, on_fail="review"), "per_sample", {("P1", "A"), ("P1", "B")}),
+    (verdict(check="specificity", plate=None, target=None, on_fail="review"), "per_sample", EVERY),
+    (verdict(check="ipc_matrix_control", target="I", on_fail="review"), "per_sample", {("P1", "A"), ("P1", "B")}),
+    (verdict(check="ipc_matrix_control", target="I", on_fail="review"), "per_well", {("P1", "A")}),
+])
+def test_a_failing_review_verdict_is_listed_on_every_pair_it_is_about(row, scope, pairs):
+    _, d, rerun, _ = run_small([row], scope=scope)
+    assert {(r.plate_id, r.target_id) for r in d.itertuples() if list(r.review_checks) == ["v1"]} == pairs
+    assert closed(d) == set()
+    assert {(r.section, r.plate_id, r.target_id) for r in rerun.itertuples()} == {("review", *p) for p in pairs}
+
+
+def test_a_closed_pair_with_a_review_item_is_in_both_sections():
+    _, _, rerun, _ = run_small([verdict(), verdict(vid="v2", on_fail="review")])
+    assert [(r.section, r.plate_id, r.target_id, list(r.failing_verdict_ids)) for r in rerun.itertuples()] == [
+        ("withheld", "P1", "A", ["v1"]), ("review", "P1", "A", ["v2"])]
+
+
 # --- overrides ------------------------------------------------------------------------------------
 
 def record(table: Verdicts, plate="P1", target="A", ids=("v1",), oid="O1", **changes):
@@ -323,7 +359,7 @@ def test_an_override_needs_every_blocking_verdict_of_its_pair(loaded):
         gated, decisions, rerun, _ = gate_variant(loaded, "syn-core", [record(table, "R06", "Po", named)])
         row = decisions.frame.query("plate_id == 'R06' and target_id == 'Po'").iloc[0]
         assert row.gate == gate and list(row.override_ids) == ["O1"] and len(row.failing_checks) == 2
-        assert row.rerun_required == (gate == "closed") and len(rerun) == (4 if gate == "closed" else 3)
+        assert row.rerun_required == (gate == "closed") and len(section(rerun)) == (4 if gate == "closed" else 3)
         pair = gated.frame.query("plate_id == 'R06' and target_id == 'Po'")
         assert set(pair.gate) == {gate} and set(pair.override_ids) == {("O1",)}
 
@@ -470,18 +506,22 @@ def test_qpkg_gate_writes_the_decisions_the_rerun_list_and_the_manifest(folder, 
     out = tmp_path / "gate"
     assert cli("gate", str(exp), "--in", str(source), "--out", str(out)).returncode == 0
     decisions, rerun = pd.read_csv(out / "gate_decisions.csv"), pd.read_csv(out / "rerun_list.csv")
+    rerun = section(rerun)
     assert set(zip(rerun.plate_id, rerun.target_id, strict=True)) == CLOSED_PAIRS
     assert (decisions.gate == "closed").sum() == 4 and rerun.reason_codes.map(codes).map(bool).all()
     manifest = json.loads((out / "run_manifest.json").read_text())
     assert manifest["gate"] == {"closed": 4, "open_override": 0, "rerun_list": "rerun_list.csv"}
+    assert manifest["commands"][0]["exit_code"] == 0
     assert cli("gate", str(exp), "--in", str(source), "--out", str(out), "--fail-on-closed").returncode == 10
     assert (out / "gate_decisions.csv").is_file()
+    assert json.loads((out / "run_manifest.json").read_text())["commands"][0]["exit_code"] == 10
 
 
 def test_fail_on_closed_passes_when_nothing_is_closed(folder, tmp_path):
     exp, source = folder("syn-generic")
     proc = cli("gate", str(exp), "--in", str(source), "--out", str(tmp_path / "out"), "--fail-on-closed")
     assert proc.returncode == 0, proc.stderr
+    assert json.loads((tmp_path / "out" / "run_manifest.json").read_text())["commands"][0]["exit_code"] == 0
 
 
 def test_override_add_then_gate_opens_the_pair_until_the_verdicts_change(folder, tmp_path):
@@ -510,6 +550,9 @@ def test_override_add_then_gate_opens_the_pair_until_the_verdicts_change(folder,
     proc = cli("gate", str(exp), "--in", str(source), "--overrides", str(path), "--out", str(out))
     assert proc.returncode == 7
     assert not (out / "gate_decisions.csv").exists()                           # no stale decisions left behind
+    assert "override_id O1 from the overrides file" in proc.stderr and "override_id O2 from" in proc.stderr
+    path.write_text("[]\n")
+    assert cli("gate", str(exp), "--in", str(source), "--overrides", str(path), "--out", str(out)).returncode == 0
 
 
 def test_T_OVR_invalid_override_file_exits_7_and_writes_nothing(folder, tmp_path):

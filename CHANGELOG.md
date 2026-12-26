@@ -25,7 +25,8 @@ quantification are not implemented.
   pipeline registries, required `experiment.analysis.pipelines`. See `docs/phase2-rule-contracts.md`.
 - `qpkg gate` and `qpkg override add`: the gate over a verdict table (cascades, group scope, overrides bound to the
   table's hash), writing `gate_decisions.csv` and `rerun_list.csv`; only the gate can construct
-  `GatedObservations`. New schema `rerun_list`; `gate_decision` gains `withheld_samples`.
+  `GatedObservations`. New schema `rerun_list`; `gate_decision` gains `withheld_samples`. `rerun_list.csv` has a
+  `section` column: `withheld` rows, then `review` rows for the pairs with review items.
 - `qpkg ingest` no longer takes a wrong plate, quantity, reporter or Cq as valid: it aborts (exit 2) when the export's
   experiment name differs from the plates table's optional `experiment_name`, when an exported standard quantity differs
   from the layout beyond the assay's `standards.quantity_rel_tolerance` (a missing tolerance is an error naming that

@@ -104,7 +104,8 @@ withheld and those of S_006-S_010 stay callable (subject to their own verdicts).
 
 **At the gate.** A sample with no value for the attribute is withheld too, and a failing verdict without a
 `scope.group` withholds the target on every plate: nobody can tell which samples are clean. A pair with only some
-samples withheld stays `open` and lists them in `withheld_samples` and in the re-run list.
+samples withheld stays `open` and lists them in `withheld_samples` and in the re-run list. A `scope.group.value` that
+no listed sample has for that attribute is refused (exit 9).
 
 ## 4 Expectation outcome `shift_le` (probe P03)
 

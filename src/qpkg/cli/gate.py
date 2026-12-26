@@ -12,6 +12,7 @@ from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
+from ..exit_codes import Exit
 from ..model.errors import ConfigError, IngestIntegrityError, InvalidOverride, UnreadableInput
 from ..model.tables import Verdicts, table_text, write_table
 from ..model.types import Experiment
@@ -55,8 +56,8 @@ def _refuse_foreign_folder(out: Path) -> None:
 
 
 def run(experiment: Path, source: Path, out: Path, overrides: Path | None, argv: Sequence[str],
-        warn: Callable[[str], None]) -> int:
-    """Write the decisions, the re-run list and the manifest; return the number of closed pairs."""
+        warn: Callable[[str], None], fail_on_closed: bool = False) -> tuple[int, Exit]:
+    """Write the decisions, the re-run list and the manifest; return the closed pair count and the exit code."""
     if out.resolve() == source.resolve():
         raise ConfigError("--out must not be the --in folder: its manifest would be overwritten")
     written = [out / MANIFEST_NAME, *(out / f"{name}.csv" for name in OUTPUTS)]
@@ -91,8 +92,9 @@ def run(experiment: Path, source: Path, out: Path, overrides: Path | None, argv:
     closed = int((decisions.frame["gate"] == "closed").sum())
     manifest.gate = {"closed": closed, "open_override": int((decisions.frame["gate"] == "open_override").sum()),
                      "rerun_list": "rerun_list.csv"}
-    manifest.write(out)
-    return closed
+    code = Exit.CLOSED_PAIRS if closed and fail_on_closed else Exit.OK
+    manifest.write(out, exit_code=int(code))
+    return closed, code
 
 
 def add_override(experiment: Path, source: Path, path: Path | None, given: Mapping[str, Any],
@@ -104,9 +106,7 @@ def add_override(experiment: Path, source: Path, path: Path | None, given: Mappi
             raise InvalidOverride("the experiment names no overrides file; give one with --overrides")
         path = exp.root / exp.doc["overrides"]
     held = {r.get("override_id") for r in (read_overrides(path) if path.is_file() else [])}
-    record = dict(given)
-    record["override_id"] = record["override_id"] or next(
-        f"O{n}" for n in range(1, len(held) + 2) if f"O{n}" not in held)
+    record = {"override_id": next(f"O{n}" for n in range(1, len(held) + 2) if f"O{n}" not in held), **given}
     record["timestamp"] = dt.datetime.now(dt.UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
     record["verdict_table_sha256"] = verdicts.sha256
     # earlier records may be bound to an older table, so the new one is judged on its own

@@ -360,8 +360,9 @@ def _gate_decision() -> dict[str, Any]:
 
 
 def _rerun_list() -> dict[str, Any]:
-    return _schema("rerun_list", ["plate_id", "target_id", "failing_verdict_ids", "reason_codes",
+    return _schema("rerun_list", ["section", "plate_id", "target_id", "failing_verdict_ids", "reason_codes",
                                   "corrective_actions", "n_calls_withheld", "suggested_action"], {
+        "section": {"enum": ["withheld", "review"]},
         "plate_id": _STR,
         "target_id": _STR,
         "failing_verdict_ids": _STRS,

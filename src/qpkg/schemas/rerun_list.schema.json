@@ -4,6 +4,7 @@
   "title": "qpkg.rerun_list/1",
   "type": "object",
   "required": [
+    "section",
     "plate_id",
     "target_id",
     "failing_verdict_ids",
@@ -13,6 +14,12 @@
     "suggested_action"
   ],
   "properties": {
+    "section": {
+      "enum": [
+        "withheld",
+        "review"
+      ]
+    },
     "plate_id": {
       "type": "string"
     },
