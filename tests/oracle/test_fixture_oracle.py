@@ -466,6 +466,7 @@ def test_syn_rtq_rel_relative_quantity_follows_the_latent_fold_change(built):
     # Cq noise sd 0.18 per well (every template is far above the low-copy range) gives ddCq sd 0.18 * sqrt(2) *
     # sqrt(1 + 1/8) = 0.27 against eight calibrators; 4 sd, plus 0.01 for a slope of -3.33 against base 2, is 1.1
     assert error.abs().max() < 1.1
+    np.testing.assert_allclose(np.log2(q.relative_quantity), -q.ddcq, rtol=0, atol=1e-6)    # the stated 2^-ddCq
     calibrators = q[q.sample_id.str.startswith("CAL_")]                       # true fold 1, mean ddCq 0 by definition
     assert len(calibrators) == 8 and abs(np.log2(calibrators.relative_quantity).mean()) < 1e-6
 
