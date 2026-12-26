@@ -461,4 +461,30 @@ def test_syn_rtq_rel_relative_quantity_follows_the_latent_fold_change(built):
     assert set(rel[rel.status == "withheld"].plate_id) == {"Q02", "Q03"}       # a closed gene closes the pair
     latent = _read(built, "syn-rtq-rel", "ground_truth/latent_fold_change.csv").set_index("sample_name").true_fold
     q = rel[rel.status == "quantified"]
-    assert len(q) == 16 and np.corrcoef(np.log2(q.relative_quantity), np.log2(q.sample_id.map(latent)))[0, 1] > 0.9
+    assert len(q) == 16
+    error = np.log2(q.relative_quantity) - np.log2(q.sample_id.map(latent))
+    # Cq noise sd 0.18 per well (every template is far above the low-copy range) gives ddCq sd 0.18 * sqrt(2) *
+    # sqrt(1 + 1/8) = 0.27 against eight calibrators; 4 sd, plus 0.01 for a slope of -3.33 against base 2, is 1.1
+    assert error.abs().max() < 1.1
+    calibrators = q[q.sample_id.str.startswith("CAL_")]                       # true fold 1, mean ddCq 0 by definition
+    assert len(calibrators) == 8 and abs(np.log2(calibrators.relative_quantity).mean()) < 1e-6
+
+
+def test_syn_rtq_rel_truth_and_oracle_agree_on_replicate_wells(tool, tmp_path):
+    spec = tool.V.generated_spec("syn-rtq-rel")
+    for plate in spec["plates"]:
+        plate["replicates"] = 2
+    path = tmp_path / "plan.json"
+    path.write_text(json.dumps(spec))
+    assert tool.verify(variants=["syn-rtq-rel"], plan=str(path)) == []
+
+
+def test_a_contamination_beyond_the_control_cap_closes_nothing(tool, tmp_path):
+    spec = tool.V.generated_spec("syn-rtq-rel")
+    spec["plates"][1]["failures"][0]["cq"] = 41.0
+    path = tmp_path / "plan.json"
+    path.write_text(json.dumps(spec))
+    assert tool.verify(variants=["syn-rtq-rel"], plan=str(path)) == []
+    tool.generate(tmp_path, variants=["syn-rtq-rel"], plan=str(path))
+    gates = _read(tmp_path, "syn-rtq-rel", "expected/gate_decisions.csv").set_index(["plate_id", "target_id"]).gate
+    assert gates[("Q02", "TGT")] == "open"

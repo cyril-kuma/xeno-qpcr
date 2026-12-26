@@ -52,6 +52,11 @@ def block_positions(r0: int, c0: int, n_sample_positions: int, wide: bool) -> di
     return pos
 
 
+def block_origin(index: int, wide: bool) -> tuple[int, int]:
+    """Top-left (row, column) of the block of target number `index`."""
+    return (8 * (index // 2), 12 * (index % 2)) if wide else (0, 4 * index)
+
+
 def well_name(r: int, c: int) -> str:
     return f"{ROWS[r]}{c + 1}"
 
@@ -118,10 +123,7 @@ def build(spec: dict[str, Any], out: Path, write_plates: bool = True) -> None:
         n_slots = len(plate["samples"]) * n_rep
         wells: dict[tuple[int, int], dict[str, Any]] = {}
         for ti, t in enumerate(targets):
-            if wide:
-                r0, c0 = 8 * (ti // 2), 12 * (ti % 2)
-            else:
-                r0, c0 = 0, 4 * ti
+            r0, c0 = block_origin(ti, wide)
             pos = block_positions(r0, c0, n_slots, wide)
             for ctl in controls:
                 if ctl["behavior"] == "standards":
@@ -260,8 +262,9 @@ def build(spec: dict[str, Any], out: Path, write_plates: bool = True) -> None:
 def _withheld_by_injection(spec: dict, design: dict) -> dict[tuple[str, str], str]:
     """Plate x target pairs the ground truth closes because a control that withholds was made to fail."""
     kinds = {c["failure_kind"]: c for c in design["controls"] if c.get("failure_kind") and c.get("on_fail") == "withhold"}
+    cap = spec["rules"].get("control_amplification_cq_max", spec["rules"]["positive_cq_max"])
     return {(p["plate_id"], f["target"]): f["kind"].replace("_", " ")
-            for p in spec["plates"] for f in p.get("failures", []) if f["kind"] in kinds}
+            for p in spec["plates"] for f in p.get("failures", []) if f["kind"] in kinds and float(f["cq"]) <= cap}
 
 
 def _relative_truth(T: pd.DataFrame, rel: dict, withhold: dict, sample_task: str) -> pd.DataFrame:
@@ -270,7 +273,7 @@ def _relative_truth(T: pd.DataFrame, rel: dict, withhold: dict, sample_task: str
     rows = []
     s = T[T.task == sample_task]
     for pid, g in s.groupby("plate", sort=False):
-        cq = {(r.sample_name, r.target): r.true_ct for r in g.itertuples()}
+        cq = g.groupby(["sample_name", "target"]).true_ct.mean().to_dict()
         for tgt in sorted(set(g.target) - {ref}):
             names = sorted(set(g.sample_name))
             closed = (pid, tgt) in withhold or (pid, ref) in withhold
@@ -339,11 +342,13 @@ def _curve(rng, ct, reporter, n_cycles):
 
 
 def _preamble(pid: str, spec: dict, wide: bool) -> list[tuple[str, str]]:
+    standards = any(c["behavior"] == "standards" for c in spec["design"]["controls"])
     keys = ["Block Type", "Calibration Background performed", "Chemistry", "Experiment Comment", "Experiment Name",
             "Experiment Type", "Instrument Serial Number", "Instrument Type", "Quantification Cycle Method",
             "Signal Smoothing On", "Stage/ Cycle where Ct Analysis is performed", "Passive Reference", "User Name"]
     vals = ["384-Well Block" if wide else "96-Well 0.2-mL Block", "SYNTHETIC", "TAQMAN",
-            "SYNTHETIC DATA - NOT A REAL EXPERIMENT", f"SYNTHETIC_{spec['variant']}_{pid}", "Standard Curve",
+            "SYNTHETIC DATA - NOT A REAL EXPERIMENT", f"SYNTHETIC_{spec['variant']}_{pid}",
+            "Standard Curve" if standards else "Comparative Ct",
             "SYNTHETIC-000", "QuantStudio(TM) 5 System (SYNTHETIC)", "Ct", "true", "Stage2, Step2", "ROX", "synthetic"]
     return list(zip(keys, vals, strict=True))
 

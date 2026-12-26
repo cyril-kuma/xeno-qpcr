@@ -65,7 +65,8 @@
         "check": "no_rt_clean",
         "code": "FAIL_no_rt_expectation",
         "on_fail": "withhold",
-        "failure_kind": "no_rt_contamination"
+        "failure_kind": "no_rt_contamination",
+        "custom": true
       },
       {
         "role": "positive",

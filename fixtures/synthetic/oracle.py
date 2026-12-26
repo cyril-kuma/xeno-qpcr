@@ -22,7 +22,8 @@ HEADER_ROW = 46  # zero-based; the workbooks carry the header on row 47
 
 # The assay design (`descriptor["design"]`) is the only source of control roles, the sample names that carry them, the
 # check and reason code each drives, and the expectation on the internal-control channel. Nothing below names a target
-# id, a control role or a control sample name: `test_generic_structure.py` enforces that by reading this file.
+# id, a control role or a control sample name: `test_generic_structure.py` checks that renaming them in a design only
+# renames them in the outputs.
 
 CALL_COLUMNS = ["plate_id", "sample_id", "target_id", "call", "tier", "cq", "n_wells", "n_amplified",
                 "replicate_flags", "ipc_pass", "reasons", "withheld_by"]
@@ -103,7 +104,7 @@ def _window_control(df, plate, target, control, rules, verdicts):
     centre = float(amp.cq.median()) if len(amp) else math.nan
     silent = wells[wells.state != "amplified"]
     drifted = amp[(amp.cq - centre).abs() > rules["positive_window_cq"]]
-    codes = [code for code, found in (("FAIL_positive_no_amplification", silent), ("FAIL_positive_drift", drifted))
+    codes = [f"FAIL_{control['role']}_{kind}" for kind, found in (("no_amplification", silent), ("drift", drifted))
              if len(found)]
     verdicts.append(_verdict(plate, target, check, "fail" if codes else "pass", on_fail,
                              "|".join(codes), sorted([*silent.well, *drifted.well], key=_well_key)))
@@ -221,7 +222,7 @@ def _specificity(df, plate, desc, rules, comp, verdicts):
     for row in c[c.expected == "present"].itertuples():
         present_by_sample.setdefault(row.sample_id, set()).add(row.target_id)
     for _, row in c[c.expected == "absent"].iterrows():
-        obs = df[(df.well == row.well) & (df.target == row.target_id) & (df.role == "sample")]
+        obs = df[(df.well == row.well) & (df.target == row.target_id) & (df.role == desc["design"]["sample"]["role"])]
         if obs.empty or not ((obs.state == "amplified") & (obs.cq <= _control_cap(rules))).any():
             continue
         sources = sorted(present_by_sample.get(row.sample_id, {"host"}))
