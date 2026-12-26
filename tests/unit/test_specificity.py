@@ -11,7 +11,7 @@ import copy
 import json
 import re
 from pathlib import Path
-from types import SimpleNamespace
+from decimal import Decimal
 
 import pandas as pd
 import pytest
@@ -20,7 +20,9 @@ import yaml
 from qpkg.cli.fixture import find_fixture_dir, load_tool
 from qpkg.cli.main import run
 from qpkg.cli.pipeline import ingest, load
-from qpkg.model.types import Experiment, Instrument, PlateRow, Target
+from qpkg.model.types import Target
+from qpkg.qc import verdicts as framework
+from qpkg.qc.evaluation import Context, Well
 from qpkg.qc.specificity import evaluate_specificity
 from tests.regression._support import compile_config, oracle, plates_for
 
@@ -35,7 +37,6 @@ CLEAR = {("A1", "A"): 25.0, ("A1", "B"): None, ("B1", "A"): None, ("B1", "B"): 2
 
 
 def judge(tmp_path: Path, cqs=None, *, states=None, layout=LAYOUT, rules=None, composition=True, rows=None):
-    (tmp_path / "rules.yaml").write_text("synthetic")
     cqs, states = {**CLEAR, **(cqs or {})}, states or {}
     base = {"checks": {"specificity": {"on_fail": "withhold", "withholds": ["dependents"]}},
             "qc": {"required_checks": [], "control_amplification_cq_max": 40,
@@ -45,21 +46,20 @@ def judge(tmp_path: Path, cqs=None, *, states=None, layout=LAYOUT, rules=None, c
     table = pd.DataFrame([{"plate_id": "P", "well": w, "target_id": t, "sample_id": s,
                            "expected": a if t == "A" else b, "material": m}
                           for w, (s, a, b, m) in layout.items() for t in "AB"])
-    exp = Experiment(
-        path=tmp_path / "experiment.yaml", data_root=tmp_path, doc={}, rules=rules, rules_path=tmp_path / "rules.yaml",
-        instrument=Instrument(instrument_id="i", plate_rows=8, plate_cols=12, dyes=["FAM", "VIC"], n_cycles=45),
-        targets=[Target(target_id=t, reporter=d, chemistry="probe", target_role="analyte", shared_oligo_group="G")
-                 for t, d in (("A", "FAM"), ("B", "VIC"))],
-        layouts={}, plates=[PlateRow(plate_id="P", layout="l", plate_class="validation", source_file="p.xlsx",
-                                     adapter="x")],
-        composition=(table if rows is None else rows(table)) if composition else None)
-    frame = pd.DataFrame([{"plate_id": "P", "well": w, "target_id": t, "cq": cq,
-                           "state": states.get((w, t), "no_signal" if cq is None else "amplified")}
-                          for (w, t), cq in cqs.items()])
-    validation = [{"plate_id": "P", "well": w, "target_id": t, "expected_role": "sample",
-                   "expected_sample_id": layout[w][0]} for w, t in cqs]
-    (verdict,) = evaluate_specificity(SimpleNamespace(frame=frame, validation=validation), rules, exp)
-    return verdict
+    wells: dict = {}
+    excluded: dict = {}
+    for (w, t), cq in cqs.items():
+        state = states.get((w, t), "no_signal" if cq is None else "amplified")
+        well = Well(w, "sample", layout[w][0], state, None if state != "amplified" else Decimal(str(cq)), None)
+        (excluded if state == "excluded" else wells).setdefault(("P", t), []).append(well)
+    targets = {t: Target(target_id=t, reporter=d, chemistry="probe", target_role="analyte", shared_oligo_group="G")
+               for t, d in (("A", "FAM"), ("B", "VIC"))}
+    ctx = Context(rules, targets, wells, excluded, ["P"], {}, validation=["P"],
+                  composition=(table if rows is None else rows(table)) if composition else None)
+    (finding,) = evaluate_specificity(ctx, "specificity", "P")
+    return {"status": finding.status, "on_fail": finding.on_fail, "reason_code": finding.reason_code,
+            "evidence_wells": finding.evidence, "observed": finding.observed, "withholds": finding.withholds,
+            "excluded": finding.excluded}
 
 
 def relations(verdict) -> list[tuple]:
@@ -77,7 +77,7 @@ def test_an_off_target_detection_up_to_the_cap_fails(tmp_path, cq, status, wells
     assert (v["status"], v["evidence_wells"]) == (status, wells)
     assert relations(v) == ([("B", "A", ["B1"])] if wells else [])
     assert v["reason_code"] == ("cross_reactive" if wells else "")
-    assert "declared_relation=G" in v["message"]        # annotated, never a suppression
+    assert v["observed"]["declared_relation"] == ["G"]      # annotated, never a suppression
 
 
 def test_every_source_of_a_sample_is_named_and_a_sample_without_one_is_the_host(tmp_path):
@@ -115,9 +115,11 @@ def test_an_observed_detection_fails_even_when_other_evidence_is_short(tmp_path)
 
 @pytest.mark.parametrize("entry, calling_rules, on_fail, closed", [
     ({"on_fail": "withhold", "withholds": ["dependents"]}, ["positive_cut"], "review", []),
-    ({"on_fail": "withhold", "withholds": ["dependents"]}, ["codetection_exclusion"], "withhold", ["A", "B"]),
-    ({"on_fail": "withhold", "withholds": ["this_target"]}, ["positive_cut"], "withhold", ["A", "B"]),
-    ({"on_fail": "withhold"}, ["positive_cut"], "withhold", ["A", "B"]),
+    ({"on_fail": "withhold", "withholds": ["dependents"]}, ["codetection_exclusion"], "withhold",
+     [{"scope": "dependents"}]),
+    ({"on_fail": "withhold", "withholds": ["this_target"]}, ["positive_cut"], "withhold", [{"scope": "this_target"}]),
+    ({"on_fail": "withhold"}, ["positive_cut"], "withhold", [{"scope": "this_target"}]),
+    ({"on_fail": "withhold", "withholds": []}, ["positive_cut"], "withhold", [{"scope": "this_target"}]),
     ({"on_fail": "review", "withholds": []}, ["positive_cut"], "review", []),
 ])
 def test_the_consequence_is_the_rules(tmp_path, entry, calling_rules, on_fail, closed):
@@ -126,7 +128,7 @@ def test_the_consequence_is_the_rules(tmp_path, entry, calling_rules, on_fail, c
         rules["calling"]["rules"] = calling_rules
 
     v = judge(tmp_path, {("B1", "A"): 30.0}, rules=change)
-    assert (v["on_fail"], [w["target_id"] for w in v["withholds"]]) == (on_fail, closed)
+    assert (v["on_fail"], v["withholds"]) == (on_fail, closed)
     assert judge(tmp_path, rules=change)["withholds"] == []             # a pass closes nothing
 
 
@@ -139,30 +141,48 @@ def test_the_cap_falls_back_to_the_positive_cut_off(tmp_path):
     assert judge(tmp_path, {("B1", "A"): 35.0}, rules=change)["status"] == "fail"
 
 
-def test_qpkg_qc_reports_a_required_specificity_as_not_evaluable(tmp_path):
-    """`qpkg qc` does not run this library-level check yet: a required one is not_evaluable, never a pass or a crash."""
+def test_a_host_well_of_a_sample_that_holds_a_target_is_no_host_evidence(tmp_path):
+    mixed = {**LAYOUT, "C1": ("S1", "absent", "present", "host_negative")}
+    v = judge(tmp_path, {("C1", "B"): 25.0}, layout=mixed)
+    assert (v["status"], v["observed"]["missing"]) == ("not_evaluable", ["host_negative=0<1"])
+
+
+def test_an_omitted_well_is_listed_and_is_no_evidence(tmp_path):
+    v = judge(tmp_path, states={("C1", "A"): "excluded"})
+    assert v["excluded"] == ["C1 A"] and v["observed"]["missing"] == ["host_negative=0<1"]
+
+
+def test_qpkg_qc_runs_a_required_specificity_check(tmp_path):
+    """T-F08 through `qpkg qc`: the bleed fails one plate-level verdict that names its declared scopes."""
     exp = compile_config("syn-core+composition", tmp_path)
     rules = exp.parent / "rules.yaml"
     doc = yaml.safe_load(rules.read_text())
-    doc["qc"]["required_checks"].append("specificity")
+    if "specificity" not in doc["qc"]["required_checks"]:
+        doc["qc"]["required_checks"].append("specificity")
     doc["checks"].setdefault("specificity", {"on_fail": "review", "withholds": []})
     rules.write_text(yaml.safe_dump(doc))
     out = tmp_path / "out"
     assert run(["--quiet", "ingest", str(exp), "--out", str(out)]) == 0
     assert run(["--quiet", "qc", str(exp), "--in", str(out)]) == 0
     verdicts = pd.read_csv(out / "verdicts.csv", dtype=str, keep_default_na=False)
-    assert set(verdicts[verdicts.check_id == "specificity"].status) == {"not_evaluable"}
+    (row,) = verdicts[verdicts.check_id == "specificity"].to_dict("records")
+    assert (row["status"], row["target_id"], row["evidence_wells"]) == ("fail", "*", '["E7"]')
+    assert json.loads(row["scope"]) == {"level": "plate", "plate_id": row["plate_id"]}
+    assert all(set(w) == {"scope"} for w in json.loads(row["withholds"]))
 
 
 # ------------------------------------------------------------------------------ parity with the oracle
 
 def package_verdicts(variant: str, out: Path, change=None) -> list[dict]:
     exp = load(compile_config(variant, out))
+    rules = copy.deepcopy(exp.rules)
+    rules["qc"]["required_checks"] = [*dict.fromkeys([*rules["qc"]["required_checks"], "specificity"])]
+    rules["checks"].setdefault("specificity", {"on_fail": "review", "withholds": []})
     if change:
-        rules = copy.deepcopy(exp.rules)
         change(rules)
-        exp = exp.model_copy(update={"rules": rules})
-    return evaluate_specificity(ingest(exp).validated, exp.rules, exp)
+    exp = exp.model_copy(update={"rules": rules})
+    table = framework.evaluate(ingest(exp).validated, exp.rules, exp).frame
+    return table[table.check_id == "specificity"].to_dict("records")
 
 
 def as_oracle_row(v: dict) -> dict:
@@ -172,10 +192,8 @@ def as_oracle_row(v: dict) -> dict:
         detail = "missing=composition" if missing == ["composition"] else ";".join(missing)
     else:
         text = ";".join(f"{r['from']}>{r['to']}@{'|'.join(r['wells'])}" for r in found)
-        groups = re.search(r"declared_relation=(\S+)", v["message"])
-        detail = f"relations={text};declared_relation={groups.group(1) if groups else ''}"
-    return {**{k: v["scope"][k] for k in ("plate_id", "target_id")},
-            **{k: v[k] for k in ("check_id", "status", "on_fail", "reason_code")},
+        detail = f"relations={text};declared_relation={'|'.join(v['observed']['declared_relation'])}"
+    return {**{k: v[k] for k in ("plate_id", "target_id", "check_id", "status", "on_fail", "reason_code")},
             "evidence_wells": ";".join(v["evidence_wells"]), "detail": detail}
 
 
@@ -193,7 +211,7 @@ def test_verdicts_equal_the_oracles(variant, tmp_path):
 def test_f08_one_bleed_is_named_at_layer_level(tmp_path):
     (v,) = package_verdicts("syn-core+composition", tmp_path)
     assert relations(v) == [("Pf", "Pm", ["E7"])] and v["evidence_wells"] == ["E7"]
-    assert "IPC" not in str(v["observed"]["relations"]) and "G1" in v["message"]
+    assert "IPC" not in str(v["observed"]["relations"]) and v["observed"]["declared_relation"] == ["G1"]
 
 
 def test_s02_names_both_kinds_of_missing_evidence(tmp_path):

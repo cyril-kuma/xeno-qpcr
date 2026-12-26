@@ -8,20 +8,19 @@ comes from the rules; only `state` and `cq` of a well are read.
 
 from __future__ import annotations
 
-import hashlib
 from collections.abc import Mapping
 from typing import Any
 
 from ..layout.compile import compile_layout
-from ..model.checks import schema_errors
-from ..model.errors import ConfigError, SchemaViolation
-from ..model.ids import verdict_id
-from ..model.types import Experiment, Target
+from ..model.errors import ConfigError
+from ..model.registry import register_check
+from ..model.types import Experiment
+from .controls import control_cap, withheld_scopes
+from .evaluation import Context, Finding, position
 from .well_state import CENSORED
 
 CHECK_ID = "specificity"
 VALIDATION_CLASS = "validation"             # the plate class this check runs on
-ALL_TARGETS = "*"                           # one verdict covers every target of the plate
 UNDECLARED_SOURCE = "host"                  # source of a detection in a sample declared to hold no target
 CROSS_REACTIVE, INSUFFICIENT = "cross_reactive", "insufficient_evidence"
 # calling rules that rely on a specificity verdict: only with one enabled does `withholds: [dependents]` close a pair
@@ -86,41 +85,34 @@ def check_composition(exp: Experiment) -> list[str]:
     return out
 
 
-def _well_order(well: str) -> tuple[int, str, int]:
-    row = well.rstrip("0123456789")
-    return len(row), row, int(well[len(row):])
-
-
-def _cap(rules: Mapping[str, Any], target: Target) -> float:
-    """Latest Cq that counts as a detection: the control cap, else the target's effective positive cut-off."""
-    if "control_amplification_cq_max" in rules["qc"]:
-        return rules["qc"]["control_amplification_cq_max"]
-    return target.thresholds.get("positive_cq_max", rules["calling"]["positive_cq_max"])
-
-
-def _consequence(rules: Mapping[str, Any]) -> tuple[str, list[str]]:
+def _consequence(ctx: Context) -> tuple[str, list[dict[str, str]]]:
     """The check's `on_fail` and scopes. A withhold that reaches only dependents, with none enabled, is a review."""
-    entry = rules["checks"][CHECK_ID]
-    on_fail, scopes = entry["on_fail"], list(entry.get("withholds", ["this_target"]))
-    if on_fail != "withhold":
-        return on_fail, []
-    if scopes and all(s == "dependents" for s in scopes) and not RELYING_RULES & set(rules["calling"]["rules"]):
+    on_fail = ctx.rules["checks"][CHECK_ID]["on_fail"]
+    scopes = withheld_scopes(ctx, CHECK_ID, {}, on_fail)
+    if scopes and all(s == {"scope": "dependents"} for s in scopes) \
+            and not RELYING_RULES & set(ctx.rules["calling"]["rules"]):
         return "review", []
     return on_fail, scopes
 
 
-def _plate_verdict(exp: Experiment, rules: Mapping[str, Any], plate_id: str, frame: Any,
-                   design: dict[tuple[str, str], tuple[str, str]]) -> dict[str, Any]:
-    analytes = {t.target_id: t for t in exp.targets if t.target_role == "analyte"}
+def evaluate_specificity(ctx: Context, check_id: str, plate_id: str) -> list[Finding]:
+    """One finding per validation plate; none for any other plate."""
+    if plate_id not in ctx.validation:
+        return []
+    if CHECK_ID not in ctx.rules["qc"]:
+        raise ConfigError("rules: check specificity needs qc.specificity.required_evidence")
+    on_fail, scopes = _consequence(ctx)
+    analytes = {t: v for t, v in ctx.targets.items() if v.target_role == "analyte"}
     groups = sorted({t.shared_oligo_group for t in analytes.values() if t.shared_oligo_group})
-    declared_relation = f"declared_relation={'|'.join(groups)}" if groups else ""
-    wells = {(r.well, r.target_id): (r.state, r.cq) for r in frame.itertuples()}
-    limits = rules["qc"][CHECK_ID]["required_evidence"]
-    expected: dict[str, Any] = {"required_evidence": dict(limits), "cq_max": {t: _cap(rules, analytes[t])
-                                                                            for t in analytes}}
-    rows: list[dict] = []
-    if exp.composition is not None:
-        rows = [r for r in exp.composition.to_dict("records") if r["plate_id"] == plate_id]
+    seen = {(w.well, target): w for (p, target), ws in [*ctx.wells.items(), *ctx.excluded.items()] if p == plate_id
+            for w in ws}
+    design = {key: (w.role, w.sample_id) for key, w in seen.items()}
+    limits = ctx.rules["qc"][CHECK_ID]["required_evidence"]
+    caps = {t: control_cap(ctx, t) for t in analytes}
+    expected: dict[str, Any] = {"required_evidence": dict(limits), "cq_max": {t: float(c) for t, c in caps.items()}}
+    rows = []
+    if ctx.composition is not None:
+        rows = [r for r in ctx.composition.to_dict("records") if r["plate_id"] == plate_id]
 
     holds: dict[str, set[str]] = {}
     for row in rows:
@@ -129,16 +121,18 @@ def _plate_verdict(exp: Experiment, rules: Mapping[str, Any], plate_id: str, fra
     positives: dict[str, set[str]] = {t: set() for t in analytes}
     negatives: dict[str, set[str]] = {t: set() for t in analytes}
     relations: dict[tuple[str, str], dict[str, float]] = {}
-    missed, unread, tested = [], [], 0
+    missed, unread, omitted, tested = [], [], [], 0
     for row in rows:
         well, target = row["well"], row["target_id"]
         if design.get((well, target)) != ("sample", row["sample_id"]):
             raise ConfigError(f"composition.csv: {plate_id} {well} {target}: not a sample well of {row['sample_id']}")
-        state, cq = wells[well, target]
-        if state not in _READ:
+        read = seen[well, target]
+        if read.state == "excluded":
+            omitted.append(f"{well} {target}")
+        if read.state not in _READ:
             unread.append(f"{well}:{target}")
             continue
-        detected = state == "amplified" and cq <= _cap(rules, analytes[target])
+        detected = read.cq is not None and read.cq <= caps[target]
         if row["expected"] == "present":
             if detected:
                 positives[target].add(well)
@@ -146,14 +140,14 @@ def _plate_verdict(exp: Experiment, rules: Mapping[str, Any], plate_id: str, fra
                 missed.append(f"{well}:{target}")
             continue
         tested += 1
-        if row.get("material") == "host_negative":
+        if row.get("material") == "host_negative" and row["sample_id"] not in holds:
             negatives[target].add(well)
         if detected:
             for source in sorted(holds.get(row["sample_id"], {UNDECLARED_SOURCE})):
-                relations.setdefault((source, target), {})[well] = float(cq)
+                relations.setdefault((source, target), {})[well] = float(read.cq)
 
     short = []
-    if exp.composition is None:
+    if ctx.composition is None:
         short = ["composition"]
     else:
         short = [f"{t}:own_positive={len(positives[t])}<{limits['own_positive_wells']}" for t in analytes
@@ -162,61 +156,21 @@ def _plate_verdict(exp: Experiment, rules: Mapping[str, Any], plate_id: str, fra
         if fewest < limits["host_negative_wells"]:
             short.append(f"host_negative={fewest}<{limits['host_negative_wells']}")
 
-    found = [{"from": a, "to": b, "wells": sorted(cqs, key=_well_order),
-              "cq": [cqs[w] for w in sorted(cqs, key=_well_order)]} for (a, b), cqs in sorted(relations.items())]
+    found = [{"from": a, "to": b, "wells": sorted(cqs, key=position),
+              "cq": [cqs[w] for w in sorted(cqs, key=position)]} for (a, b), cqs in sorted(relations.items())]
     observed: dict[str, Any] = {
         "relations": found,
         "evidence": {t: {"own_positive_wells": len(positives[t]), "host_negative_wells": len(negatives[t])}
                      for t in analytes},
-        "missing": short, "not_detected": missed, "not_read": unread,
+        "missing": short, "not_detected": missed, "not_read": unread, "declared_relation": groups,
     }
+    base = {"on_fail": on_fail, "excluded": omitted, "observed": observed, "expected": expected}
     if relations:
-        status, reason, evidence = "fail", CROSS_REACTIVE, sorted({w for f in found for w in f["wells"]},
-                                                                  key=_well_order)
-        message = "off-target detection " + "; ".join(f"{f['from']} -> {f['to']} at {', '.join(f['wells'])}"
-                                                      for f in found)
-    elif short:
-        status, reason, evidence = "not_evaluable", INSUFFICIENT, []
-        message = "insufficient evidence: " + "; ".join(short)
-    else:
-        status, reason, evidence = "pass", "", []
-        message = f"no off-target detection in {tested} wells declared absent"
-    return {"status": status, "reason_code": reason, "evidence_wells": evidence, "observed": observed,
-            "expected": expected, "message": "; ".join(filter(None, (message, declared_relation)))}
+        wells = sorted({w for f in found for w in f["wells"]}, key=position)
+        return [Finding("fail", reason_code=CROSS_REACTIVE, evidence=wells, withholds=scopes, **base)]
+    if short:
+        return [Finding("not_evaluable", reason_code=INSUFFICIENT, withholds=scopes, **base)]
+    return [Finding("pass", **base)]
 
 
-def evaluate_specificity(validated: Any, rules: Any, exp: Experiment) -> list[dict[str, Any]]:
-    """One `qpkg.verdict` row per validation plate; none when the rules configure no specificity check."""
-    if CHECK_ID not in rules["checks"]:
-        return []
-    plates = [p for p in exp.plates if p.plate_class == VALIDATION_CLASS]
-    if plates and CHECK_ID not in rules["qc"]:
-        raise ConfigError("rules: check specificity needs qc.specificity.required_evidence")
-    on_fail, scopes = _consequence(rules)
-    rules_hash = hashlib.sha256(exp.rules_path.read_bytes()).hexdigest()
-    out = []
-    for plate in plates:
-        design = {(r["well"], r["target_id"]): (r["expected_role"], r["expected_sample_id"])
-                  for r in validated.validation if r["plate_id"] == plate.plate_id}
-        frame = validated.frame[validated.frame["plate_id"] == plate.plate_id]
-        found = _plate_verdict(exp, rules, plate.plate_id, frame, design)
-        closed = sorted({t for _, t in design} if "plate" in scopes else
-                        {t.target_id for t in exp.targets if t.target_role == "analyte"}) if scopes else []
-        scope = {"level": "plate_target", "plate_id": plate.plate_id, "target_id": ALL_TARGETS}
-        verdict = {
-            "verdict_id": verdict_id(scope, CHECK_ID, rules_hash),
-            "scope": scope,
-            "check_id": CHECK_ID,
-            "on_fail": on_fail,
-            "withholds": [] if found["status"] == "pass" else
-                         [{"plate_id": plate.plate_id, "target_id": t} for t in closed],
-            "waived_by": None,
-            "rules_hash": rules_hash,
-            **found,
-        }
-        problems = schema_errors("verdict", verdict, f"specificity {plate.plate_id}")
-        if problems:
-            raise SchemaViolation("\n".join(problems))
-        out.append(verdict)
-    return out
-
+register_check(CHECK_ID, "plate", evaluate_specificity)
