@@ -7,8 +7,7 @@ This repository holds two things that must not be confused.
    documentation changes are accepted there; a CI test fails if code or identity metadata (`LICENSE`,
    `CITATION.cff`, `nextflow.config`) changes.
 2. **The replacement package**, working name `qpkg`, in `src/qpkg`, with `fixtures/`, `scripts/` and the new test
-   tiers under `tests/`. Phase 0 (this state) is the skeleton, the committed JSON Schemas, the synthetic fixture with
-   its independent oracle, and a red acceptance suite. `docs/package-overview.md` explains the layout.
+   tiers under `tests/`. `docs/package-overview.md` gives the current status and explains the layout.
 
 ## Ground rules
 

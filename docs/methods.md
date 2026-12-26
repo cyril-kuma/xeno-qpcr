@@ -240,8 +240,9 @@ Values stated by the plan:
 
 The plan also states the consequence of a plate failure (withhold the plate x target), which the other required checks
 take. From the `starter` profile: the standard-quantity tolerance (0.01), control sample names, corrective actions, and
-the exceptions (dispersion and internal-control matrix failures go to review; a specificity failure would withhold
-dependents).
+the exceptions (dispersion and internal-control matrix failures go to review). The profile also configures a
+specificity failure to withhold dependents, but that is inactive here: `specificity` is not a required check and no
+calling rule relies on it.
 
 **What runs today:** `plan compile`, `validate` and `ingest` on generated exports. **What does not:** every check and
 value in the table above that concerns QC or calling. The expected results for this dataset (252 calls: 48 withheld,
