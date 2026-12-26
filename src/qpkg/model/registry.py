@@ -4,7 +4,7 @@ A QC check is registered under an id with the scope its verdict is recorded at; 
 under a name. Both registries are the single list configuration is validated against, so a rule can name nothing the
 engine does not know. The ids and names declared here exist before any behaviour does: `fn` is `None` until the PR
 that implements the check or the pipeline calls `register_check` / `register_pipeline` from its own module. Later
-PRs therefore never edit this file to add behaviour, and `config` (which sits below `qc`) never imports it.
+PRs therefore never edit this file to add behaviour, and `config` (which sits below `qc`) never imports `qc`.
 
 Nothing here evaluates a check or runs a pipeline.
 """

@@ -151,4 +151,3 @@ def non_executable(rules: Rules, targets: Targets) -> list[tuple[Feature, str]]:
 def covered_paths() -> set[str]:
     """Every schema path the registry classifies (the contract test checks the schemas against it)."""
     return {path for feature in FEATURES.values() for path in feature.keys}
-

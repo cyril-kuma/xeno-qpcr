@@ -79,7 +79,8 @@ replicate_policy:
 
 **Configuration.** An entry of a check's or an expectation row's `withholds` list is a named scope (`this_target`,
 `dependents`, `plate`) or the mapping `{group_by: <attribute>}`, where `<attribute>` is a column of the sample list
-(`samples.csv`). Entries combine: the verdict withholds the union of what they name.
+(`samples.csv`) other than the join key and
+`sample_kind`. Entries combine: the verdict withholds the union of what they name.
 
 **Semantics.** When a verdict that carries `{group_by: A}` fails, let *g* be the value of attribute `A` of the sample
 named by the failing control well. The verdict withholds the calls, for the verdict's target, of **every sample whose
@@ -138,7 +139,7 @@ positive-control wells on at least three plates.
 **Semantics.** Scope `run`, one verdict per target. For each plate with amplified positive-control wells, *m_p* is the
 mean Cq of those wells. For each plate *p*, take the other plates' *m* values: their mean *mu* and sample standard
 deviation *s* (n - 1). Plate *p* is flagged when **|m_p - mu| > k * s**. At least three plates are needed (two other
-plates give a standard deviation); fewer gives `not_evaluable`. The verdict fails when any plate is flagged, lists
+plates give a standard deviation); fewer gives `not_evaluable`. The verdict fails when any plate is flagged, and lists
 the flagged plates in `observed`. The configured consequence (`on_fail` and `withholds` of
 `checks.positive_control_trend`) governs; for this run-scope check `this_target` means the plate x target pairs of
 the flagged plates. Leaving the plate under test out of its own reference is what lets a single drifting plate be seen.
@@ -178,9 +179,10 @@ provenance. A fit with R2 0.975 fails for target A and passes for target B.
 
 ## 9 Standards `quantity_unit`, `unit_conversion` and `background` (probes P08, P09)
 
-**Configuration.** A `unit_conversion` needs `absolute_quantification` in `analysis.pipelines`. A target's `standards` declaration may carry `quantity_unit` (text) and `unit_conversion:
+**Configuration.** A `unit_conversion` needs `absolute_quantification` in `analysis.pipelines`. A target's `standards`
+declaration may carry `quantity_unit` (text) and `unit_conversion:
 {to_unit, factor}`; `factor` is above 0, `to_unit` differs from `quantity_unit`, and a conversion needs its unit.
-No other key is accepted in `standards`.
+`standards` is a closed mapping: a key its schema does not declare is an error.
 
 **Semantics.** The `levels` are declared in `quantity_unit`. The curve is fitted on the declared quantities. A
 quantity read from the curve is reported in `to_unit` as **declared quantity x factor**; its interval scales by the
