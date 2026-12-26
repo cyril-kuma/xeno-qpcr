@@ -20,7 +20,6 @@ import yaml
 from qpkg.cli.fixture import find_fixture_dir, load_tool
 from qpkg.cli.main import run
 from qpkg.cli.pipeline import ingest, load
-from qpkg.model import registry
 from qpkg.model.types import Experiment, Instrument, PlateRow, Target
 from qpkg.qc.specificity import evaluate_specificity
 from tests.regression._support import compile_config, oracle, plates_for
@@ -140,8 +139,19 @@ def test_the_cap_falls_back_to_the_positive_cut_off(tmp_path):
     assert judge(tmp_path, {("B1", "A"): 35.0}, rules=change)["status"] == "fail"
 
 
-def test_the_check_is_registered():
-    assert registry.check_spec("specificity").fn is evaluate_specificity
+def test_qpkg_qc_reports_a_required_specificity_as_not_evaluable(tmp_path):
+    """`qpkg qc` does not run this library-level check yet: a required one is not_evaluable, never a pass or a crash."""
+    exp = compile_config("syn-core+composition", tmp_path)
+    rules = exp.parent / "rules.yaml"
+    doc = yaml.safe_load(rules.read_text())
+    doc["qc"]["required_checks"].append("specificity")
+    doc["checks"].setdefault("specificity", {"on_fail": "review", "withholds": []})
+    rules.write_text(yaml.safe_dump(doc))
+    out = tmp_path / "out"
+    assert run(["--quiet", "ingest", str(exp), "--out", str(out)]) == 0
+    assert run(["--quiet", "qc", str(exp), "--in", str(out)]) == 0
+    verdicts = pd.read_csv(out / "verdicts.csv", dtype=str, keep_default_na=False)
+    assert set(verdicts[verdicts.check_id == "specificity"].status) == {"not_evaluable"}
 
 
 # ------------------------------------------------------------------------------ parity with the oracle
