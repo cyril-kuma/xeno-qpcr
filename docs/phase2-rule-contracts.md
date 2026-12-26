@@ -4,10 +4,11 @@ This addendum settles the vocabulary and the configuration rules that the Phase 
 quantification code share. It is the written specification of the oracle (`fixtures/synthetic/oracle.py`) and of the
 engine for these rules. Each rule is accepted by the schemas and, until the engine PR named in the registry
 (`src/qpkg/model/features.py`) flips its feature, refused by `qpkg validate` (exit 5, naming the feature).
-Executable now: sections 4 (`shift_le`), 7 (`control:<role>`) and 12 (specificity, at library level). The verdict side of section 3 is implemented, but
-`group_by` stays refused until the gate applies it. The pipeline names of section 10 are the exception: they are selectable now and
-executed only from the owner PRs. Every number in an example is illustrative; the engine holds no acceptance default,
-and values live in profiles, fixtures and example configurations only.
+Executable now: sections 4 (`shift_le`), 7 (`control:<role>`) and 12 (specificity, at library level). The verdict side
+of section 3 is implemented, but `group_by` stays refused until the gate applies it. The pipeline names of section 10
+are the exception: they are selectable now and executed only from the owner PRs.
+Every number in an example is illustrative; the engine holds no acceptance default, and values live in profiles,
+fixtures and example configurations only.
 
 Conventions used by every rule:
 
