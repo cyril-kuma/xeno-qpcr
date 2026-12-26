@@ -203,6 +203,29 @@ def test_a_sample_without_internal_control_wells_has_a_failing_flag(scope, partn
     assert [(r["sample_id"], r["ipc_pass"]) for r in evaluate_ipc(ctx)] == [("s1", True), ("s2", False)]
 
 
+@pytest.mark.parametrize("scope, expected", [
+    ("per_sample", [("P1", "IC1", "s1", True), ("P1", "IC1", "s2", False), ("P2", "IC2", "s3", True)]),
+    ("per_plate", [("P1", "IC1", "", True), ("P2", "IC2", "", True)]),
+])
+@pytest.mark.parametrize("shared", [False, True])
+def test_ipc_flags_stay_with_the_internal_control_of_their_duplex(scope, expected, shared):
+    def target(name: str, kind: str, partner: str) -> Target:
+        return Target(target_id=name, reporter="FAM", chemistry="probe", target_role=kind, multiplexed_with=partner)
+
+    ctx = context([], [])
+    ctx.targets = {t: target(t, "analyte", ic) for t, ic in (("A", "IC1"), ("B", "IC2"))}
+    ctx.targets |= {ic: target(ic, "internal_control", t) for ic, t in (("IC1", "A"), ("IC2", "B"))}
+    first = [well("A1", "sample", 25.0, "s1"), well("A2", "sample", 25.0, "s2")]
+    second = [well("B1", "sample", 25.0, "s3")]
+    other = "P1" if shared else "P2"
+    ctx.plates = list(dict.fromkeys(["P1", other]))
+    ctx.wells = {("P1", "A"): first, ("P1", "IC1"): first[:1], (other, "B"): second, (other, "IC2"): second}
+    ctx.excluded = {}
+    ctx.rules["ipc"] = {"scope": scope, "ipc_cq_max": 32}
+    got = [(r["plate_id"], r["target_id"], r["sample_id"], r["ipc_pass"]) for r in evaluate_ipc(ctx)]
+    assert got == [(other if plate == "P2" else plate, *rest) for plate, *rest in expected]
+
+
 @pytest.mark.parametrize("omitted, amplified, expected", [
     # a silent level: one verdict for the batch of its wells
     ([], [well("A2", "standard", None, "blank_e1", quantity=100.0)], [("fail", "E1", ["A2"])]),

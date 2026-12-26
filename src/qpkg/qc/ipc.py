@@ -30,35 +30,38 @@ def _flag(ctx: Context, plate: str, target: str, scope: str, wells: list[Well], 
 
 
 def evaluate_ipc(ctx: Context) -> list[dict[str, Any]]:
-    """One row per (plate, internal control) and, by scope, per sample or per well; none when the scope is none.
+    """One row per declared (plate, internal control) and, by scope, per sample or per well; none for scope none.
 
-    Every sample of the plate gets a row under `per_sample`, and every sample well of the control or its multiplex
-    partner under `per_well`: one without internal-control wells fails. `per_plate` pools the wells of samples and
-    of the control roles whose row expects the internal control to amplify.
+    `per_sample` and `per_well` list the samples or sample wells of the control and the targets multiplexed with it,
+    or of every target when none is: one without internal-control wells fails. `per_plate` pools the wells of samples
+    and of the control roles whose row expects the internal control to amplify.
     """
     scope = ctx.rules["ipc"]["scope"]
     if scope == "none":
         return []
     rows = []
-    for plate in ctx.plates:
-        for target in sorted(t for t in ctx.targets if ctx.is_internal(t)):
-            roles = {SAMPLE_ROLE}
-            if scope == "per_plate":
-                roles |= {w.role for w in [*ctx.wells.get((plate, target), []), *ctx.excluded.get((plate, target), [])]
-                          if row_for(ctx.rules["expectations"], w.role, ctx.targets[target]).get("outcome")
-                          in _EXPECTS_SIGNAL}
-            mine, gone = ([w for w in table.get((plate, target), []) if w.role in roles]
-                          for table in (ctx.wells, ctx.excluded))
-            if scope == "per_plate":
-                rows.append(_flag(ctx, plate, target, scope, mine, gone, sample_id="", well=""))
-                continue
-            name = "sample_id" if scope == "per_sample" else "well"
-            read = set(ctx.targets) if scope == "per_sample" else {target, ctx.targets[target].multiplexed_with}
-            units = {getattr(w, name): w.sample_id for table in (ctx.wells, ctx.excluded)
-                     for (p, t), wells in table.items() if p == plate and t in read
-                     for w in wells if w.role == SAMPLE_ROLE}
-            for value, sample in sorted(units.items()):
-                key = {"sample_id": sample, "well": "" if scope == "per_sample" else value}
-                rows.append(_flag(ctx, plate, target, scope, [w for w in mine if getattr(w, name) == value],
-                                  [w for w in gone if getattr(w, name) == value], **key))
+    for plate, target in ctx.pairs():
+        if not ctx.is_internal(target):
+            continue
+        roles = {SAMPLE_ROLE}
+        if scope == "per_plate":
+            roles |= {w.role for w in [*ctx.wells.get((plate, target), []), *ctx.excluded.get((plate, target), [])]
+                      if row_for(ctx.rules["expectations"], w.role, ctx.targets[target]).get("outcome")
+                      in _EXPECTS_SIGNAL}
+        mine, gone = ([w for w in table.get((plate, target), []) if w.role in roles]
+                      for table in (ctx.wells, ctx.excluded))
+        if scope == "per_plate":
+            rows.append(_flag(ctx, plate, target, scope, mine, gone, sample_id="", well=""))
+            continue
+        name = "sample_id" if scope == "per_sample" else "well"
+        linked = {t for t, other in ctx.targets.items()
+                  if other.multiplexed_with == target or ctx.targets[target].multiplexed_with == t}
+        read = {target, *linked} if linked else set(ctx.targets)
+        units = {getattr(w, name): w.sample_id for table in (ctx.wells, ctx.excluded)
+                 for (p, t), wells in table.items() if p == plate and t in read
+                 for w in wells if w.role == SAMPLE_ROLE}
+        for value, sample in sorted(units.items()):
+            key = {"sample_id": sample, "well": "" if scope == "per_sample" else value}
+            rows.append(_flag(ctx, plate, target, scope, [w for w in mine if getattr(w, name) == value],
+                              [w for w in gone if getattr(w, name) == value], **key))
     return rows
