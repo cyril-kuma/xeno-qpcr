@@ -4,9 +4,10 @@ This addendum settles the vocabulary and the configuration rules that the Phase 
 quantification code share. It is the written specification of the oracle (`fixtures/synthetic/oracle.py`) and of the
 engine for these rules. **Sections 2 to 9 are not executable yet**: each is accepted by the schemas, refused by
 `qpkg validate` (exit 5, naming the feature) and enabled by the engine PR named in the registry
-(`src/qpkg/model/features.py`). Section 12 (specificity) is executable at library level. The pipeline names of section 10 are the exception: they are selectable now and
-executed only from the owner PRs. Every number in an example is illustrative; the engine holds no acceptance default,
-and values live in profiles, fixtures and example configurations only.
+(`src/qpkg/model/features.py`). Section 12 (specificity) is executable at library level. The pipeline names of
+section 10 are the exception: they are selectable now and executed only from the owner PRs.
+Every number in an example is illustrative; the engine holds no acceptance default, and values live in profiles,
+fixtures and example configurations only.
 
 Conventions used by every rule:
 
