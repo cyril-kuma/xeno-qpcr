@@ -10,9 +10,9 @@ from qpkg.model.registry import check_spec, is_known_check
 from ._support import VARIANTS, Results, cli, compile_config
 
 ALL = sorted(p.name for p in VARIANTS.iterdir() if (p / "expected" / "verdicts.csv").is_file())
-# Oracle checks whose behaviour arrives with PR-C2 (curve, dispersion, vendor) and PR-C3 (specificity). Each of those
+# Oracle checks whose behaviour arrives with PR-C2 (curve, dispersion, vendor). Each of those
 # PRs removes its ids here; `test_the_excluded_checks_have_no_behaviour_yet` fails until it does.
-NOT_YET = {"curve_fit", "replicate_dispersion", "sample_dispersion", "vendor_crosscheck", "specificity"}
+NOT_YET = {"curve_fit", "replicate_dispersion", "sample_dispersion", "vendor_crosscheck"}
 KEY = ["plate_id", "target_id", "check_id"]
 COMPARED = [*KEY, "status", "on_fail", "reason_code", "evidence_wells"]
 
@@ -42,7 +42,8 @@ def test_qc_equals_the_oracle_on_every_implemented_check(run_of):
     variant, results = run_of
     expected = pd.read_csv(VARIANTS / variant / "expected" / "verdicts.csv", keep_default_na=False, dtype=str)
     mine = pd.read_csv(results.root / "verdicts.csv", keep_default_na=False, dtype=str)
-    assert comparable(mine[~mine.check_id.isin(NOT_YET)]) == comparable(expected[~expected.check_id.isin(NOT_YET)])
+    skipped = NOT_YET | (set() if "specificity" in set(mine.check_id) else {"specificity"})   # only when required
+    assert comparable(mine[~mine.check_id.isin(skipped)]) == comparable(expected[~expected.check_id.isin(skipped)])
 
 
 def test_a_required_check_without_behaviour_is_not_evaluable_on_every_pair(run_of):

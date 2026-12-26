@@ -245,7 +245,7 @@ def _specificity(df, plate, desc, rules, comp, verdicts):
     relations: dict[tuple[str, str], list[str]] = {}
     for _, row in c.iterrows():
         obs = df[(df.well == row.well) & (df.target == row.target_id) & (df.role == desc["design"]["sample"]["role"])]
-        obs = obs[obs.state != "inconclusive"]          # a well that was not read is no evidence
+        obs = obs[~obs.state.isin(["inconclusive", "excluded"])]      # a well that was not read is no evidence
         if obs.empty:
             continue
         detected = bool(((obs.state == "amplified") & (obs.cq <= cap)).any())

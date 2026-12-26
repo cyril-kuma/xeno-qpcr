@@ -4,7 +4,7 @@ This addendum settles the vocabulary and the configuration rules that the Phase 
 quantification code share. It is the written specification of the oracle (`fixtures/synthetic/oracle.py`) and of the
 engine for these rules. Each rule is accepted by the schemas and, until the engine PR named in the registry
 (`src/qpkg/model/features.py`) flips its feature, refused by `qpkg validate` (exit 5, naming the feature).
-Executable now: sections 4 (`shift_le`), 7 (`control:<role>`) and 12 (specificity, at library level). The verdict side
+Executable now: sections 4 (`shift_le`), 7 (`control:<role>`) and 12 (specificity). The verdict side
 of section 3 is implemented, but `group_by` stays refused until the gate applies it. The pipeline names of section 10
 are the exception: they are selectable now and executed only from the owner PRs.
 Every number in an example is illustrative; the engine holds no acceptance default, and values live in profiles,
@@ -247,7 +247,7 @@ the second is required when an experiment with a `validation` plate configures t
 `material` (optional) is `host_negative`, `target_positive` or `other`. Only plates of class `validation` are
 declared; a plate with any row declares every analyte sample well.
 
-**Semantics.** One verdict per `validation` plate, target `*`. A well is *detected* when amplified at or below
+**Semantics.** One verdict per `validation` plate (scope `plate`, target `*`), run by `qpkg qc`. A well is *detected* when amplified at or below
 `qc.control_amplification_cq_max` (absent: the target's effective cut-off). `inconclusive` and `excluded` wells are no
 evidence. Each analyte target needs `own_positive_wells` detected wells declared `present` and `host_negative_wells`
 read wells declared `absent` of material `host_negative`. A detected well declared `absent` is an off-target relation
@@ -256,6 +256,10 @@ read wells declared `absent` of material `host_negative`. A detected well declar
 - Any relation: `fail`, `cross_reactive`, whether or not the other evidence is complete.
 - No relation and short evidence, or no composition: `not_evaluable`, `insufficient_evidence`; never a pass.
 - Otherwise `pass`.
+
+A `host_negative` well counts as host evidence only when its sample holds no target on that plate. A non-pass verdict
+`withholds` the declared scopes (`this_target` when the check names none); `excluded_wells` lists the omitted wells it
+declared.
 
 A shared-oligo group is named as `declared_relation` and suppresses nothing. A `withhold` whose only scope is
 `dependents` is recorded as `review` while no calling rule that relies on specificity (`codetection_exclusion`) is
