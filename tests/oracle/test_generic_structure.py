@@ -125,6 +125,37 @@ def test_renaming_the_design_only_renames_the_generated_outputs(tool, built, tmp
         assert renamed["required_checks"] == [checks[c] for c in plain["required_checks"]]
 
 
+def test_the_relative_neutral_plan_describes_96_well_plates(tool, tmp_path):
+    spec = tool.V.generated_spec("syn-rtq-rel")
+    spec["geometry"] = "96_blocks"
+    for plate in spec["plates"]:
+        plate["samples"] = plate["samples"][:4] + plate["samples"][8:12]
+    path = tmp_path / "plan.json"
+    path.write_text(json.dumps(spec))
+    tool.generate(tmp_path, variants=["syn-rtq-rel"], plan=str(path))
+    root = tmp_path / "syn-rtq-rel"
+    plan = json.loads((root / "neutral_plan.json").read_text())
+    truth = pd.read_csv(root / "ground_truth" / "wells_truth.csv")
+    profile = plan["instrument_profile"]
+    assert (profile["plate_rows"], profile["plate_cols"]) == (8, 12)
+    template = plan["layout"]["block_template"]
+    listed = set(zip(truth.target, truth.sample_name, truth.well, strict=True))
+    for assay in plan["assays"]:
+        for role, cells in template["controls"].items():
+            name = template["names"][role].format(target=assay["id"])
+            for r, c in cells:
+                well = f"{'ABCDEFGH'[assay.get('block_row', 0) + r]}{assay['block_col'] + c + 1}"
+                assert (assay["id"], name, well) in listed
+
+
+def test_a_design_kind_alone_does_not_select_the_gene_expression_plan(tool, built):
+    root = built / "syn-384"
+    desc, spec, plan = (json.loads((root / f"{n}.json").read_text()) for n in ("variant", "plan", "neutral_plan"))
+    desc["design"]["kind"] = "relative_expression"
+    truth = pd.read_csv(root / "ground_truth" / "wells_truth.csv")
+    assert tool.V.neutral_plan(desc, tool.V.core_plan(), spec["standards"], truth) == plan
+
+
 def test_renaming_roles_and_checks_covers_specificity_and_the_window_control(tool, built):
     root = built / "syn-core+composition"
     desc = json.loads((root / "variant.json").read_text())

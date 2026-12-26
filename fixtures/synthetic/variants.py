@@ -266,17 +266,28 @@ def _slot_order(desc: dict[str, Any], truth: pd.DataFrame, plate_id: str) -> lis
     return list(dict.fromkeys(name for _, name in ordered))
 
 
+def _instrument_profile(desc: dict[str, Any], base: dict[str, Any], assays: list[dict[str, Any]]) -> dict[str, Any]:
+    wide = desc["geometry"] == "384_quadrants"
+    return {"id": "generic_384" if wide else "generic_96", "plate_rows": 16 if wide else 8,
+            "plate_cols": 24 if wide else 12, "dyes": [a["reporter"] for a in assays], "passive_reference": "ROX",
+            "export_dialect": base["instrument_profile"]["export_dialect"], "n_cycles": desc["n_cycles"]}
+
+
 def _relative_neutral_plan(desc: dict[str, Any], base: dict[str, Any], truth: pd.DataFrame) -> dict[str, Any]:
     """The neutral plan of the gene-expression variant: its controls and their expectations come from its design."""
     design = desc["design"]
     controls = design["controls"]
     targets = desc["targets"]
+    wide = desc["geometry"] == "384_quadrants"
     assays = []
     for i, t in enumerate(targets):
-        row, col = block_origin(i, wide=True)
-        assays.append({"id": t["id"], "reporter": t["reporter"], "chemistry": "hydrolysis_probe", "role": t["role"],
-                       "block_col": col, "block_row": row})
-    slots = block_positions(0, 0, 0, wide=True)
+        row, col = block_origin(i, wide)
+        assay = {"id": t["id"], "reporter": t["reporter"], "chemistry": "hydrolysis_probe", "role": t["role"],
+                 "block_col": col}
+        if wide:
+            assay["block_row"] = row
+        assays.append(assay)
+    slots = block_positions(0, 0, 0, wide)
     cells = {c["role"]: [list(cell) for cell in slots[c["slot"]]] for c in controls}
     plates = [dict(p, slots=_slot_order(desc, truth, p["plate_id"])) for p in desc["plates"]]
     per_role = {c["role"]: {t["role"]: _EXPECT[c["behavior"]] for t in targets} for c in controls}
@@ -286,10 +297,7 @@ def _relative_neutral_plan(desc: dict[str, Any], base: dict[str, Any], truth: pd
         "plan_version": base["plan_version"],
         "profile": "starter",
         "analysis": ANALYSIS,
-        "instrument_profile": {"id": "generic_384", "plate_rows": 16, "plate_cols": 24,
-                               "dyes": [a["reporter"] for a in assays], "passive_reference": "ROX",
-                               "export_dialect": base["instrument_profile"]["export_dialect"],
-                               "n_cycles": desc["n_cycles"]},
+        "instrument_profile": _instrument_profile(desc, base, assays),
         "assays": assays,
         "layout": {"kind": "target_blocks", "controls_per_target": {role: len(c) for role, c in cells.items()},
                    "sample_slots_per_plate": max(len(p["slots"]) for p in plates),
@@ -310,7 +318,7 @@ def _relative_neutral_plan(desc: dict[str, Any], base: dict[str, Any], truth: pd
 def neutral_plan(desc: dict[str, Any], base: dict[str, Any], standards: dict[str, Any] | None,
                  truth: pd.DataFrame) -> dict[str, Any]:
     """The neutral plan of a built variant, with the target ids of its workbooks."""
-    if desc["design"]["kind"] == "relative_expression":
+    if desc["design"].get("relative"):
         return _relative_neutral_plan(desc, base, truth)
     assert standards is not None
     wide = desc["geometry"] == "384_quadrants"
@@ -336,9 +344,7 @@ def neutral_plan(desc: dict[str, Any], base: dict[str, Any], standards: dict[str
             seen.setdefault(name, []).append(p["plate_id"])
         plates.append(dict(p, slots=slots))
     rules = desc["rules"]
-    profile = {"id": "generic_384" if wide else "generic_96", "plate_rows": 16 if wide else 8,
-               "plate_cols": 24 if wide else 12, "dyes": [a["reporter"] for a in assays], "passive_reference": "ROX",
-               "export_dialect": base["instrument_profile"]["export_dialect"], "n_cycles": desc["n_cycles"]}
+    profile = _instrument_profile(desc, base, assays)
     layout = dict(base["layout"], sample_slots_per_plate=max(len(p["slots"]) for p in plates),
                   sample_replicates_per_target=statistics.mode(p["replicates"] for p in plates))
     if desc["kind"] != "generated":    # the core family keeps what its plan declares, under the workbooks' ids
