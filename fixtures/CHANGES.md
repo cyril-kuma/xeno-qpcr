@@ -63,3 +63,40 @@ No committed `expected/` file changes; no oracle rule changes (the oracle reads 
 Every variant's `neutral_plan.json` gains `"analysis": {"pipelines": [{"name": "detection_calls", "params": {}}]}`,
 because `experiment.analysis.pipelines` is now required and the engine has no default. The fixture builder
 (`variants.py::ANALYSIS`) writes it; the vendored `core/neutral_plan.json` generator input is unchanged.
+
+### Assay design - the generator and oracle read it; second kind `syn-rtq-rel`
+
+No committed `expected/` file of the nine existing variants changes (no file under their `expected/` is in the diff).
+`variant.json` of every variant, and `plan.json` of the generated ones, gain a `design` object; no plate workbook, ground
+truth or oracle output changes.
+
+- The control roles, the sample names that carry them, the check and reason code each drives, and the internal-control
+  channel expectation moved out of `oracle.py` and `gen_variant.py` into the variant's assay design (`variants.py`:
+  `DETECTION_DESIGN` for the existing family, `RELATIVE_DESIGN` for the new one). Nothing in the oracle or the generator
+  spells a target id, a role or a control sample name any more: renaming them in a design only renames them in the
+  generator's ground truth and the oracle's outputs (`tests/oracle/test_generic_structure.py`); the detection family's
+  `neutral_plan.json` is the exception (see Known follow-ups). The vendored `core/generate_synthetic.py` keeps its own literals:
+  it is the frozen original and is out of that test's scope.
+- A failure that makes a withholding control amplify at or below the control cap now closes the plate x target pair in the ground truth as well, so
+  the expected withheld set of a new variant comes from its failure injection rather than a hand-written list (the
+  existing variants' hand-written lists are unchanged and win).
+- New variant `syn-rtq-rel` (seed 20261230): RT-qPCR gene expression, one analyte target and a reference gene, 384-well,
+  singlicate sample wells, three plates of 16 samples (8 calibrator, 8 treated, neutral names), no standards, no
+  extraction blank, no matrix negative, no internal-control channel. Custom control role `no_rt` (sample names
+  `NoRT_<target>`) drives the check `no_rt_clean` (`FAIL_no_rt_expectation`, withhold). Injected: a contaminated NTC
+  (Q02 x analyte) and a contaminated no-RT (Q03 x reference); both close their plate x target pair.
+- Caveat on engine coverage of the second kind: the tests take `syn-rtq-rel` through the engine only as far as plan
+  compile and ingest. Its gates and calls are checked through the oracle. `no_rt_clean` is not in the neutral plan's
+  `required_checks`: the engine's contract for it is `control:no_rt`, which it cannot execute yet; that follows with the
+  verdict work.
+- Relative-quantification ground truth (test data only, no engine behaviour): the generator writes
+  `ground_truth/expected_relative_expression.csv` and the latent fold changes; the oracle writes
+  `expected/relative_expression.csv` (2^-ddCq against the declared reference gene and calibrator group, efficiency
+  stated in the design; `withheld` when either gene's plate pair is closed). The two must agree (`check_oracle`).
+- `expected_curve_fits.csv` and `expected/curve_fits.csv` are header-only for a design without standards.
+
+Known follow-ups:
+
+- The detection family's `neutral_plan.json` still takes its control roles, layout counts and control expectations from
+  `core/neutral_plan.json`, not from the assay design. A `--plan` override that renames a detection design's roles or
+  sample-name patterns therefore yields a neutral plan that does not describe its own workbooks.

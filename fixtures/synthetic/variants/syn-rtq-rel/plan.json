@@ -1,0 +1,260 @@
+{
+  "label": "SYNTHETIC - simulated data, never real",
+  "variant": "syn-rtq-rel",
+  "seed": 20261230,
+  "n_cycles": 45,
+  "model": {
+    "intercept": 37.6,
+    "slope": -3.33,
+    "ipc_mean": 25.0,
+    "ipc_sd": 1.2
+  },
+  "rules": {
+    "positive_cq_max": 40,
+    "low_level_cq_min_exclusive": 38,
+    "ipc_cq_max": 32,
+    "positive_window_cq": 2.0,
+    "r2_min": 0.99,
+    "slope_range": [
+      -3.58,
+      -3.1
+    ],
+    "efficiency_range_pct": [
+      90,
+      110
+    ],
+    "std_range_max": 1.0,
+    "sample_range_flag": 1.5,
+    "min_std_levels": 5,
+    "min_host_negative_wells": 1,
+    "min_own_positive_wells": 1
+  },
+  "standards": null,
+  "ipc": {
+    "scope": "none",
+    "target_id": "IPC",
+    "reporter": "Cy5"
+  },
+  "geometry": "384_quadrants",
+  "design": {
+    "kind": "relative_expression",
+    "sample": {
+      "role": "sample",
+      "task": "UNKNOWN"
+    },
+    "controls": [
+      {
+        "role": "ntc",
+        "slot": "ctl_a",
+        "name": "NTC_{target}",
+        "pattern": "^NTC_",
+        "task": "NTC",
+        "behavior": "no_signal",
+        "check": "ntc_clean",
+        "code": "FAIL_ntc_contamination",
+        "on_fail": "withhold",
+        "failure_kind": "ntc_contamination"
+      },
+      {
+        "role": "no_rt",
+        "slot": "ctl_b",
+        "name": "NoRT_{target}",
+        "pattern": "^NoRT_",
+        "task": "NTC",
+        "behavior": "no_signal",
+        "check": "no_rt_clean",
+        "code": "FAIL_no_rt_expectation",
+        "on_fail": "withhold",
+        "failure_kind": "no_rt_contamination",
+        "custom": true
+      },
+      {
+        "role": "positive",
+        "slot": "ctl_c",
+        "name": "Pos_{target}",
+        "pattern": "^Pos_",
+        "task": "Positive control",
+        "behavior": "window",
+        "check": "positive_control",
+        "on_fail": "withhold",
+        "copies": 30000.0
+      }
+    ],
+    "relative": {
+      "reference": "REF",
+      "calibrator_pattern": "^CAL_",
+      "efficiency": 2.0
+    }
+  },
+  "targets": [
+    {
+      "id": "TGT",
+      "reporter": "FAM",
+      "role": "analyte"
+    },
+    {
+      "id": "REF",
+      "reporter": "VIC",
+      "role": "reference"
+    }
+  ],
+  "samples": [
+    "CAL_001",
+    "CAL_002",
+    "CAL_003",
+    "CAL_004",
+    "CAL_005",
+    "CAL_006",
+    "CAL_007",
+    "CAL_008",
+    "CAL_009",
+    "CAL_010",
+    "CAL_011",
+    "CAL_012",
+    "CAL_013",
+    "CAL_014",
+    "CAL_015",
+    "CAL_016",
+    "CAL_017",
+    "CAL_018",
+    "CAL_019",
+    "CAL_020",
+    "CAL_021",
+    "CAL_022",
+    "CAL_023",
+    "CAL_024",
+    "TRT_001",
+    "TRT_002",
+    "TRT_003",
+    "TRT_004",
+    "TRT_005",
+    "TRT_006",
+    "TRT_007",
+    "TRT_008",
+    "TRT_009",
+    "TRT_010",
+    "TRT_011",
+    "TRT_012",
+    "TRT_013",
+    "TRT_014",
+    "TRT_015",
+    "TRT_016",
+    "TRT_017",
+    "TRT_018",
+    "TRT_019",
+    "TRT_020",
+    "TRT_021",
+    "TRT_022",
+    "TRT_023",
+    "TRT_024"
+  ],
+  "prevalence": {},
+  "pinned": [],
+  "withheld_truth": [],
+  "expression": {
+    "reference_log10_copies": [
+      3.8,
+      4.4
+    ],
+    "log2_fold_range": [
+      -3.0,
+      3.0
+    ],
+    "analyte_to_reference": 0.3
+  },
+  "plates": [
+    {
+      "plate_id": "Q01",
+      "class": "routine",
+      "replicates": 1,
+      "file": "Q01.xlsx",
+      "samples": [
+        "CAL_001",
+        "CAL_002",
+        "CAL_003",
+        "CAL_004",
+        "CAL_005",
+        "CAL_006",
+        "CAL_007",
+        "CAL_008",
+        "TRT_001",
+        "TRT_002",
+        "TRT_003",
+        "TRT_004",
+        "TRT_005",
+        "TRT_006",
+        "TRT_007",
+        "TRT_008"
+      ],
+      "failures": []
+    },
+    {
+      "plate_id": "Q02",
+      "class": "routine",
+      "replicates": 1,
+      "file": "Q02.xlsx",
+      "samples": [
+        "CAL_009",
+        "CAL_010",
+        "CAL_011",
+        "CAL_012",
+        "CAL_013",
+        "CAL_014",
+        "CAL_015",
+        "CAL_016",
+        "TRT_009",
+        "TRT_010",
+        "TRT_011",
+        "TRT_012",
+        "TRT_013",
+        "TRT_014",
+        "TRT_015",
+        "TRT_016"
+      ],
+      "failures": [
+        {
+          "id": "F02a",
+          "kind": "ntc_contamination",
+          "target": "TGT",
+          "cq": 33.1,
+          "where": "NTC_TGT",
+          "expected": "plate x TGT closed (NTC contamination)"
+        }
+      ]
+    },
+    {
+      "plate_id": "Q03",
+      "class": "routine",
+      "replicates": 1,
+      "file": "Q03.xlsx",
+      "samples": [
+        "CAL_017",
+        "CAL_018",
+        "CAL_019",
+        "CAL_020",
+        "CAL_021",
+        "CAL_022",
+        "CAL_023",
+        "CAL_024",
+        "TRT_017",
+        "TRT_018",
+        "TRT_019",
+        "TRT_020",
+        "TRT_021",
+        "TRT_022",
+        "TRT_023",
+        "TRT_024"
+      ],
+      "failures": [
+        {
+          "id": "F02c",
+          "kind": "no_rt_contamination",
+          "target": "REF",
+          "cq": 30.2,
+          "where": "NoRT_REF",
+          "expected": "plate x REF closed (no-RT contamination)"
+        }
+      ]
+    }
+  ]
+}

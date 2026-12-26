@@ -2,7 +2,8 @@
 
 A deliberately simple pandas implementation of the Section 2/4 rules that shares NO code with `qpkg`
 (it imports nothing from it). It reads the exported plate workbooks and the variant descriptor, and
-produces the expected `calls`, `verdicts`, `gate_decisions`, `curve_fits` and `replicate_pairs`.
+produces the expected `calls`, `verdicts`, `gate_decisions`, `curve_fits` and `replicate_pairs`, plus
+`relative_expression` for a design with a reference gene.
 The package and this oracle must agree, and both must agree with the generator's ground truth.
 
 SYNTHETIC DATA ONLY. Nothing here reads, or may read, real plates.
@@ -20,14 +21,10 @@ import pandas as pd
 
 HEADER_ROW = 46  # zero-based; the workbooks carry the header on row 47
 
-# control-role vocabulary of design 2.6: (role, name pattern, instrument task hint)
-ROLE_PATTERNS = [
-    ("ntc", re.compile(r"^NTC_"), "NTC"),
-    ("extraction_blank", re.compile(r"^ExB_"), "NTC"),      # the instrument calls it NTC (WET 5.1)
-    ("standard", re.compile(r"_STD_"), "STANDARD"),
-    ("positive", re.compile(r"^Pos_"), "Positive control"),
-    ("negative_matrix", re.compile(r"^Neg_Ctl"), "NEGATIVE"),
-]
+# The assay design (`descriptor["design"]`) is the only source of control roles, the sample names that carry them, the
+# check and reason code each drives, and the expectation on the internal-control channel. Nothing below names a target
+# id, a control role or a control sample name: `test_generic_structure.py` checks that renaming them in a design only
+# renames them in the outputs.
 
 CALL_COLUMNS = ["plate_id", "sample_id", "target_id", "call", "tier", "cq", "n_wells", "n_amplified",
                 "replicate_flags", "ipc_pass", "reasons", "withheld_by"]
@@ -41,18 +38,18 @@ VENDOR_STATS = {"Slope": ("slope", 5e-3), "Y-Intercept": ("intercept", 5e-2), "R
                 "Efficiency": ("efficiency_pct", 0.1)}
 
 
-def role_of(sample_name: str, task: str) -> str:
-    for role, pattern, hint in ROLE_PATTERNS:
-        if pattern.search(sample_name):
-            if task != hint:
-                raise ValueError(f"role integrity: {sample_name!r} looks like {role} but task is {task!r}")
-            return role
-    if task != "UNKNOWN":
+def role_of(sample_name: str, task: str, design: dict[str, Any]) -> str:
+    for control in design["controls"]:
+        if re.search(control["pattern"], sample_name):
+            if task != control["task"]:
+                raise ValueError(f"role integrity: {sample_name!r} looks like {control['role']} but task is {task!r}")
+            return control["role"]
+    if task != design["sample"]["task"]:
         raise ValueError(f"role integrity: {sample_name!r} has no control pattern but task is {task!r}")
-    return "sample"
+    return design["sample"]["role"]
 
 
-def read_results(path: Path) -> pd.DataFrame:
+def read_results(path: Path, design: dict[str, Any]) -> pd.DataFrame:
     raw = pd.read_excel(path, sheet_name="Results", header=HEADER_ROW, engine="openpyxl")
     keep = raw[["Well Position", "Sample Name", "Target Name", "Task", "CT", "Amp Status", "Quantity"]].copy()
     keep.columns = ["well", "sample", "target", "task", "ct", "flag", "quantity"]
@@ -65,7 +62,7 @@ def read_results(path: Path) -> pd.DataFrame:
               np.where(flag == "inconclusive", "inconclusive", "undetermined")))
     keep["state"] = state
     keep["cq"] = keep["cq_vendor"].where(keep["state"] == "amplified")
-    keep["role"] = [role_of(s, t) for s, t in zip(keep["sample"], keep["task"], strict=True)]
+    keep["role"] = [role_of(s, t, design) for s, t in zip(keep["sample"], keep["task"], strict=True)]
     return keep.drop(columns=["ct", "flag"])
 
 
@@ -98,24 +95,24 @@ def _well_key(w: str) -> tuple[int, int]:
     return (ord(w[0]), int(w[1:]))
 
 
-def _positive_control(df, plate, target, rules, verdicts):
-    wells = df[(df.role == "positive") & (df.target == target)]
+def _window_control(df, plate, target, control, rules, verdicts):
+    check, on_fail = control["check"], control["on_fail"]
+    wells = df[(df.role == control["role"]) & (df.target == target)]
     if wells.empty:
-        verdicts.append(_verdict(plate, target, "positive_control", "not_evaluable", "withhold",
-                                 "NOT_EVALUABLE_no_wells"))
+        verdicts.append(_verdict(plate, target, check, "not_evaluable", on_fail, "NOT_EVALUABLE_no_wells"))
         return
     amp = wells[wells.state == "amplified"]
     centre = float(amp.cq.median()) if len(amp) else math.nan
     silent = wells[wells.state != "amplified"]
     drifted = amp[(amp.cq - centre).abs() > rules["positive_window_cq"]]
-    codes = [code for code, found in (("FAIL_positive_no_amplification", silent), ("FAIL_positive_drift", drifted))
+    codes = [f"FAIL_{control['role']}_{kind}" for kind, found in (("no_amplification", silent), ("drift", drifted))
              if len(found)]
-    verdicts.append(_verdict(plate, target, "positive_control", "fail" if codes else "pass", "withhold",
+    verdicts.append(_verdict(plate, target, check, "fail" if codes else "pass", on_fail,
                              "|".join(codes), sorted([*silent.well, *drifted.well], key=_well_key)))
 
 
-def _curve(df, plate, target, rules, verdicts, curves):
-    std = df[(df.role == "standard") & (df.target == target)].copy()
+def _curve(df, plate, target, role, rules, verdicts, curves):
+    std = df[(df.role == role) & (df.target == target)].copy()
     std["log_q"] = np.log10(pd.to_numeric(std["quantity"], errors="coerce"))
     amp = std[std.state == "amplified"]
     levels_present = amp.log_q.nunique()
@@ -164,12 +161,12 @@ def _vendor_crosscheck(std, plate, target, fit, verdicts):
                              "INFO_vendor_mismatch" if bad else "", (), detail))
 
 
-def _sample_groups(df: pd.DataFrame, target: str) -> pd.core.groupby.DataFrameGroupBy:
-    return df[(df.role == "sample") & (df.target == target)].groupby("sample", sort=True)
+def _sample_groups(df: pd.DataFrame, target: str, design: dict[str, Any]) -> pd.core.groupby.DataFrameGroupBy:
+    return df[(df.role == design["sample"]["role"]) & (df.target == target)].groupby("sample", sort=True)
 
 
-def _sample_dispersion(df, plate, target, rules, verdicts):
-    groups = [(s, g) for s, g in _sample_groups(df, target) if len(g) >= 2]
+def _sample_dispersion(df, plate, target, design, rules, verdicts):
+    groups = [(s, g) for s, g in _sample_groups(df, target, design) if len(g) >= 2]
     if not groups:
         return  # n = 1: dispersion QC does not apply and no verdict row exists (K4)
     bad = []
@@ -181,30 +178,27 @@ def _sample_dispersion(df, plate, target, rules, verdicts):
                              "FAIL_sample_dispersion" if bad else "", sorted(bad, key=_well_key)))
 
 
-def _ipc_checks(df, plate, desc, rules, verdicts):
+def _ipc_channel(df, plate, desc, rules, verdicts):
+    """What the design expects of each control role on the internal-control channel (review checks)."""
     ipc = desc["ipc"]
     if ipc["scope"] == "none":
         return
-    wells = df[(df.role == "negative_matrix") & (df.target == ipc["target_id"])]
-    if wells.empty:
-        verdicts.append(_verdict(plate, ipc["target_id"], "ipc_matrix_control", "not_evaluable", "review",
-                                 "NOT_EVALUABLE_no_wells"))
-        return
-    bad = wells[(wells.state != "amplified") | (wells.cq > rules["ipc_cq_max"])]
-    verdicts.append(_verdict(plate, ipc["target_id"], "ipc_matrix_control", "fail" if len(bad) else "pass",
-                             "review", "FAIL_ipc_matrix_control" if len(bad) else "",
-                             sorted(bad.well, key=_well_key)))
-
-
-def _ipc_channel_controls(df, plate, desc, rules, verdicts):
-    ipc = desc["ipc"]
-    if ipc["scope"] == "none":
-        return
-    for role, check, code in (("ntc", "ntc_clean", "FAIL_ntc_contamination"),
-                              ("extraction_blank", "extraction_blank_clean", "FAIL_extraction_contamination"),
-                              ("standard", "standards_complete", "FAIL_ipc_amplified_in_control"),
-                              ("positive", "positive_control", "FAIL_ipc_amplified_in_control")):
-        _control_check(df, plate, ipc["target_id"], role, check, code, rules, verdicts, on_fail="review")
+    for control in desc["design"]["controls"]:
+        expect = control.get("ipc")
+        if expect is None:
+            continue
+        if expect["mode"] == "amplify_le_max":
+            wells = df[(df.role == control["role"]) & (df.target == ipc["target_id"])]
+            if wells.empty:
+                verdicts.append(_verdict(plate, ipc["target_id"], expect["check"], "not_evaluable", "review",
+                                         "NOT_EVALUABLE_no_wells"))
+                continue
+            bad = wells[(wells.state != "amplified") | (wells.cq > rules["ipc_cq_max"])]
+            verdicts.append(_verdict(plate, ipc["target_id"], expect["check"], "fail" if len(bad) else "pass",
+                                     "review", expect["code"] if len(bad) else "", sorted(bad.well, key=_well_key)))
+        else:
+            _control_check(df, plate, ipc["target_id"], control["role"], expect["check"], expect["code"], rules,
+                           verdicts, on_fail="review")
 
 
 def _specificity(df, plate, desc, rules, comp, verdicts):
@@ -229,7 +223,7 @@ def _specificity(df, plate, desc, rules, comp, verdicts):
     for row in c[c.expected == "present"].itertuples():
         present_by_sample.setdefault(row.sample_id, set()).add(row.target_id)
     for _, row in c[c.expected == "absent"].iterrows():
-        obs = df[(df.well == row.well) & (df.target == row.target_id) & (df.role == "sample")]
+        obs = df[(df.well == row.well) & (df.target == row.target_id) & (df.role == desc["design"]["sample"]["role"])]
         if obs.empty or not ((obs.state == "amplified") & (obs.cq <= _control_cap(rules))).any():
             continue
         sources = sorted(present_by_sample.get(row.sample_id, {"host"}))
@@ -248,7 +242,7 @@ def _calls_for_plate(df, plate, desc, rules, closed, closed_by):
     analytes = [t["id"] for t in desc["targets"]]
     ipc_target = desc["ipc"]["target_id"]
     for target in analytes:
-        for sample, g in _sample_groups(df, target):
+        for sample, g in _sample_groups(df, target, desc["design"]):
             amp = g[g.state == "amplified"]
             n_wells, n_amp = len(g), len(amp)
             flags = []
@@ -306,23 +300,24 @@ def run_oracle(descriptor: dict[str, Any], plates_dir: Path, composition: Path |
     curves: list[dict] = []
     frames: dict[str, pd.DataFrame] = {}
     analytes = [t["id"] for t in descriptor["targets"]]
+    design = descriptor["design"]
     verdicts.append(_verdict("*", "*", "ingest_integrity", "pass", "withhold"))
     for plate in descriptor["plates"]:
         pid = plate["plate_id"]
-        df = read_results(Path(plates_dir) / plate["file"])
+        df = read_results(Path(plates_dir) / plate["file"], design)
         frames[pid] = df
         verdicts.append(_verdict(pid, "*", "plate_map_gate", "pass", "withhold"))
         for target in analytes:
-            _control_check(df, pid, target, "ntc", "ntc_clean", "FAIL_ntc_contamination", rules, verdicts)
-            _control_check(df, pid, target, "extraction_blank", "extraction_blank_clean",
-                           "FAIL_extraction_contamination", rules, verdicts)
-            _control_check(df, pid, target, "negative_matrix", "matrix_negative", "FAIL_host_cross_reactivity",
-                           rules, verdicts)
-            _positive_control(df, pid, target, rules, verdicts)
-            _curve(df, pid, target, rules, verdicts, curves)
-            _sample_dispersion(df, pid, target, rules, verdicts)
-        _ipc_checks(df, pid, descriptor, rules, verdicts)
-        _ipc_channel_controls(df, pid, descriptor, rules, verdicts)
+            for control in design["controls"]:
+                if control["behavior"] == "no_signal":
+                    _control_check(df, pid, target, control["role"], control["check"], control["code"], rules,
+                                   verdicts, on_fail=control["on_fail"])
+                elif control["behavior"] == "window":
+                    _window_control(df, pid, target, control, rules, verdicts)
+                else:
+                    _curve(df, pid, target, control["role"], rules, verdicts, curves)
+            _sample_dispersion(df, pid, target, design, rules, verdicts)
+        _ipc_channel(df, pid, descriptor, rules, verdicts)
         if plate["class"] == "validation":
             _specificity(df, pid, descriptor, rules, comp, verdicts)
     vdf = pd.DataFrame(verdicts, columns=VERDICT_COLUMNS)
@@ -345,13 +340,48 @@ def run_oracle(descriptor: dict[str, Any], plates_dir: Path, composition: Path |
         call_rows += _calls_for_plate(frames[plate["plate_id"]], plate["plate_id"], descriptor, rules, closed, closed_by)
     calls = pd.DataFrame(call_rows, columns=CALL_COLUMNS).sort_values(["plate_id", "sample_id", "target_id"],
                                                                       ignore_index=True)
+    relative = design.get("relative")
+    extra = {} if not relative else {"relative_expression": _relative(frames, calls, closed, design, descriptor)}
     return {
         "calls": calls,
         "verdicts": vdf.sort_values(["plate_id", "target_id", "check_id"], ignore_index=True),
         "gate_decisions": pd.DataFrame(gates, columns=GATE_COLUMNS),
         "curve_fits": pd.DataFrame(curves, columns=CURVE_COLUMNS),
         "replicate_pairs": _pairs(calls),
+        **extra,
     }
+
+
+RELATIVE_COLUMNS = ["plate_id", "sample_id", "target_id", "reference_id", "dcq", "ddcq", "relative_quantity", "status"]
+
+
+def _relative(frames, calls, closed, design, desc) -> pd.DataFrame:
+    """Test data only: 2^-ddCq against the declared reference gene and calibrator group (no engine behaviour)."""
+    rel = design["relative"]
+    reference = rel["reference"]
+    rows = []
+    for plate in desc["plates"]:
+        pid = plate["plate_id"]
+        df = frames[pid]
+        cq = df[(df.role == design["sample"]["role"]) & (df.state == "amplified")].groupby(["sample", "target"]).cq.mean()
+        names = sorted(df[df.role == design["sample"]["role"]]["sample"].unique())
+        for target in (t["id"] for t in desc["targets"] if t["id"] != reference):
+            shut = (pid, target) in closed or (pid, reference) in closed
+            d = {n: cq[(n, target)] - cq[(n, reference)] for n in names if (n, target) in cq and (n, reference) in cq}
+            cal = [v for n, v in d.items() if re.search(rel["calibrator_pattern"], n)]
+            for n in names:
+                if shut:
+                    out = ("withheld", None, None, None)
+                elif n not in d or not cal:
+                    out = ("not_quantifiable", None, None, None)
+                else:
+                    dcq, ddcq = d[n], d[n] - sum(cal) / len(cal)
+                    out = ("quantified", round(float(dcq), 9), round(float(ddcq), 9),
+                           round(float(rel["efficiency"] ** -ddcq), 9))
+                rows.append({"plate_id": pid, "sample_id": n, "target_id": target, "reference_id": reference,
+                             "dcq": out[1], "ddcq": out[2], "relative_quantity": out[3], "status": out[0]})
+    return pd.DataFrame(rows, columns=RELATIVE_COLUMNS).sort_values(["plate_id", "sample_id", "target_id"],
+                                                                     ignore_index=True)
 
 
 def write_expected(results: dict[str, pd.DataFrame], out_dir: Path) -> None:
