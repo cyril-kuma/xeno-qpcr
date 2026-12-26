@@ -258,6 +258,14 @@ def descriptor(vid: str, spec: dict[str, Any] | None = None) -> dict[str, Any]:
 _EXPECT = {"standards": "amplify", "window": "amplify", "no_signal": "undetermined"}
 
 
+def _slot_order(desc: dict[str, Any], truth: pd.DataFrame, plate_id: str) -> list[str]:
+    """Sample names of a plate in slot order: the first target's sample wells, column by column."""
+    wells = truth[(truth.plate == plate_id) & (truth.task == desc["design"]["sample"]["task"])
+                  & (truth.target == desc["targets"][0]["id"])]
+    ordered = sorted(zip(wells.well, wells.sample_name, strict=True), key=lambda w: (int(w[0][1:]), w[0][0]))
+    return list(dict.fromkeys(name for _, name in ordered))
+
+
 def _relative_neutral_plan(desc: dict[str, Any], base: dict[str, Any], truth: pd.DataFrame) -> dict[str, Any]:
     """The neutral plan of the gene-expression variant: its controls and their expectations come from its design."""
     design = desc["design"]
@@ -270,12 +278,7 @@ def _relative_neutral_plan(desc: dict[str, Any], base: dict[str, Any], truth: pd
                        "block_col": col, "block_row": row})
     slots = block_positions(0, 0, 0, wide=True)
     cells = {c["role"]: [list(cell) for cell in slots[c["slot"]]] for c in controls}
-    plates = []
-    for p in desc["plates"]:
-        wells = truth[(truth.plate == p["plate_id"]) & (truth.task == design["sample"]["task"])
-                      & (truth.target == targets[0]["id"])]
-        ordered = sorted(zip(wells.well, wells.sample_name, strict=True), key=lambda w: (int(w[0][1:]), w[0][0]))
-        plates.append(dict(p, slots=list(dict.fromkeys(name for _, name in ordered))))
+    plates = [dict(p, slots=_slot_order(desc, truth, p["plate_id"])) for p in desc["plates"]]
     per_role = {c["role"]: {t["role"]: _EXPECT[c["behavior"]] for t in targets} for c in controls}
     rules = desc["rules"]
     return {
@@ -297,7 +300,8 @@ def _relative_neutral_plan(desc: dict[str, Any], base: dict[str, Any], truth: pd
         # the check of the lab's own role (`no_rt_clean`) is not named here: the engine has no such check until the
         # custom-role rules land, and `plan compile` rejects an unknown check; the oracle and the design carry it
         "required_checks": [c["check"] for c in controls if not c.get("custom")],
-        "rules": {k: rules[k] for k in ("positive_cq_max",)} | {"plate_failure_consequence": "withhold_calls_for_plate_target"},
+        "rules": {k: rules[k] for k in ("positive_cq_max", "control_amplification_cq_max") if k in rules}
+                 | {"plate_failure_consequence": "withhold_calls_for_plate_target"},
         "plates": plates,
         "design": {"seed": desc.get("design_seed"), "primary": {}},
     }
@@ -327,10 +331,7 @@ def neutral_plan(desc: dict[str, Any], base: dict[str, Any], standards: dict[str
                        "role": "internal_control", "multiplexed_with": targets[0]["id"], "scope": ipc["scope"]})
     plates, seen = [], {}
     for p in desc["plates"]:
-        wells = truth[(truth.plate == p["plate_id"]) & (truth.task == desc["design"]["sample"]["task"])
-                      & (truth.target == targets[0]["id"])]
-        ordered = sorted(zip(wells.well, wells.sample_name, strict=True), key=lambda w: (int(w[0][1:]), w[0][0]))
-        slots = list(dict.fromkeys(name for _, name in ordered))
+        slots = _slot_order(desc, truth, p["plate_id"])
         for name in slots:
             seen.setdefault(name, []).append(p["plate_id"])
         plates.append(dict(p, slots=slots))

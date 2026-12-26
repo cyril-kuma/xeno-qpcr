@@ -74,7 +74,8 @@ truth or oracle output changes.
   channel expectation moved out of `oracle.py` and `gen_variant.py` into the variant's assay design (`variants.py`:
   `DETECTION_DESIGN` for the existing family, `RELATIVE_DESIGN` for the new one). Nothing in the oracle or the generator
   spells a target id, a role or a control sample name any more: renaming them in a design only renames them in the
-  outputs (`tests/oracle/test_generic_structure.py`). The vendored `core/generate_synthetic.py` keeps its own literals:
+  generator's ground truth and the oracle's outputs (`tests/oracle/test_generic_structure.py`); the detection family's
+  `neutral_plan.json` is the exception (see Known follow-ups). The vendored `core/generate_synthetic.py` keeps its own literals:
   it is the frozen original and is out of that test's scope.
 - A failure that makes a withholding control amplify at or below the control cap now closes the plate x target pair in the ground truth as well, so
   the expected withheld set of a new variant comes from its failure injection rather than a hand-written list (the
@@ -93,3 +94,9 @@ truth or oracle output changes.
   `expected/relative_expression.csv` (2^-ddCq against the declared reference gene and calibrator group, efficiency
   stated in the design; `withheld` when either gene's plate pair is closed). The two must agree (`check_oracle`).
 - `expected_curve_fits.csv` and `expected/curve_fits.csv` are header-only for a design without standards.
+
+Known follow-ups:
+
+- The detection family's `neutral_plan.json` still takes its control roles, layout counts and control expectations from
+  `core/neutral_plan.json`, not from the assay design. A `--plan` override that renames a detection design's roles or
+  sample-name patterns therefore yields a neutral plan that does not describe its own workbooks.
