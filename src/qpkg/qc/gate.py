@@ -39,6 +39,8 @@ from ..model.types import Experiment, Target
 from .controls import CONTROL_CHECKS, applies
 from .ipc import multiplexed
 from .plate_map_gate import ValidatedObservations
+from .specificity import CHECK_ID as SPECIFICITY
+from .specificity import VALIDATION_CLASS
 
 _TOKEN = object()
 _KEY = ["plate_id", "well", "target_id"]
@@ -92,6 +94,7 @@ class _Run:
         self.targets: dict[str, Target] = {t.target_id: t for t in exp.targets}
         self.internal = {t.target_id for t in exp.targets if t.target_role == "internal_control"}
         self.plates = [p.plate_id for p in exp.plates]
+        self.validation = {p.plate_id for p in exp.plates if p.plate_class == VALIDATION_CLASS}
         self.design = pd.DataFrame(validated.validation)
         for column, known in (("plate_id", self.plates), ("target_id", self.targets)):
             stray = sorted(set(self.design[column]) - set(known))
@@ -129,6 +132,8 @@ class _Run:
 
     def population(self, check: str, plate: str) -> dict[str, Mapping[str, Any]]:
         """The targets of `plate` for which a required `check` owes a verdict, each with the row `qc` judges it by."""
+        if check == SPECIFICITY and self.validation and plate not in self.validation:
+            return {}           # judged on validation plates; a run without any owes it everywhere
         here = [t for t in self.targets if t in self.on_plate[plate]]
         if check in CONTROL_CHECKS or control_check_role(check) or check == "standards_complete":
             return {t: row for t in here if (row := applies(self, check, t)) is not None}
