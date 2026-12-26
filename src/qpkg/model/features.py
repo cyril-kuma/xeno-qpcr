@@ -94,6 +94,10 @@ def _control_checks(rules: Rules, _: Targets) -> list[str]:
     return [f"rules: check {c}" for c in dict.fromkeys(_check_ids(rules)) if c.startswith(CONTROL_CHECK_PREFIX)]
 
 
+def _specificity(rules: Rules, _: Targets) -> list[str]:
+    return ["rules.qc.specificity"] if "specificity" in (rules.get("qc") or {}) else []
+
+
 def _per_target(key: str) -> Detector:
     def detect(_: Rules, targets: Targets) -> list[str]:
         return [f"target {t['target_id']} thresholds.{key}" for t in targets if key in (t.get("thresholds") or {})]
@@ -121,6 +125,9 @@ FEATURES: dict[str, Feature] = {f.feature_id: f for f in (
             ("rules:expectations[].window.center=run_mean_sd", "rules:expectations[].window.k_sd"), _run_mean_sd),
     Feature("check_positive_control_trend", "check positive_control_trend", "PR-C2 (curve, dispersion, trend)", False,
             ("rules:qc.positive_control_trend", "rules:qc.positive_control_trend.k_sd"), _trend),
+    Feature("check_specificity", "specificity evidence minimums", "PR-C3 (specificity)", True, tuple(
+        f"rules:qc.specificity{p}" for p in ("", ".required_evidence", ".required_evidence.host_negative_wells",
+                                             ".required_evidence.own_positive_wells")), _specificity),
     Feature("check_control_role", "check control:<role> for a custom control role", "PR-C1 (controls)", True,
             (), _control_checks),
     Feature("per_target_curve_fit", "per-target curve_fit limits", "PR-C2 (curve, dispersion, trend)", False,

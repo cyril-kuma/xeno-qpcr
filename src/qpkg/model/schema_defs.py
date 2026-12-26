@@ -446,6 +446,31 @@ def _dispersion_limits() -> dict[str, Any]:
     return {"type": "object", "additionalProperties": False, "properties": {"max_std_replicate_range_cq": _NONNEG_NUM}}
 
 
+def _specificity_limits() -> dict[str, Any]:
+    """The evidence each analyte target needs on a validation plate before `specificity` may pass."""
+    count = {"type": "integer", "minimum": 1}       # 0 would let the check pass with nothing tested
+    keys = ["host_negative_wells", "own_positive_wells"]
+    return {
+        "type": "object",
+        "required": ["required_evidence"],
+        "additionalProperties": False,
+        "properties": {"required_evidence": {"type": "object", "required": keys, "additionalProperties": False,
+                                             "properties": dict.fromkeys(keys, count)}},
+    }
+
+
+def _composition() -> dict[str, Any]:
+    """One row of `composition.csv`: what the sample in a validation well is declared to hold, per probe set."""
+    return _schema("composition", ["plate_id", "well", "target_id", "sample_id", "expected"], {
+        "plate_id": _ID,
+        "well": {"type": "string", "pattern": WELL_PATTERN},
+        "target_id": _ID,
+        "sample_id": {"type": "string", "minLength": 1},
+        "expected": {"enum": ["present", "absent"]},
+        "material": {"type": ["string", "null"], "enum": ["host_negative", "target_positive", "other", None]},
+    })
+
+
 def _rules() -> dict[str, Any]:
     consequence = {
         "type": "object",
@@ -527,6 +552,7 @@ def _rules() -> dict[str, Any]:
                         "properties": {"k_sd": _POSITIVE_NUM},
                     },
                     "control_amplification_cq_max": _NUM,
+                    "specificity": _specificity_limits(),
                 },
             },
             "gate": {
@@ -675,6 +701,7 @@ def _plan() -> dict[str, Any]:
             "positive_window": _expectation()["properties"]["window"],
             "curve_min_levels": {"type": "integer", "minimum": 1},
             "standards_complete": qc["standards_complete"],
+            "specificity": qc["specificity"],
             "required_checks": _STRS,
             "checks": {"type": "object", "additionalProperties": consequence},
             "control_roles": {"type": "array", "items": role},
@@ -787,6 +814,7 @@ _BUILDERS = {
     "assignment": _assignment,
     "ingest_audit": _ingest_audit,
     "plate_map_validation": _plate_map_validation,
+    "composition": _composition,
     "specimen_reconciliation": _specimen_reconciliation,
     "specimen_result": _specimen_result,
     "plan_compile_report": _plan_compile_report,

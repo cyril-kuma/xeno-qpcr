@@ -58,6 +58,7 @@ class Experiment(_Frozen):
     samples: pd.DataFrame | None = None
     assignment: pd.DataFrame | None = None
     overrides: list[dict[str, Any]] = []
+    composition: pd.DataFrame | None = None     # `composition.csv` beside the experiment file, when there is one
     files: list[Path] = []
     documents: dict[str, Any] = {}
     resolved_sha256: str = ""

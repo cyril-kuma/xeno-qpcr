@@ -129,3 +129,14 @@ No committed `expected/` file changes; no oracle rule, generator or variant chan
   `faults.py` (seed 20261226) and `scenarios/digests.json` (content digests of the workbooks each fault changes), all
   written for this repository from the software test's list of expected behaviour. The scenarios are built on `syn-dup`.
 - A change to `syn-dup` or to the injector changes `digests.json`; `qpkg fixture verify` reports it.
+
+### Specificity - evidence must be observed, and an observed bleed always fails
+
+No committed `expected/` file changes. The oracle's `specificity` rule (contracts section 12) is tightened:
+
+- A declared-`present` well counts as own-positive evidence only when it is detected (amplified at or below the control
+  cap), no longer merely because it is declared.
+- Host-negative evidence is needed by every analyte target (the fewest of any target is reported), and an
+  `inconclusive` well is no evidence.
+- A detection in a well declared `absent` fails the check even when other evidence is short, instead of being reported
+  as `insufficient_evidence`.
