@@ -10,6 +10,7 @@ only thing reused from instrument exports is their *layout* (sheet names, header
 | `variants.py` | the registry of the ten variants (nine of design 8.2 and `syn-rtq-rel`), their assay designs, their descriptors and the derivations (`syn-core+composition`, `syn-s02`, `syn-s03`, `syn-s04`) |
 | `oracle.py` | the independent oracle: a deliberately simple pandas implementation of the rules that imports nothing from `qpkg` |
 | `tool.py` | `qpkg fixture generate|verify` (loaded by path from the CLI) |
+| `faults.py`, `scenarios/` | the scenario suite (below): the table `scenarios.json`, the seeded fault injector and the digests of the workbooks it changes |
 | `variants/<id>/` | the committed form of each variant: `variant.json`, `plan.json` (generator input), `neutral_plan.json`, `ground_truth/`, `expected/` (oracle output), `plates.digest.json`, optional `composition.csv` |
 
 Plate workbooks are **not committed**: they are regenerated on demand (`qpkg fixture generate --out DIR`). Their zip
@@ -23,6 +24,21 @@ qpkg fixture generate --out /tmp/fx --variant syn-v1 # one variant (parents are 
 qpkg fixture verify                                   # regenerate everything, compare with variants/, oracle == truth
 qpkg fixture verify --variant syn-generic --seed 7    # no committed copy for an override: generated twice and compared
 ```
+
+## Scenarios
+
+`scenarios/scenarios.json` is the acceptance table of the software-test scenarios: `Q00`-`Q12` and the guards `L-1`-`L-4`.
+Each names its injected fault (edits of the `syn-dup` workbooks), the config edits that belong to it (`setup`, before
+ingest; `rules`, before the Phase 2 stages) and, per stage, the expected outcome and the PR that owns it. A row with
+`"pending": true` is a strict xfail in `tests/regression/test_scenarios.py`; the PR that completes its chain sets it
+to `false`. The workbooks are not committed:
+
+```bash
+qpkg fixture generate --out /tmp/fx --variant Q02          # one scenario: /tmp/fx/Q02/plates and scenario.json
+qpkg fixture generate --out /tmp/fx --variant scenarios    # all of them
+```
+
+A plain `generate` also writes them, under `<out>/scenarios/`, and `verify` compares `scenarios/digests.json`.
 
 Changing the oracle or a generator changes `expected/`; record why in `fixtures/CHANGES.md`. A test enforces that.
 
