@@ -24,7 +24,7 @@ _ANY = "*"
 def flagged_plates(means: dict[str, Any], k_sd: Any) -> list[str]:
     """The plates whose mean is farther than k SD from the other plates' means; needs three plates."""
     windows = run_mean_sd(list(means.values()), k_sd)
-    return [plate for plate, window in zip(means, windows) if window.status == "fail"]
+    return [plate for plate, window in zip(means, windows, strict=True) if window.status == "fail"]
 
 
 def _withheld(ctx: Context, plates: list[str], target_id: str) -> list[dict[str, str]]:
