@@ -16,6 +16,7 @@ from typing import Any
 import numpy as np
 import openpyxl
 import pandas as pd
+from gen_variant import block_origin, block_positions
 
 HERE = Path(__file__).resolve().parent
 LABEL = "SYNTHETIC - simulated data, never real"
@@ -40,8 +41,8 @@ MODEL = {"intercept": 37.6, "slope": -3.33, "ipc_mean": 25.0, "ipc_sd": 1.2}
 STANDARDS = {"copies": [3.92e7, 3.92e6, 3.92e5, 3.92e4, 3.92e3, 3.92e2], "replicates": 2}
 
 # The assay design of the multiplexed probe-detection family: control roles, the sample names that carry them, the check
-# each one drives, and the internal-control-channel expectation. The generator, the oracle and the structural test read
-# it; they hold no role, target id or control sample name of their own. `behavior` is one of `standards` (a dilution
+# each one drives, and the internal-control-channel expectation. The generator and the oracle read it; they hold no
+# role, target id or control sample name of their own. `behavior` is one of `standards` (a dilution
 # series), `window` (must amplify, near the plate median) or `no_signal` (must stay silent below the control cap).
 # `slot` names a block position of the generator's plate layout; `ipc` is the expectation on the internal-control channel.
 _IPC_SILENT = "no_signal"
@@ -71,7 +72,8 @@ DETECTION_DESIGN: dict[str, Any] = {
 }
 
 # Gene expression with a reference gene (RT-qPCR): no standards, no extraction blank, no matrix negative; a no-RT
-# control of the lab's own role drives a required check. Neutral names throughout.
+# control of the lab's own role (`custom`: the engine has no check for it) drives a withholding check. Neutral names
+# throughout.
 RELATIVE_DESIGN: dict[str, Any] = {
     "kind": "relative_expression",
     "sample": {"role": "sample", "task": "UNKNOWN"},
@@ -81,7 +83,7 @@ RELATIVE_DESIGN: dict[str, Any] = {
          "failure_kind": "ntc_contamination"},
         {"role": "no_rt", "slot": "ctl_b", "name": "NoRT_{target}", "pattern": "^NoRT_", "task": "NTC",
          "behavior": "no_signal", "check": "no_rt_clean", "code": "FAIL_no_rt_expectation", "on_fail": "withhold",
-         "failure_kind": "no_rt_contamination"},
+         "failure_kind": "no_rt_contamination", "custom": True},
         {"role": "positive", "slot": "ctl_c", "name": "Pos_{target}", "pattern": "^Pos_", "task": "Positive control",
          "behavior": "window", "check": "positive_control", "on_fail": "withhold", "copies": 3.0e4},
     ],
@@ -253,7 +255,6 @@ def descriptor(vid: str, spec: dict[str, Any] | None = None) -> dict[str, Any]:
 
 # ---------------------------------------------------------------- the neutral plan `plan compile` reads (design 5.3)
 
-_ENGINE_ROLES = ("ntc", "positive")
 _EXPECT = {"standards": "amplify", "window": "amplify", "no_signal": "undetermined"}
 
 
@@ -262,8 +263,13 @@ def _relative_neutral_plan(desc: dict[str, Any], base: dict[str, Any], truth: pd
     design = desc["design"]
     controls = design["controls"]
     targets = desc["targets"]
-    assays = [{"id": t["id"], "reporter": t["reporter"], "chemistry": "hydrolysis_probe", "role": t["role"],
-               "block_col": 12 * (i % 2), "block_row": 8 * (i // 2)} for i, t in enumerate(targets)]
+    assays = []
+    for i, t in enumerate(targets):
+        row, col = block_origin(i, wide=True)
+        assays.append({"id": t["id"], "reporter": t["reporter"], "chemistry": "hydrolysis_probe", "role": t["role"],
+                       "block_col": col, "block_row": row})
+    slots = block_positions(0, 0, 0, wide=True)
+    cells = {c["role"]: [list(cell) for cell in slots[c["slot"]]] for c in controls}
     plates = []
     for p in desc["plates"]:
         wells = truth[(truth.plate == p["plate_id"]) & (truth.task == design["sample"]["task"])
@@ -282,15 +288,15 @@ def _relative_neutral_plan(desc: dict[str, Any], base: dict[str, Any], truth: pd
                                "export_dialect": base["instrument_profile"]["export_dialect"],
                                "n_cycles": desc["n_cycles"]},
         "assays": assays,
-        "layout": {"kind": "target_blocks", "controls_per_target": {c["role"]: 2 for c in controls},
-                   "sample_slots_per_plate": max(len(p["slots"]) for p in plates), "sample_replicates_per_target": 1,
-                   "block_template": {"controls": {"no_rt": [[2, 2], [3, 2]]},
-                                      "names": {"no_rt": "NoRT_{target}"}}},
+        "layout": {"kind": "target_blocks", "controls_per_target": {role: len(c) for role, c in cells.items()},
+                   "sample_slots_per_plate": max(len(p["slots"]) for p in plates),
+                   "sample_replicates_per_target": statistics.mode(p["replicates"] for p in plates),
+                   "block_template": {"controls": cells, "names": {c["role"]: c["name"] for c in controls}}},
         "control_expectations": {**per_role, "sample": {t["role"]: "any" for t in targets}},
         "control_roles": [{"role": c["role"], "pattern": c["pattern"]} for c in controls],
         # the check of the lab's own role (`no_rt_clean`) is not named here: the engine has no such check until the
         # custom-role rules land, and `plan compile` rejects an unknown check; the oracle and the design carry it
-        "required_checks": [c["check"] for c in controls if c["role"] in _ENGINE_ROLES],
+        "required_checks": [c["check"] for c in controls if not c.get("custom")],
         "rules": {k: rules[k] for k in ("positive_cq_max",)} | {"plate_failure_consequence": "withhold_calls_for_plate_target"},
         "plates": plates,
         "design": {"seed": desc.get("design_seed"), "primary": {}},
@@ -308,10 +314,11 @@ def neutral_plan(desc: dict[str, Any], base: dict[str, Any], standards: dict[str
     ipc = desc["ipc"] if desc["ipc"]["scope"] != "none" else None
     assays = []
     for i, t in enumerate(targets):
+        row, col = block_origin(i, wide)
         assay = {"id": t["id"], "reporter": t["reporter"], "chemistry": "hydrolysis_probe", "role": t["role"],
-                 "block_col": 12 * (i % 2) if wide else 4 * i}
+                 "block_col": col}
         if wide:
-            assay["block_row"] = 8 * (i // 2)
+            assay["block_row"] = row
         if t.get("shared_oligo_group"):
             assay["shared_oligo_group"] = t["shared_oligo_group"]
         assays.append(assay)
@@ -320,7 +327,8 @@ def neutral_plan(desc: dict[str, Any], base: dict[str, Any], standards: dict[str
                        "role": "internal_control", "multiplexed_with": targets[0]["id"], "scope": ipc["scope"]})
     plates, seen = [], {}
     for p in desc["plates"]:
-        wells = truth[(truth.plate == p["plate_id"]) & (truth.task == "UNKNOWN") & (truth.target == targets[0]["id"])]
+        wells = truth[(truth.plate == p["plate_id"]) & (truth.task == desc["design"]["sample"]["task"])
+                      & (truth.target == targets[0]["id"])]
         ordered = sorted(zip(wells.well, wells.sample_name, strict=True), key=lambda w: (int(w[0][1:]), w[0][0]))
         slots = list(dict.fromkeys(name for _, name in ordered))
         for name in slots:
@@ -344,7 +352,8 @@ def neutral_plan(desc: dict[str, Any], base: dict[str, Any], standards: dict[str
         "profile": "starter",
         "analysis": ANALYSIS,
         # the verdict code the oracle writes for this study family
-        "expectation_rows": {"negative_matrix": {"analyte": {"verdict_code": "FAIL_host_cross_reactivity"}}},
+        "expectation_rows": {c["role"]: {"analyte": {"verdict_code": c["code"]}} for c in desc["design"]["controls"]
+                             if c.get("ipc", {}).get("mode") == "amplify_le_max"},
         "instrument_profile": profile,
         "assays": assays,
         "standards": {"levels": len(standards["copies"]), "copies": standards["copies"],

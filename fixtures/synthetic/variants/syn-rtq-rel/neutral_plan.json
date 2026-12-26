@@ -51,6 +51,16 @@
     "sample_replicates_per_target": 1,
     "block_template": {
       "controls": {
+        "ntc": [
+          [
+            0,
+            2
+          ],
+          [
+            1,
+            2
+          ]
+        ],
         "no_rt": [
           [
             2,
@@ -60,10 +70,22 @@
             3,
             2
           ]
+        ],
+        "positive": [
+          [
+            6,
+            0
+          ],
+          [
+            7,
+            0
+          ]
         ]
       },
       "names": {
-        "no_rt": "NoRT_{target}"
+        "ntc": "NTC_{target}",
+        "no_rt": "NoRT_{target}",
+        "positive": "Pos_{target}"
       }
     }
   },

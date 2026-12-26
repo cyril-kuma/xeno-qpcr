@@ -6,8 +6,8 @@ only thing reused from instrument exports is their *layout* (sheet names, header
 | Path | What it is |
 |---|---|
 | `core/generate_synthetic.py`, `core/neutral_plan.json` | the vendored generator of `syn-core` (seed 20261225) and its plan; three small edits are listed in the generator's docstring |
-| `gen_variant.py` | generator for `syn-384`, `syn-dup`, `syn-v1`, `syn-generic` (written for this repository) |
-| `variants.py` | the registry of the nine variants of design 8.2, their descriptors and the derivations (`syn-core+composition`, `syn-s02`, `syn-s03`, `syn-s04`) |
+| `gen_variant.py` | generator for `syn-384`, `syn-dup`, `syn-v1`, `syn-generic`, `syn-rtq-rel` (written for this repository) |
+| `variants.py` | the registry of the ten variants (nine of design 8.2 and `syn-rtq-rel`), their assay designs, their descriptors and the derivations (`syn-core+composition`, `syn-s02`, `syn-s03`, `syn-s04`) |
 | `oracle.py` | the independent oracle: a deliberately simple pandas implementation of the rules that imports nothing from `qpkg` |
 | `tool.py` | `qpkg fixture generate|verify` (loaded by path from the CLI) |
 | `variants/<id>/` | the committed form of each variant: `variant.json`, `plan.json` (generator input), `neutral_plan.json`, `ground_truth/`, `expected/` (oracle output), `plates.digest.json`, optional `composition.csv` |
