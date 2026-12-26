@@ -3,12 +3,17 @@
 A general-purpose, FAIR-oriented, MIQE-informed qPCR analysis package. *MIQE-informed* means the checks and the
 evidence checklist follow the guideline's topics; nothing here certifies or claims compliance.
 
-The package is specified in a design document (not part of this repository). Its central rule: **QC is consumed,
+The package is specified in a [design document](project-record/package-design/report.md) (a dated record).
+The analysis method is described in [methods.md](methods.md). Its central rule: **QC is consumed,
 not reported.** Calling accepts only observations that have passed a gate, so a failed plate x target produces no
-positive or negative calls, only `withheld` ones and a re-run list. This repository's legacy scripts do not do that
-(see the banner in `README.md`).
+positive or negative calls, only `withheld` ones and a re-run list. That gate is not built yet (verdicts are produced, nothing is withheld). This repository's legacy
+scripts do not do it either (see the [legacy banner](../README.md#legacy-pipeline-frozen)).
 
-## Status: Phase 1, plus the Phase 2 verdict table
+## Status
+
+Merged: Phase 0 (skeleton, synthetic fixture, oracle), Phase 1 (contracts, configuration, ingest, layout), the
+decoupling of the engine from study-specific values and controls, the Phase 2 rule contracts, export integrity checks
+a second (gene-expression) fixture kind, and the per-plate verdict table (`qpkg qc`). The gate, calling and quantification are not built.
 
 | Exists and works | Scheduled (raises `NotImplementedInPhase`) |
 |---|---|
@@ -19,8 +24,8 @@ positive or negative calls, only `withheld` ones and a re-run list. This reposit
 | `qpkg schema emit` / `check`; `qpkg fixture generate` / `verify` | |
 | `examples/`: a neutral two-target config set and one worked study example | |
 
-The Phase 2 rule vocabulary is specified in `phase2-rule-contracts.md`; `validate` refuses the rules the engine cannot
-execute yet. Both `experiment.yaml` and a neutral plan must name their `analysis.pipelines` (section 10 there).
+The Phase 2 rule vocabulary is specified in [phase2-rule-contracts.md](phase2-rule-contracts.md); `validate` refuses those extensions; the base
+Phase 2 rules are accepted but not run yet. Both `experiment.yaml` and a neutral plan must name their `analysis.pipelines` (section 10 there).
 
 In `tests/regression`, converted tests carry `@converted`; the rest are strict xfails naming their phase.
 
@@ -89,6 +94,10 @@ Everything under `fixtures/synthetic/` is simulated. See `fixtures/synthetic/REA
 plate workbooks and applies the rules of the design in plain pandas; on `syn-core` it reproduces the generator's ground
 truth exactly (252 calls: 48 withheld, 161 negative, 30 positive, 13 invalid). The package must later agree with the
 oracle, and both with the ground truth.
+
+The variant `syn-rtq-rel` is a second kind of experiment (RT-qPCR gene expression, 384-well, a custom `no_rt` control,
+no standards or internal control). The package ingests it; its relative-expression ground truth is test data only, since
+`relative_quantification` is not built.
 
 ## Phase 0 completion criteria (design 9.2) and what verifies each
 

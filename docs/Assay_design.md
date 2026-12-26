@@ -54,8 +54,8 @@
 > few positions, which is what species-discriminating primers at a conserved
 > site look like — but with the duplicated text removed, no single sequence
 > now appears in both the *P. malariae* and the *P. ovale* row. The
-> co-detection exclusion rule the analysis applies (README, *The calling
-> rule*) rests on these two assays sharing a conserved reverse primer, so
+> co-detection exclusion rule the legacy analysis applies ([Workflow.md, *The
+> calling rule*](Workflow.md#4-the-calling-rule)) rests on these two assays sharing a conserved reverse primer, so
 > the forward/reverse assignment for both species must be verified against
 > Shokoples *et al.* (2009) Table 1 and against thesis Table 3.3 before
 > publication, and this table corrected to match. The sequences are
