@@ -14,7 +14,7 @@ positive or negative calls, only `withheld` ones and a re-run list. This reposit
 |---|---|
 | `qpkg validate`: schema and cross-field validation of a config set, every violation listed | `qc`, `gate`, `call`, `run`, `override` (Phase 2) |
 | `qpkg plan compile`: neutral plan (`neutral-0.1` / `0.2`) to a config set, defaults reported | `report`, `export`, `import`, `compare-legacy`, `miqe` (Phase 3) |
-| `qpkg ingest`: QuantStudio xlsx to validated observations, wells, audit, reconciliation and `run_manifest.json` | plugin discovery, `generic_csv` |
+| `qpkg ingest`: QuantStudio xlsx to validated observations, wells, audit, reconciliation, plates table and `run_manifest.json` | plugin discovery, `generic_csv` |
 | `qpkg schema emit` / `check`; `qpkg fixture generate` / `verify` | |
 | `examples/`: a neutral two-target config set and one worked study example | |
 
@@ -26,22 +26,22 @@ In `tests/regression`, converted tests carry `@converted`; the rest are strict x
 ## Ingest in brief
 
 `config.local.yaml` beside `experiment.yaml` names `data_root`; it holds local paths only and is not part of the
-resolved-config hash. The export dialect (sheet, column headers, status vocabulary, task names) is
+resolved-config hash. The export dialect (sheet, column headers, preamble label, status vocabulary, task names) is
 `src/qpkg/io/adapters/quantstudio_xlsx.yaml`, overridable per plate through `plates.csv` `adapter_options`. The status
 column is read twice, the second time straight from the worksheet XML, and any difference aborts (exit 2). A plate-map
 or specimen mismatch writes the reconciliation table and the manifest, no observations, and exits 6.
 
-The export is also checked against the configuration, and any disagreement aborts (exit 2) with `ingest_audit.csv`
-and the manifest written: the preamble's experiment name against the plates table's optional `experiment_name`, the
-exported standard Quantity against the layout within the assay's `standards.quantity_rel_tolerance` (from the plan or
-its profile; no engine value, absent means an error naming the key), the Reporter against the assay's, and any Cq above
-the instrument's `n_cycles`. Two plates whose export files are identical also abort. An undeclared
+The export is also checked against the configuration, and any disagreement aborts (exit 2) with the manifest written,
+and `ingest_audit.csv` for the plates that could be read: the preamble's experiment name against the plates table's
+optional `experiment_name`, the exported standard Quantity against the layout within the assay's
+`standards.quantity_rel_tolerance` (from the plan or its profile; no engine value, absent means an error naming the
+key), the Reporter against the assay's, and any non-omitted Cq above the instrument's `n_cycles`. Two plates whose
+export files are identical also abort; two plate rows naming one workbook are a config error. An undeclared
 `experiment_name` or an export without a Quantity or Reporter column does not abort, but is warned on stderr and
-recorded in the audit. An `--out` where ingest would overwrite a file the experiment reads, or that
-holds a `plates.csv` no earlier run's manifest lists, is refused. Rows with no sample, target and task are skipped and
-listed in the audit. `plates.csv` in
-the output is the plates table with all its columns. `qpkg ingest` reports "QC not performed (Phase 2 not run)" on
-stderr and in the manifest notes: exit 0 is not a pass.
+recorded in the audit. An `--out` where ingest would overwrite a file the experiment reads, or that holds a `plates.csv`
+no earlier run's manifest lists, is refused. Rows with no sample, target and task are skipped and listed in the audit.
+`plates.csv` in the output is the plates table with all its columns. `qpkg ingest` reports "QC not performed (Phase 2
+not run)" on stderr and in the manifest notes: exit 0 is not a pass.
 
 ## Acceptance values: none in the engine
 

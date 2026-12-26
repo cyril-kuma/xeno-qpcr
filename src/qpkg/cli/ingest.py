@@ -13,8 +13,8 @@ from ..model.tables import columns_of, write_table
 from ..provenance.manifest import MANIFEST_NAME, start_run
 from .pipeline import ingest, load
 
-# file stem -> schema
 QC_NOTE = "QC not performed (Phase 2 not run)"
+# file stem -> schema
 OUTPUTS = {"observations": "observation", "wells": "well", "ingest_audit": "ingest_audit",
            "plate_map_validation": "plate_map_validation", "specimen_reconciliation": "specimen_reconciliation",
            "plates": "plate"}
