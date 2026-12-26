@@ -15,8 +15,8 @@ columns:                      # field: header text in the export
   threshold_auto: Automatic Ct Threshold
   baseline_start: Baseline Start
   baseline_end: Baseline End
-  quantity: Quantity          # optional in an export: absent = the quantity check is recorded as not performed
-  reporter: Reporter          # optional in an export: absent = the reporter check is recorded as not performed
+  quantity: Quantity          # optional in an export: absent = audited as not checked, with a warning
+  reporter: Reporter          # optional in an export: absent = audited as not checked, with a warning
 preamble:                     # label (first column) of the run-level lines above the header row
   experiment_name: Experiment Name
 required: [well, sample_name, target_id, task, vendor_flag, cq_vendor]

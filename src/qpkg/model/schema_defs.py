@@ -164,7 +164,7 @@ def _assay() -> dict[str, Any]:
                 "properties": {"to_unit": {"type": "string", "minLength": 1}, "factor": _POSITIVE_NUM},
             },
             "background": {"type": ["number", "object"]},
-            # largest relative gap |exported - declared| / |declared| of an exported standard quantity; absent = exact
+            # largest allowed |exported - declared| / |declared| of a standard quantity; absent = ingest error
             "quantity_rel_tolerance": {"type": "number", "minimum": 0},
         },
         "additionalProperties": False,

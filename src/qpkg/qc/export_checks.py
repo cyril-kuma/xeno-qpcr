@@ -6,7 +6,6 @@ aborts before any observation is stored. Each check returns its problems as text
 
 from __future__ import annotations
 
-import math
 from collections.abc import Mapping
 from typing import Any
 
@@ -48,17 +47,20 @@ def standard_quantities(plate: PlateRow, raw: pd.DataFrame, design: pd.DataFrame
     undeclared = sorted({t for t in declared["target_id"]
                          if "quantity_rel_tolerance" not in ((targets[t].standards or {}) if t in targets else {})})
     if undeclared:
-        return True, [f"plate {plate.plate_id}: the layout declares standard quantities for target(s) "
-                      f"{', '.join(undeclared)} but the assay states no standards.quantity_rel_tolerance to compare "
-                      "the export with"]
-    bad = []
+        return False, [f"plate {plate.plate_id}: the layout declares standard quantities for target(s) "
+                       f"{', '.join(undeclared)} but the assay states no standards.quantity_rel_tolerance to compare "
+                       "the export with"]
+    bad, compared = [], False
     for row in declared.itertuples():
-        got = exported.get((row.well, row.target_id), math.nan)
+        if (row.well, row.target_id) not in exported.index:
+            continue
+        compared = True
+        got = exported[row.well, row.target_id]
         tolerance = targets[row.target_id].standards["quantity_rel_tolerance"]
         if pd.isna(got) or abs(got - row.quantity) > tolerance * abs(row.quantity):
             bad.append(f"{row.well} {row.target_id}: layout {row.quantity:g}, export "
                        + ("empty" if pd.isna(got) else f"{got:g}"))
-    return True, [_named(plate, "exported quantity disagrees with the layout", bad)] if bad else []
+    return compared, [_named(plate, "exported quantity disagrees with the layout", bad)] if bad else []
 
 
 def reporters(plate: PlateRow, raw: pd.DataFrame, targets: Mapping[str, Target]) -> tuple[bool, list[str]]:

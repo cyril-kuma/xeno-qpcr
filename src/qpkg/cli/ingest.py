@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+import json
+from collections.abc import Callable, Sequence
 from pathlib import Path
 
 import pandas as pd
 
 from ..model.checks import schema_errors
-from ..model.errors import IngestIntegrityError, PlateMapError, SchemaViolation
+from ..model.errors import ConfigError, IngestIntegrityError, PlateMapError, SchemaViolation
 from ..model.tables import columns_of, parse_row, write_table
 from ..provenance.manifest import MANIFEST_NAME, start_run
 from .pipeline import ingest, load
@@ -40,11 +41,31 @@ def _plates_table(exp, path: Path) -> Path:
     return path
 
 
-def run(experiment: Path, out: Path, argv: Sequence[str]) -> list[Path]:
+def _listed_by_manifest(out: Path, written: list[Path]) -> list[Path]:
+    """The manifest of an earlier run in `out` and the files it says that run wrote."""
+    try:
+        listed = {o["path"] for o in json.loads((out / MANIFEST_NAME).read_text(encoding="utf-8"))["outputs"]}
+    except (OSError, ValueError, KeyError, TypeError):
+        return []
+    return [p for p in written if p.name == MANIFEST_NAME or p.name in listed]
+
+
+def run(experiment: Path, out: Path, argv: Sequence[str], warn: Callable[[str], None]) -> list[Path]:
+    written = [out / MANIFEST_NAME, *(out / f"{name}.csv" for name in OUTPUTS)]
+    try:
+        exp = load(experiment)
+    except Exception:
+        for stale in _listed_by_manifest(out, written):
+            stale.unlink(missing_ok=True)
+        raise
+    inputs = {p.resolve() for p in [*exp.files, *(exp.source_path(plate) for plate in exp.plates)]}
+    clashes = [str(p) for p in written if p.resolve() in inputs]
+    if clashes:
+        raise ConfigError(f"--out {out} would overwrite input file(s) of this experiment: {', '.join(clashes)}; "
+                          "choose another output folder")
     # a re-used directory must not keep tables or a manifest of an earlier run
-    for stale in [MANIFEST_NAME, *(f"{name}.csv" for name in OUTPUTS)]:
-        (out / stale).unlink(missing_ok=True)
-    exp = load(experiment)
+    for stale in written:
+        stale.unlink(missing_ok=True)
     manifest = start_run(argv, exp)
     out.mkdir(parents=True, exist_ok=True)
     for plate in exp.plates:                      # registered first, so an aborted run still names its inputs
@@ -56,7 +77,7 @@ def run(experiment: Path, out: Path, argv: Sequence[str]) -> list[Path]:
 
     manifest.add_output(_plates_table(exp, out / "plates.csv"), OUTPUTS["plates"])
     try:
-        result = ingest(exp)
+        result = ingest(exp, warn)
     except IngestIntegrityError as exc:
         if exc.audit:
             emit("ingest_audit", _frame("ingest_audit", exc.audit))

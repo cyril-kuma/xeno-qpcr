@@ -15,8 +15,7 @@ import yaml
 
 from qpkg.cli.fixture import find_fixture_dir
 from qpkg.cli.main import run
-from qpkg.cli.pipeline import load
-from qpkg.config.validate import assignment
+from qpkg.cli.pipeline import _primary_once, load
 from qpkg.layout.compile import compile_layout
 from qpkg.model.checks import schema_errors
 from qpkg.model.types import PlateRow
@@ -111,6 +110,7 @@ def test_Q1_an_undeclared_name_is_recorded_not_compared(tmp_path):
     assert result.returncode == 0
     audit = out.table("ingest_audit")
     assert set(audit.experiment_name_status) == {"undeclared"} and audit.experiment_name.notna().all()
+    assert "warning: plate(s) R01, R02, R03, R04, R05, R06, V01: no experiment_name is declared" in result.stderr
 
 
 def test_Q1_a_plan_carries_the_experiment_names_to_the_plates_table(tmp_path):
@@ -139,6 +139,57 @@ def test_Q1_two_plate_rows_naming_one_workbook_abort(tmp_path):
     result, _ = _ingest(tmp_path, plates=lambda f: f.assign(source_file=[R01, R01, *f.source_file[2:]]))
     assert result.returncode == 5
     assert "R01, R02 name one workbook" in result.stderr
+
+
+def test_Q1_a_copied_export_under_another_name_aborts(tmp_path):
+    exp = compile_config("syn-core", tmp_path)
+    plates = tmp_path / "plates"
+    shutil.copytree(plates_for("syn-core"), plates)
+    shutil.copyfile(plates / R01, plates / R01.replace("R01", "R02"))
+    set_data_root(exp, plates)
+    result = cli("ingest", str(exp), "--out", str(tmp_path / "out"))
+    assert result.returncode == 2
+    assert "plates R01, R02: the export files are identical" in result.stderr
+    assert not (tmp_path / "out" / "observations.csv").exists()
+
+
+def test_Q1_an_absolute_and_a_relative_name_of_one_workbook_abort(tmp_path):
+    absolute = str(plates_for("syn-core") / R01)
+    result, _ = _ingest(tmp_path, plates=lambda f: f.assign(source_file=[R01, absolute, *f.source_file[2:]]))
+    assert result.returncode == 5 and "R01, R02 name one workbook" in result.stderr
+
+
+@pytest.mark.parametrize("column", ["Quantity", "Reporter"])
+def test_an_export_without_an_optional_column_warns(tmp_path, column):
+    def rename(ws):
+        header, columns = _titles(ws)
+        ws.cell(header, columns[column], "Other")
+
+    result, out = _ingest(tmp_path, rename)
+    assert result.returncode == 0
+    assert f"warning: plate(s) R01: the export has no {column} column" in result.stderr
+    assert not out.table("ingest_audit").set_index("plate_id").loc["R01", f"{column.lower()}_checked"]
+
+
+@pytest.mark.parametrize("folder", ["config", "config/../config"])
+def test_an_out_folder_holding_an_input_is_refused_untouched(tmp_path, folder):
+    exp = compile_config("syn-core", tmp_path)
+    before = {p: p.read_bytes() for p in exp.parent.rglob("*") if p.is_file()}
+    result = cli("ingest", str(exp), "--out", str(tmp_path / folder))
+    assert result.returncode == 5 and "plates.csv" in result.stderr
+    assert {p: p.read_bytes() for p in exp.parent.rglob("*") if p.is_file()} == before
+
+
+def test_a_failed_load_keeps_inputs_beside_an_earlier_manifest(tmp_path):
+    exp = compile_config("syn-core", tmp_path)
+    earlier = {"outputs": [{"path": "observations.csv"}]}
+    exp.with_name("run_manifest.json").write_text(json.dumps(earlier))
+    exp.with_name("observations.csv").write_text("earlier")
+    plates = exp.with_name("plates.csv").read_bytes()
+    exp.with_name("rules.yaml").write_text("{}")
+    assert cli("ingest", str(exp), "--out", str(exp.parent)).returncode == 5
+    assert exp.with_name("plates.csv").read_bytes() == plates
+    assert not exp.with_name("observations.csv").exists() and not exp.with_name("run_manifest.json").exists()
 
 
 # --- Q-2 ------------------------------------------------------------------------------------------------------
@@ -174,8 +225,9 @@ def test_Q2_the_tolerance_comes_from_the_plan_or_its_profile_never_the_engine(tm
         for target in doc["targets"]:
             (target.get("standards") or {}).pop("quantity_rel_tolerance", None)
 
-    result, _ = _ingest(tmp_path / "none", assay=drop)
+    result, out = _ingest(tmp_path / "none", assay=drop)
     assert result.returncode == 2 and "standards.quantity_rel_tolerance" in result.stderr
+    assert not out.table("ingest_audit").quantity_checked.any()
     exp = compile_config("syn-core", tmp_path / "compiled")
     report = json.loads((exp.parent / "plan_compile_report.json").read_text())
     assert [v["source"] for v in report["values"] if v["key"] == "quantity_rel_tolerance"] == ["profile"]
@@ -198,6 +250,34 @@ def test_Q2_an_empty_standard_quantity_is_a_disagreement(tmp_path):
     result, _ = _ingest(tmp_path, lambda ws: _set(ws, lambda g: g("Task") == "STANDARD" and g("Target Name") == "Pf",
                                                  "Quantity", lambda q: None))
     assert result.returncode == 2 and "export empty" in result.stderr
+
+
+def test_Q2_an_absent_standard_row_is_the_plate_maps_finding(tmp_path):
+    def remove(ws):
+        for r, columns in _each_row(ws):
+            if ws.cell(r, columns["Task"]).value == "STANDARD" and ws.cell(r, columns["Target Name"]).value == "Pf":
+                ws.delete_rows(r)
+                return
+
+    result, out = _ingest(tmp_path, remove)
+    assert result.returncode == 6, result.stderr
+    assert "absent" in set(out.table("plate_map_validation").status)
+
+
+@pytest.mark.parametrize("role", ["reference", "calibrator"])
+def test_Q2_every_assay_with_standard_quantities_gets_the_tolerance(tmp_path, role):
+    plan = json.loads((VARIANTS / "syn-core" / "neutral_plan.json").read_text())
+    next(a for a in plan["assays"] if a["id"] == "Pm")["role"] = role
+    for per_kind in plan["control_expectations"].values():
+        per_kind[role] = per_kind["analyte"]
+    path = tmp_path / "plan.json"
+    path.write_text(json.dumps(plan))
+    assert run(["--quiet", "plan", "compile", str(path), "--out", str(tmp_path / "config")]) == 0
+    exp = tmp_path / "config" / "experiment.yaml"
+    set_data_root(exp, plates_for("syn-core"))
+    result = cli("ingest", str(exp), "--out", str(tmp_path / "out"))
+    assert result.returncode == 0, result.stderr
+    assert Results(tmp_path / "out").table("ingest_audit").quantity_checked.all()
 
 
 # --- Q-3 ------------------------------------------------------------------------------------------------------
@@ -294,14 +374,15 @@ def test_an_omitted_well_still_becomes_excluded(tmp_path):
 # --- primary rows are unique per sample and target ---------------------------------------------------------------
 
 def _two_plate_config(tmp_path: Path):
-    """syn-generic's config set with a second layout that carries only target B, for a second plate."""
+    """syn-generic's config set as two plates, for targets A and B, each with the internal control."""
     fixtures = find_fixture_dir()
     plan = fixtures / "variants" / "syn-generic" / "neutral_plan.json"
     assert run(["--quiet", "plan", "compile", str(plan), "--out", str(tmp_path / "config")]) == 0
     exp = load(tmp_path / "config" / "experiment.yaml")
     layout = next(iter(exp.layouts.values()))
-    only_b = {**layout, "layout_id": "only_b", "wells": [w for w in layout["wells"] if w["target_id"] == "B"]}
-    other = {**layout, "layout_id": "only_a", "wells": [w for w in layout["wells"] if w["target_id"] == "A"]}
+    only_b = {**layout, "layout_id": "only_b", "wells": [w for w in layout["wells"] if w["target_id"] != "A"]}
+    other = {**layout, "layout_id": "only_a", "wells": [w for w in layout["wells"] if w["target_id"] != "B"]}
+    assert all("IPC" in {w["target_id"] for w in d["wells"]} for d in (only_b, other))
     plates = [PlateRow(plate_id="P1", layout="only_a", plate_class="routine", source_file="a.xlsx",
                        adapter="quantstudio_xlsx"),
               PlateRow(plate_id="P2", layout="only_b", plate_class="routine", source_file="b.xlsx",
@@ -316,19 +397,41 @@ def _primary(*rows: tuple[str, str]) -> pd.DataFrame:
 
 def test_one_eluate_primary_on_two_plates_for_different_targets_loads(tmp_path):
     exp = _two_plate_config(tmp_path)
-    assert assignment(exp.model_copy(update={"assignment": _primary(("S1", "P1"), ("S1", "P2"))})) == []
+    assert _primary_once(exp.model_copy(update={"assignment": _primary(("S1", "P1"), ("S1", "P2"))})) == []
 
 
 def test_one_eluate_primary_on_two_plates_for_one_target_is_rejected(tmp_path):
     exp = _two_plate_config(tmp_path)
     exp = exp.model_copy(update={"plates": [exp.plates[0], exp.plates[1].model_copy(update={"layout": "only_a"})]})
-    violations = assignment(exp.model_copy(update={"assignment": _primary(("S1", "P1"), ("S1", "P2"))}))
+    violations = _primary_once(exp.model_copy(update={"assignment": _primary(("S1", "P1"), ("S1", "P2"))}))
     assert violations == ["assignment: sample S1 is primary on plates P1, P2 for target A"]
+
+
+def test_a_custom_layout_counts_only_the_targets_of_the_assigned_slot(tmp_path):
+    exp = _two_plate_config(tmp_path)
+
+    def well(name, target, slot):
+        return {"well": name, "target_id": target, "role": "sample", "sample_id": "", "slot": slot}
+
+    custom = {"layout_id": "custom", "rows": 8, "cols": 12, "wells": [well("A1", "A", 1), well("A2", "B", 2)]}
+    exp = exp.model_copy(update={"layouts": {"custom": custom},
+                                 "plates": [p.model_copy(update={"layout": "custom"}) for p in exp.plates]})
+    rows = _primary(("S1", "P1"), ("S1", "P2"))
+    assert _primary_once(exp.model_copy(update={"assignment": rows.assign(slot=[1, 2])})) == []
+    assert _primary_once(exp.model_copy(update={"assignment": rows.assign(slot=[2, 2])})) == [
+        "assignment: sample S1 is primary on plates P1, P2 for target B"]
+
+
+def test_the_second_plate_of_the_two_plate_config_is_counted(tmp_path):
+    exp = _two_plate_config(tmp_path)
+    exp = exp.model_copy(update={"plates": [exp.plates[1].model_copy(update={"plate_id": "P1"}), exp.plates[1]]})
+    violations = _primary_once(exp.model_copy(update={"assignment": _primary(("S1", "P1"), ("S1", "P2"))}))
+    assert violations == ["assignment: sample S1 is primary on plates P1, P2 for target B"]
 
 
 def test_one_sample_in_two_slots_of_one_plate_is_one_primary(tmp_path):
     exp = _two_plate_config(tmp_path)
-    assert assignment(exp.model_copy(update={"assignment": _primary(("S1", "P1"), ("S1", "P1"))})) == []
+    assert _primary_once(exp.model_copy(update={"assignment": _primary(("S1", "P1"), ("S1", "P1"))})) == []
 
 
 def test_a_plan_with_a_sample_in_two_slots_of_one_plate_compiles(tmp_path):

@@ -449,7 +449,7 @@ def compile_plan(plan_path: Path, out_dir: Path, *, expand_layout: Callable,
         target = {"target_id": assay["id"], "reporter": assay["reporter"], "chemistry": assay["chemistry"],
                   "target_role": assay["role"]}
         target.update({k: assay[k] for k in ("multiplexed_with", "shared_oligo_group") if assay.get(k)})
-        if assay["role"] == "analyte" and series:
+        if assay["role"] != "internal_control" and series:
             target["standards"] = series
         targets.append(target)
 

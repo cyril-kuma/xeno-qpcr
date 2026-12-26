@@ -83,6 +83,11 @@ def _say(args: argparse.Namespace, message: str) -> None:
     print(json.dumps({"level": "info", "message": message}) if args.log_json else message)
 
 
+def _warn(args: argparse.Namespace, message: str) -> None:
+    print(json.dumps({"level": "warning", "message": message}) if args.log_json
+          else f"{CLI_NAME}: warning: {message}", file=sys.stderr)
+
+
 def _dispatch(args: argparse.Namespace, parser: argparse.ArgumentParser, argv: list[str]) -> int:
     if args.command == "fixture":
         if args.action == "generate" and not args.out:
@@ -114,13 +119,12 @@ def _dispatch(args: argparse.Namespace, parser: argparse.ArgumentParser, argv: l
 
         report, warnings = compile_plan(Path(args.plan_file), Path(args.out), expand_layout=expand, load=load)
         for warning in warnings:
-            print(json.dumps({"level": "warning", "message": warning}) if args.log_json
-                  else f"{CLI_NAME}: warning: {warning}", file=sys.stderr)
+            _warn(args, warning)
         _say(args, f"wrote {len(report['files']) + 1} files to {args.out}")
     elif args.command == "ingest":
         from . import ingest
 
-        ingest.run(Path(args.experiment), Path(args.out), [CLI_NAME, *argv])
+        ingest.run(Path(args.experiment), Path(args.out), [CLI_NAME, *argv], lambda message: _warn(args, message))
         _say(args, f"ingest complete: {args.out}")
         note = f"{ingest.QC_NOTE}: exit 0 only means the files were read, not that the data passed QC"
         print(json.dumps({"level": "warning", "message": note}) if args.log_json else f"{CLI_NAME}: {note}",
