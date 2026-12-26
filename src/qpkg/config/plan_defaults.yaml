@@ -1,4 +1,5 @@
-# Engine defaults for what a plan does not decide: names, roles and verdict codes only, never an acceptance value.
+# Engine defaults for what a plan does not decide (names, roles, verdict codes and the like), never a numeric
+# acceptance value.
 # Acceptance values and consequences come from the plan or from the profile it names (`profile: starter`).
 # `plan compile` writes every value it uses into plan_compile_report.json with its source.
 experiment_id: compiled-plan

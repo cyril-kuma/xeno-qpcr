@@ -156,8 +156,9 @@ def consequences_agree(exp: Experiment) -> list[str]:
                        by_kind.get(target.target_role, by_kind.get("*", {})))
             if row.get("on_fail", stated) != stated:
                 message = (f"rules: checks.{check}.on_fail is {stated} but expectation row {role} x "
-                           f"{row.get('target_id') or row['target_role']} says {row['on_fail']}; state the same on_fail "
-                           f"in checks.{check} and expectation_rows.{role}.{target.target_role}")
+                           f"{row.get('target_id') or row['target_role']} says {row['on_fail']}; "
+                           f"state the same on_fail in checks.{check} and "
+                           f"expectation_rows.{role}.{target.target_role}")
                 if message not in out:
                     out.append(message)
     return out

@@ -383,7 +383,8 @@ class _NoAliasDumper(yaml.SafeDumper):
 
 def _write_yaml(path: Path, doc: Any) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(yaml.dump(doc, Dumper=_NoAliasDumper, sort_keys=False, allow_unicode=True, width=120), encoding="utf-8")
+    text = yaml.dump(doc, Dumper=_NoAliasDumper, sort_keys=False, allow_unicode=True, width=120)
+    path.write_text(text, encoding="utf-8")
 
 
 def _write_csv(path: Path, columns: list[str], rows: list[dict]) -> None:
