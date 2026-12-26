@@ -178,6 +178,21 @@ def shift_rows(exp: Experiment) -> list[str]:
     return out
 
 
+def standard_rows(exp: Experiment) -> list[str]:
+    """No check reads what an analyte-like standard row expects beyond amplification."""
+    rows = exp.rules["expectations"]
+    out = []
+    for i, row in enumerate(rows):
+        if row["role"] != "standard" or row["outcome"] in ("amplify", "any"):
+            continue
+        ignored = [t.target_id for t in exp.targets
+                   if t.target_role != "internal_control" and row_for(rows, "standard", t) is row]
+        if ignored:
+            out.append(f"rules.expectations[{i}] (standard): outcome {row['outcome']} is not judged for target(s) "
+                       f"{', '.join(ignored)}; state amplify or any")
+    return out
+
+
 def run_mean_sd_rows(exp: Experiment) -> list[str]:
     """The tested well is left out of its own mean and SD, so two other wells must remain."""
     rows = exp.rules["expectations"]

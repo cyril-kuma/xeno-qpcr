@@ -292,6 +292,14 @@ def test_qc_refuses_observations_edited_after_the_ingest(copy_of):
     refused(exp, out, 2, "observations.csv changed since the ingest")
 
 
+def test_qc_refuses_a_re_export_in_a_new_data_root(copy_of, tmp_path):
+    exp, out = copy_of
+    corrected = edit_workbook(VARIANT, PLATE, tmp_path,
+                              lambda ws: set_well(ws, "NTC_A", "A", cq=30.0, flag="Amp"))
+    set_data_root(exp, corrected)
+    refused(exp, out, 2, f"the export {PLATE} changed since the ingest")
+
+
 def test_qc_refuses_a_configuration_that_changed_since_the_ingest(copy_of):
     exp, out = copy_of
     rules = exp.with_name("rules.yaml")

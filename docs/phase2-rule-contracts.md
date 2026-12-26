@@ -111,6 +111,9 @@ of the run that has wells of the row's role for a target the row applies to;
 its role (a control check of that role; `standards_complete` for internal-control targets only). A row no check
 judges, such as one for role `sample`, is refused.
 
+A `standard` row for a target that is not an internal control states `amplify` or `any`: `standards_complete`
+judges no other outcome there, so any other is refused.
+
 **Semantics.** For each well of the row's role and target on a plate, the reference value is the arithmetic mean Cq
 of the amplified wells of `reference_role` on the same plate and the same target. The well passes when it is
 amplified and **Cq - reference <= max_shift_cq** (earlier than the reference always passes; a shift exactly equal to

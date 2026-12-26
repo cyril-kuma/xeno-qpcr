@@ -47,10 +47,11 @@ def _manifest_of(exp: Experiment, source: Path) -> dict:
     for name, digest in outputs.items():
         if name in ours and (not (source / name).is_file() or sha256_file(source / name) != digest):
             problems.append(f"{name} changed since the ingest")
-    for entry in manifest.get("inputs", []):
-        path = Path(entry["path"])
-        if path.is_file() and sha256_file(path) != entry["sha256"]:
-            problems.append(f"the export {path.name} changed since the ingest")
+    ingested = manifest.get("inputs", [])           # one per plate, in plate order
+    exports = [(Path(entry["path"]), entry["sha256"]) for entry in ingested]
+    exports += [(exp.source_path(plate), entry["sha256"]) for plate, entry in zip(exp.plates, ingested, strict=False)]
+    changed = [path.name for path, digest in exports if path.is_file() and sha256_file(path) != digest]
+    problems += [f"the export {name} changed since the ingest" for name in dict.fromkeys(changed)]
     if problems:
         raise IngestIntegrityError(f"{source} cannot be used: {'; '.join(problems)}. Run `ingest` again")
     return manifest
