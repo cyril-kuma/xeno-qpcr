@@ -16,6 +16,7 @@ from pathlib import Path
 import pandas as pd
 import pytest
 import yaml
+from regression._support import compile_config, oracle, plates_for
 
 from qpkg.cli.fixture import find_fixture_dir, load_tool
 from qpkg.cli.main import run
@@ -24,7 +25,6 @@ from qpkg.model.types import Target
 from qpkg.qc import verdicts as framework
 from qpkg.qc.evaluation import Context, Well
 from qpkg.qc.specificity import evaluate_specificity
-from tests.regression._support import compile_config, oracle, plates_for
 
 VARIANTS = find_fixture_dir() / "variants"
 ALL_VARIANTS = sorted(p.name for p in VARIANTS.iterdir() if (p / "neutral_plan.json").is_file())
