@@ -2,7 +2,8 @@
 
 A deliberately simple pandas implementation of the Section 2/4 rules that shares NO code with `qpkg`
 (it imports nothing from it). It reads the exported plate workbooks and the variant descriptor, and
-produces the expected `calls`, `verdicts`, `gate_decisions`, `curve_fits` and `replicate_pairs`.
+produces the expected `calls`, `verdicts`, `gate_decisions`, `curve_fits` and `replicate_pairs`, plus
+`relative_expression` for a design with a reference gene.
 The package and this oracle must agree, and both must agree with the generator's ground truth.
 
 SYNTHETIC DATA ONLY. Nothing here reads, or may read, real plates.
