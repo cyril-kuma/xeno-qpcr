@@ -47,6 +47,12 @@
     },
     "rules_hash": {
       "type": "string"
+    },
+    "withheld_samples": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
     }
   },
   "$defs": {

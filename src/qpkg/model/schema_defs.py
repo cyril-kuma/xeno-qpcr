@@ -354,6 +354,22 @@ def _gate_decision() -> dict[str, Any]:
         "override_ids": _STRS,
         "rerun_required": {"type": "boolean"},
         "rules_hash": _STR,
+        # samples of this pair that a group-scope verdict withholds (`withholds: {group_by: ...}`)
+        "withheld_samples": _STRS,
+    })
+
+
+def _rerun_list() -> dict[str, Any]:
+    return _schema("rerun_list", ["plate_id", "target_id", "failing_verdict_ids", "reason_codes",
+                                  "corrective_actions", "n_calls_withheld", "suggested_action"], {
+        "plate_id": _STR,
+        "target_id": _STR,
+        "failing_verdict_ids": _STRS,
+        "reason_codes": _STRS,
+        "corrective_actions": _STRS,
+        "n_calls_withheld": _INT,
+        "suggested_action": _STR,
+        "withheld_samples": _STRS,
     })
 
 
@@ -778,6 +794,7 @@ _BUILDERS = {
     "verdict": _verdict,
     "ipc_flag": _ipc_flag,
     "gate_decision": _gate_decision,
+    "rerun_list": _rerun_list,
     "override": _override,
     "call": _call,
     "manifest": _manifest,

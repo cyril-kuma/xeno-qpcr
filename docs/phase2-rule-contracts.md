@@ -102,6 +102,10 @@ extraction blank `ExB_E1` is a member of E1 and amplifies at Cq 36 for target A,
 with `scope.group = {attribute: batch, value: E1}`. With `withholds: [{group_by: batch}]`, the calls of S_001-S_005 for target A are
 withheld and those of S_006-S_010 stay callable (subject to their own verdicts).
 
+**At the gate.** A sample with no value for the attribute is withheld too, and a failing verdict without a
+`scope.group` withholds the target on every plate: nobody can tell which samples are clean. A pair with only some
+samples withheld stays `open` and lists them in `withheld_samples` and in the re-run list.
+
 ## 4 Expectation outcome `shift_le` (probe P03)
 
 **Configuration.** An expectation row with `outcome: shift_le` carries `shift: {reference_role, max_shift_cq}`. The
