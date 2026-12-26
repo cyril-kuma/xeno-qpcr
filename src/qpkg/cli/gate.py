@@ -7,6 +7,7 @@ folder's `observations.csv` must be those same observations, or its verdicts des
 from __future__ import annotations
 
 import datetime as dt
+import json
 from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
@@ -40,14 +41,31 @@ def _inputs(experiment: Path, source: Path,
     return exp, validated, Verdicts.read(verdicts)
 
 
+def _refuse_foreign_folder(out: Path) -> None:
+    """A manifest in `out` must be an earlier gate run's: another command's record is not ours to replace."""
+    path = out / MANIFEST_NAME
+    if not path.exists():
+        return
+    try:
+        listed = {o["path"] for o in json.loads(path.read_text(encoding="utf-8"))["outputs"]}
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        raise ConfigError(f"{path} cannot be read as a gate manifest; choose another output folder") from exc
+    if not listed <= {f"{name}.csv" for name in OUTPUTS}:
+        raise ConfigError(f"--out {out} holds another command's results (see {path}); choose another output folder")
+
+
 def run(experiment: Path, source: Path, out: Path, overrides: Path | None, argv: Sequence[str],
         warn: Callable[[str], None]) -> int:
     """Write the decisions, the re-run list and the manifest; return the number of closed pairs."""
     if out.resolve() == source.resolve():
         raise ConfigError("--out must not be the --in folder: its manifest would be overwritten")
     written = [out / MANIFEST_NAME, *(out / f"{name}.csv" for name in OUTPUTS)]
-    listed = _listed_by_manifest(out, written)
-    for stale in listed:                      # a failed run must not leave an earlier run's open gate behind
+    _refuse_foreign_folder(out)
+    clashes = [str(p) for p in written if p.resolve() in {r.resolve() for r in (experiment, overrides) if r}]
+    if clashes:
+        raise ConfigError(f"--out {out} would overwrite input file(s): {', '.join(clashes)}; choose another folder")
+    # a failed run must not leave an earlier run's open gate behind
+    for stale in _listed_by_manifest(out, written):
         stale.unlink(missing_ok=True)
     exp, validated, verdicts = _inputs(experiment, source, warn)
     records = read_overrides(overrides) if overrides else exp.overrides

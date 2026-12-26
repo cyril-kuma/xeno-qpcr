@@ -35,9 +35,15 @@ def append_override(path: Path, record: Mapping[str, Any]) -> None:
     held = read_overrides(path) if path.is_file() else []
     if record["override_id"] in {r.get("override_id") for r in held}:
         raise InvalidOverride(f"override {record['override_id']}: the id is already used in {path}")
-    text = path.read_text(encoding="utf-8").rstrip() + "\n" if held else ""
-    text += yaml.safe_dump([dict(record)], sort_keys=False, allow_unicode=True)
-    if yaml.safe_load(text)[len(held):] != [dict(record)]:
+    text = path.read_text(encoding="utf-8").rstrip() if path.is_file() else ""
+    if not held and text == "[]":
+        text = ""
+    text += ("\n" if text else "") + yaml.safe_dump([dict(record)], sort_keys=False, allow_unicode=True)
+    try:
+        appended = yaml.safe_load(text)
+    except yaml.YAMLError:
+        appended = None
+    if appended != [*yaml.safe_load(path.read_text(encoding="utf-8") if held else "[]"), dict(record)]:
         raise InvalidOverride(f"{path}: cannot append to this file; keep the records as a block list")
     staged = path.with_name(path.name + ".tmp")
     staged.write_text(text, encoding="utf-8")

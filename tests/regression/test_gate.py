@@ -27,6 +27,7 @@ from qpkg.model.errors import GateBypassError, InvalidOverride, SchemaViolation
 from qpkg.model.tables import Observations, Verdicts, WellDesign, table_text, write_table
 from qpkg.model.types import Experiment, PlateRow, Target
 from qpkg.provenance.hashing import sha256_file
+from qpkg.provenance.overrides import append_override
 from qpkg.qc.gate import MISSING_REASON, GatedObservations, apply_gate, require_gated
 from qpkg.qc.plate_map_gate import ReconcilePolicy, ValidatedObservations, reconcile
 
@@ -527,3 +528,62 @@ def test_gate_refuses_edited_observations_and_its_own_input_folder(folder, tmp_p
     observations = source / "observations.csv"
     observations.write_text(observations.read_text() + "\n")
     assert cli("gate", str(exp), "--in", str(source), "--out", str(tmp_path / "out")).returncode == 2
+
+
+# --- rows and records the gate must not lose ------------------------------------------------------
+
+@pytest.mark.parametrize("dropped", ["plate", "target"])
+def test_observations_the_experiment_does_not_cover_are_refused_not_passed_as_open(loaded, dropped):
+    _, exp, validated = loaded("syn-core")
+    digest = sha256_file(exp.rules_path)
+    frame = oracle("syn-core", "verdicts")
+    if dropped == "plate":
+        short = exp.model_copy(update={"plates": [p for p in exp.plates if p.plate_id != "R04"]})
+        frame = frame[frame.plate_id != "R04"]
+    else:
+        short = exp.model_copy(update={"targets": [t for t in exp.targets if t.target_id != "Pf"]})
+        frame = frame[frame.target_id != "Pf"]
+    with pytest.raises(GateBypassError):
+        apply_gate(validated, Verdicts.validate(adapt(frame, digest)), exp.rules, exp=short, rules_hash=digest)
+
+
+def test_a_missing_internal_control_review_is_listed_on_the_pairs_that_lean_on_it():
+    checks = {"ipc_matrix_control": {"on_fail": "review", "withholds": []}}
+    _, d, _, _ = run_small([verdict(check="other", status="pass")], checks=checks, required=["ipc_matrix_control"])
+    assert {(r.plate_id, r.target_id): list(r.review_checks) for r in d.itertuples()} == {
+        (p, t): [f"missing:ipc_matrix_control:{p}:I"] for p, t in EVERY}
+
+
+@pytest.mark.parametrize(("withholds", "expected"), [
+    (["plate"], {("P2", "A"), ("P2", "B")}),
+    (["this_target"], {("P2", "A")}),
+])
+def test_a_run_verdict_that_names_pairs_stays_on_their_plates(withholds, expected):
+    _, d, _, _ = run_small([verdict(plate=None, withholds=[("P2", "A")])],
+                           checks={"ntc_clean": {"on_fail": "withhold", "withholds": withholds}})
+    assert closed(d) == expected
+
+
+@pytest.mark.parametrize("text", ["[{override_id: O9}]\n", "  - override_id: O9\n"])
+def test_appending_to_a_file_that_is_not_a_block_list_is_refused(tmp_path, text):
+    path = tmp_path / "overrides.yaml"
+    path.write_text(text)
+    with pytest.raises(InvalidOverride):
+        append_override(path, {"override_id": "O1"})
+    assert path.read_text() == text
+
+
+def test_appending_keeps_the_comments_of_a_file_without_records(tmp_path):
+    path = tmp_path / "overrides.yaml"
+    path.write_text("# who may sign: the bench lead\n")
+    append_override(path, {"override_id": "O1"})
+    assert path.read_text().startswith("# who may sign") and yaml.safe_load(path.read_text()) == [{"override_id": "O1"}]
+
+
+def test_gate_leaves_another_commands_output_folder_alone(folder, tmp_path):
+    exp, source = folder("syn-core")
+    other = tmp_path / "ingest"
+    assert cli("ingest", str(exp), "--out", str(other)).returncode == 0
+    held = {p.name: p.read_bytes() for p in other.iterdir()}
+    assert cli("gate", str(exp), "--in", str(source), "--out", str(other)).returncode == 5
+    assert {p.name: p.read_bytes() for p in other.iterdir()} == held

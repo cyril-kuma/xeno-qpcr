@@ -84,6 +84,11 @@ class _Run:
         self.internal = {t.target_id for t in exp.targets if t.target_role == "internal_control"}
         self.plates = [p.plate_id for p in exp.plates]
         self.design = pd.DataFrame(validated.validation)
+        for column, known in (("plate_id", self.plates), ("target_id", self.targets)):
+            stray = sorted(set(self.design[column]) - set(known))
+            if stray:       # these rows would get no decision, so they must not pass as open
+                raise GateBypassError(f"the validated observations hold {column} {', '.join(stray)}, "
+                                      "which the experiment does not declare")
         self.on_plate = {p: set(self.design.loc[self.design.plate_id == p, "target_id"]) for p in self.plates}
         empty = [p for p, targets in self.on_plate.items() if not targets]
         if empty:
@@ -130,6 +135,10 @@ class _Run:
         if target.target_role in ("reference", "calibrator"):
             return others
         return []
+
+    def concerns(self, checked: str, target: str) -> bool:
+        """Whether a check owed on `checked` is about `target`'s pair; an internal control has no pair of its own."""
+        return target in (self.dependents(checked) if checked in self.internal else [checked])
 
     def role_of(self, check: str, verdict: Mapping[str, Any]) -> str | None:
         return (control_check_role(check) or CHECK_NEEDS.get(check, (None,))[0]
@@ -182,24 +191,21 @@ def _missing(run: _Run, records: list[dict[str, Any]], rules_hash: str) -> list[
     return out
 
 
-def _covered(run: _Run, verdict: Mapping[str, Any]) -> tuple[list[str], list[str | None]]:
-    """The plates and the targets a verdict's own scope covers."""
-    scope = verdict["scope"]
-    plates = [scope["plate_id"]] if scope.get("plate_id") else run.plates
-    return plates, [scope.get("target_id")]
-
-
 def _withheld(run: _Run, verdict: Mapping[str, Any]) -> set[Unit]:
     """The pairs, and the samples of pairs, that a blocking verdict withholds."""
     check, scope = verdict["check_id"], verdict["scope"]
-    plates, (target,) = _covered(run, verdict)
+    resolved = {(w.get("plate_id"), w.get("target_id")) for w in verdict.get("withholds", [])}
+    if not resolved <= set(run.pairs):
+        raise SchemaViolation(f"verdict {verdict['verdict_id']}: withholds names a pair this run does not have")
+    target = scope.get("target_id")
+    if scope.get("plate_id"):
+        plates = [scope["plate_id"]]
+    else:                                   # a run verdict that names pairs stays on their plates
+        plates = [p for p in run.plates if not resolved or p in {plate for plate, _ in resolved}]
     named = [target] if target else list(run.targets)
     entries: list[Any] = list(run.rules.get("checks", {}).get(check, {}).get("withholds", []))
     for row in run.rows(check, verdict, named):
         entries += row.get("withholds", [])
-    resolved = {(w.get("plate_id"), w.get("target_id")) for w in verdict.get("withholds", [])}
-    if not resolved <= set(run.pairs):
-        raise SchemaViolation(f"verdict {verdict['verdict_id']}: withholds names a pair this run does not have")
     if not entries and not resolved:
         entries = ["this_target"]
 
@@ -211,7 +217,7 @@ def _withheld(run: _Run, verdict: Mapping[str, Any]) -> set[Unit]:
         if entry == "plate":
             out |= pairs(plates, None)
         elif entry == "this_target":
-            if not (resolved and not scope.get("plate_id")):     # a run verdict that says which pairs
+            if not (resolved and not scope.get("plate_id")):     # the named pairs are "this target"
                 # an internal control has no calls of its own: withholding "it" withholds what leans on it
                 aimed = run.dependents(target) if target in run.internal else [target] if target else None
                 out |= pairs(plates, aimed)
@@ -307,9 +313,9 @@ def apply_gate(validated: ValidatedObservations, verdicts: Verdicts, rules: Mapp
                 "closed" if (closed if s is None else bool(left)) else "open_override" if ids & set(mine) else "open",
                 tuple(ordered(left)), tuple(sorted({o for v in ids for o in mine.get(v, [])})))
         review = {r["verdict_id"] for r in records
-                  if r["on_fail"] == "review" and (r["status"] == "fail" or "missing" in r)
-                  and r["scope"].get("target_id") == target
-                  and r["scope"].get("plate_id", plate) == plate}
+                  if r["on_fail"] == "review" and r["scope"].get("plate_id", plate) == plate
+                  and (r["status"] == "fail" and r["scope"].get("target_id") == target
+                       or "missing" in r and run.concerns(r["scope"]["target_id"], target))}
         partial_samples = [] if closed else withheld
         decisions.append({"plate_id": plate, "target_id": target, "gate": gate, "failing_checks": ordered(everything),
                           "review_checks": ordered(review), "override_ids": used,
@@ -332,8 +338,9 @@ def apply_gate(validated: ValidatedObservations, verdicts: Verdicts, rules: Mapp
     for key in zip(*(frame[k] for k in _KEY), strict=True):
         row = where[key]
         sample = row["expected_sample_id"] if row["expected_role"] == "sample" else None
-        unit = (key[0], key[2], sample)
-        marks.append((row["expected_role"], row["expected_sample_id"], *state.get(unit, ("open", (), ()))))
+        # only an internal control has no decision of its own; any other row without one is a fault
+        mark = ("open", (), ()) if key[2] in run.internal else state[(key[0], key[2], sample)]
+        marks.append((row["expected_role"], row["expected_sample_id"], *mark))
     for i, column in enumerate(("role", "sample_id", "gate", "withheld_by", "override_ids")):
         frame[column] = pd.Series([m[i] for m in marks], index=frame.index, dtype=object)
     return (GatedObservations(frame, _TOKEN),

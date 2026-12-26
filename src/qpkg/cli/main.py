@@ -90,7 +90,8 @@ def build_parser() -> argparse.ArgumentParser:
     ov.add_argument("--reason", required=True, help="written reason, at least 30 characters")
     ov.add_argument("--author", required=True)
     ov.add_argument("--id", dest="override_id", help="default: the next free O<n>")
-    ov.add_argument("--overrides", help="file to append to (default: the file the experiment names)")
+    ov.add_argument("--overrides", help="file to append to (default: the file the experiment names, which must "
+                                     "already exist, for example holding [])")
 
     for name, (phase, summary) in PLANNED.items():
         sp = sub.add_parser(name, help=f"[Phase {phase}] {summary}")
