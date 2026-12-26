@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 from collections import Counter
 from collections.abc import Callable
+from pathlib import Path
 
 from ..model.coverage import CHECK_NEEDS, coverage
 from ..model.errors import ConfigError
@@ -43,6 +44,10 @@ def plates_and_layouts(exp: Experiment) -> list[str]:
     shape = (exp.instrument.plate_rows, exp.instrument.plate_cols)
     out += [f"layout {lid}: {d['rows']} x {d['cols']} does not fit the instrument ({shape[0]} x {shape[1]})"
             for lid, d in exp.layouts.items() if (d["rows"], d["cols"]) != shape]
+    by_file: dict[Path, list[str]] = {}
+    for p in exp.plates:
+        by_file.setdefault(exp.source_path(p), []).append(p.plate_id)
+    out += [f"plates {', '.join(ids)} name one workbook, {file}" for file, ids in by_file.items() if len(ids) > 1]
     return out
 
 
@@ -201,8 +206,6 @@ def assignment(exp: Experiment) -> list[str]:
     rows = exp.assignment.to_dict("records")
     primary = [(r["sample"], r["plate"]) for r in rows if r.get("role") == "primary"]
     out = [f"assignment: unknown plate {r['plate']} for sample {r['sample']}" for r in rows if r["plate"] not in plates]
-    out += [f"assignment: sample {sample} has {n} primary rows"
-            for sample, n in Counter(sample for sample, _ in primary).items() if n > 1]
     for row in rows:
         sample, of = row["sample"], row.get("replicate_of")
         if isinstance(of, str) and of.strip():

@@ -15,6 +15,7 @@ targets:
     - 392.0
     replicates: 2
     dilution_factor: 10
+    quantity_rel_tolerance: 0.01
 - target_id: Pm
   reporter: VIC
   chemistry: hydrolysis_probe
@@ -30,6 +31,7 @@ targets:
     - 392.0
     replicates: 2
     dilution_factor: 10
+    quantity_rel_tolerance: 0.01
 - target_id: Po
   reporter: NED
   chemistry: hydrolysis_probe
@@ -45,6 +47,7 @@ targets:
     - 392.0
     replicates: 2
     dilution_factor: 10
+    quantity_rel_tolerance: 0.01
 - target_id: IPC
   reporter: Cy5
   chemistry: hydrolysis_probe

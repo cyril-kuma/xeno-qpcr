@@ -23,6 +23,8 @@ BASELINE = Path(__file__).with_name("rule_key_baseline.txt")
 # satisfy the schema the pipeline declares (none: no parameter is accepted).
 PIPELINE_PATHS = {f"experiment:analysis{p}" for p in ("", ".pipelines", ".pipelines[].name",
                                                       ".pipelines[].params")}
+# Read by `ingest` already, so neither part of the frozen baseline nor a feature awaiting its engine PR.
+INGEST_PATHS = {"assay:targets[].standards.quantity_rel_tolerance"}
 
 
 def schema_paths(name: str) -> set[str]:
@@ -61,20 +63,21 @@ def accepted() -> set[str]:
 
 
 def test_every_accepted_key_is_baseline_a_registered_feature_or_a_pipeline_parameter(accepted):
-    classified = baseline() | features.covered_paths() | PIPELINE_PATHS
+    classified = baseline() | features.covered_paths() | PIPELINE_PATHS | INGEST_PATHS
     assert sorted(accepted - classified) == [], "register the new rule feature in model/features.py (executable=False)"
 
 
 def test_the_registry_and_the_baseline_name_only_what_the_schemas_accept(accepted):
     assert sorted(baseline() - accepted) == []              # a key removed from a schema leaves the baseline
     assert sorted(features.covered_paths() - accepted) == []
-    assert sorted(PIPELINE_PATHS - accepted) == []
+    assert sorted((PIPELINE_PATHS | INGEST_PATHS) - accepted) == []
 
 
 def test_a_key_is_classified_once(accepted):
     owners = [p for f in features.FEATURES.values() for p in f.keys]
     assert sorted({p for p in owners if owners.count(p) > 1}) == []
     assert not baseline() & features.covered_paths()
+    assert not INGEST_PATHS & (baseline() | features.covered_paths())
 
 
 def test_every_new_rule_feature_is_declared_not_executable_until_its_engine_pr():

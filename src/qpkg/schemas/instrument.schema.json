@@ -22,7 +22,7 @@
     "plate_cols": {
       "type": "integer",
       "minimum": 1,
-      "maximum": 48
+      "maximum": 100
     },
     "dyes": {
       "type": "array",

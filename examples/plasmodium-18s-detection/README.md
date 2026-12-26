@@ -5,8 +5,8 @@ gambiae* abdomen extracts. The package assumes none of it. Every value and sampl
 
 The study's own policy is stated in `neutral_plan.json`: positive at Cq <= 40 with a low-level tier above 38, an
 internal-control cap of 32 that protects negative calls only, three targets sharing an oligo group, and the claim
-"abdominal infection prevalence" (not a sporozoite rate). Consequences, control sample names and corrective actions
-come from the `starter` profile the plan names.
+"abdominal infection prevalence" (not a sporozoite rate). Consequences, control sample names, corrective actions and
+the standard-quantity tolerance come from the `starter` profile the plan names.
 
 `neutral_plan.json` is the file to edit; the rest of this directory is its compiled form:
 

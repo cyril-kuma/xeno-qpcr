@@ -56,7 +56,7 @@ def _sheet_rows(path: Path, sheet: str):
 
 
 def _status_column(path: Path, spec: dict[str, Any]) -> list[tuple[str, str, str]]:
-    titles = [spec["columns"][k] for k in ("well", "target_id", "vendor_flag")]
+    titles = [spec["columns"][k] for k in ("well", "target_id", "vendor_flag", "sample_name", "task")]
     letters: list[str] | None = None
     out = []
     try:
@@ -66,8 +66,8 @@ def _status_column(path: Path, spec: dict[str, Any]) -> list[tuple[str, str, str
                 if all(t in found for t in titles):
                     letters = [found[t] for t in titles]
                 continue
-            well, target, flag = (cells.get(c, "") for c in letters)
-            if well:
+            well, target, flag, sample, task = (cells.get(c, "") for c in letters)
+            if well and (sample or target or task):          # an empty well is skipped, as the adapter skips it
                 out.append((unpadded(well.upper()), target, flag))
     except (OSError, KeyError, StopIteration, IndexError, zipfile.BadZipFile, ElementTree.ParseError) as exc:
         raise UnreadableInput(f"{path}: independent re-read failed ({type(exc).__name__}: {exc})") from exc

@@ -104,11 +104,12 @@ def read(path: Path, options: dict[str, Any]) -> RawRun:
     if header_at is None:
         raise UnreadableInput(f"{path}: no header row with the columns {', '.join(sorted(required))}")
     header = {_text(v): j for j, v in enumerate(rows[header_at]) if _text(v)}
+    header_keys = {key for key, title in columns.items() if title in header}
     absent = sorted(set((options or {}).get("columns", {}).values()) - set(header))
     if absent:
         raise UnreadableInput(f"{path}: adapter_options names columns the export lacks: {', '.join(absent)}")
     coerce = _Coercer(Path(path), set(spec["no_cq"]))
-    out = []
+    out, empty = [], []
     for line, row in enumerate(rows[header_at + 1:], start=header_at + 2):
         def cell(title: str, row=row) -> Any:
             j = header.get(title)
@@ -117,6 +118,9 @@ def read(path: Path, options: dict[str, Any]) -> RawRun:
         if all(v is None for v in row):
             continue
         task = _text(cell(columns["task"]))
+        if not (task or _text(cell(columns["sample_name"])) or _text(cell(columns["target_id"]))):
+            empty.append(_well(cell(columns["well"])))       # an empty well of the block: listed, never read
+            continue
         stats = {key: coerce.number(cell(title), f"row {line} {title}")
                  for key, title in spec["vendor_stats"].items() if task in spec["tasks"]
                  and spec["tasks"][task] == "standard"}
@@ -128,7 +132,10 @@ def read(path: Path, options: dict[str, Any]) -> RawRun:
             raise UnreadableInput(f"{path}: row {line} {columns['omitted']}: {omit!r} is neither true nor false")
         numbers = {key: coerce.number(cell(columns[key]), f"row {line} {columns[key]}")
                    for key in ("cq_vendor", "cq_confidence", "threshold", "baseline_start", "baseline_end")}
+        reporter = _text(cell(columns["reporter"])) if "reporter" in header_keys else None
         out.append({
+            "reporter": reporter,
+            "quantity": coerce.number(cell(columns["quantity"]), f"row {line} {columns['quantity']}"),
             "well": _well(cell(columns["well"])),
             "sample_name": _text(cell(columns["sample_name"])) or "",
             "target_id": _text(cell(columns["target_id"])) or "",
@@ -143,4 +150,16 @@ def read(path: Path, options: dict[str, Any]) -> RawRun:
         raise UnreadableInput(f"{path}: the {spec['sheet']!r} sheet has no result rows")
     frame = pd.DataFrame(out)
     frame.attrs["coerced_values"] = coerce.count
+    frame.attrs["empty_wells"] = empty
+    frame.attrs["experiment_name"] = _preamble(rows[:header_at], spec["preamble"]["experiment_name"])
+    frame.attrs["has_quantity"] = "quantity" in header_keys
+    frame.attrs["has_reporter"] = "reporter" in header_keys
     return frame
+
+
+def _preamble(rows: list[list[Any]], label: str) -> str | None:
+    """The value beside `label` among the lines above the header row."""
+    for row in rows:
+        if row and _text(row[0]) == label:
+            return _text(row[1]) if len(row) > 1 else None
+    return None

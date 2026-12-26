@@ -23,11 +23,11 @@ from .states import (
 
 DIALECT = "https://json-schema.org/draft/2020-12/schema"
 ID_PATTERN = r"^[A-Za-z0-9][A-Za-z0-9_.\-]*$"
-# Rows A..Z then AA..AF, columns 1..99: every SBS format up to 1536 wells and the smaller rotor grids.
-WELL_PATTERN = r"^([A-Z]|A[A-F])[1-9][0-9]?$"
+# Rows A..Z then AA..AF, columns 1..100: every SBS format up to 1536 wells and rotors of up to 100 positions (1 x N).
+WELL_PATTERN = r"^([A-Z]|A[A-F])([1-9][0-9]?|100)$"
 _NAME = {"type": "string", "pattern": r"^[a-z][a-z0-9_]*$"}
 _ROWS = {"type": "integer", "minimum": 1, "maximum": 32}
-_COLS = {"type": "integer", "minimum": 1, "maximum": 48}
+_COLS = {"type": "integer", "minimum": 1, "maximum": 100}
 _NULLABLE_STR = {"type": ["string", "null"]}
 _NULLABLE_NUM = {"type": ["number", "null"]}
 _NULLABLE_INT = {"type": ["integer", "null"]}
@@ -124,6 +124,7 @@ def _plate() -> dict[str, Any]:
         "repeat_of": _NULLABLE_STR,
         "run_date": {"type": "string", "format": "date"},
         "operator": _STR,
+        "experiment_name": _STR,        # the name the export's preamble must carry; absent = recorded, not compared
         "instrument_id": _STR,
         "software_version": _STR,
         "calibration_date": _STR,
@@ -163,6 +164,8 @@ def _assay() -> dict[str, Any]:
                 "properties": {"to_unit": {"type": "string", "minLength": 1}, "factor": _POSITIVE_NUM},
             },
             "background": {"type": ["number", "object"]},
+            # largest allowed |exported - declared| / |declared| of a standard quantity; absent = ingest error
+            "quantity_rel_tolerance": {"type": "number", "minimum": 0},
         },
         "additionalProperties": False,
         "dependentRequired": {"unit_conversion": ["quantity_unit"]},
@@ -598,6 +601,7 @@ def _plan() -> dict[str, Any]:
         "required": ["plate_id", "class", "file"],
         "additionalProperties": False,
         "properties": {"plate_id": _ID, "class": _STR, "file": _STR, "replicates": positive,
+                       "experiment_name": _STR,
                        "slots": {"type": "array", "items": {"type": "string", "minLength": 1}, "minItems": 1}},
     }
     instrument = dict(_instrument()["properties"])
@@ -618,7 +622,8 @@ def _plan() -> dict[str, Any]:
             "assays": {"type": "array", "items": assay, "minItems": 1},
             "standards": {"type": "object", "required": ["copies", "replicates"], "additionalProperties": False,
                           "properties": {"levels": _INT, "copies": {"type": "array", "items": _NUM},
-                                         "replicates": positive, "dilution_factor": _NUM}},
+                                         "replicates": positive, "dilution_factor": _NUM,
+                                         "quantity_rel_tolerance": {"type": "number", "minimum": 0}}},
             "layout": {"type": "object", "required": ["kind", "controls_per_target"], "additionalProperties": False,
                        "properties": {"kind": {"enum": ["target_blocks", "target_rows", "multiplex_wells"]},
                                       "controls_per_target": {"type": "object", "additionalProperties": _INT},
@@ -685,6 +690,13 @@ def _ingest_audit() -> dict[str, Any]:
             "coerced_values": _INT,
             "independent_reread": {"type": "boolean"},
             "status_sha256": _NULLABLE_STR,
+            "experiment_name": _NULLABLE_STR,           # as the export's preamble states it
+            "experiment_name_declared": _NULLABLE_STR,  # as the plates table states it
+            "experiment_name_status": {"enum": ["match", "mismatch", "undeclared"]},
+            "quantity_checked": {"type": "boolean"},
+            "reporter_checked": {"type": "boolean"},
+            "n_empty_wells": _INT,
+            "empty_wells": _STR,                        # `;`-joined wells exported with no sample, target or task
         })
 
 

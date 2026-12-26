@@ -39,6 +39,37 @@
         "string",
         "null"
       ]
+    },
+    "experiment_name": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "experiment_name_declared": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "experiment_name_status": {
+      "enum": [
+        "match",
+        "mismatch",
+        "undeclared"
+      ]
+    },
+    "quantity_checked": {
+      "type": "boolean"
+    },
+    "reporter_checked": {
+      "type": "boolean"
+    },
+    "n_empty_wells": {
+      "type": "integer"
+    },
+    "empty_wells": {
+      "type": "string"
     }
   },
   "$defs": {
