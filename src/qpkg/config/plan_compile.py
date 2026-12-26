@@ -257,9 +257,9 @@ def _rules(plan: dict, values: _Values, ipc_scope: str, kinds: set[str], require
         judge = values.pick("curve_judge_by")
         qc["curve_fit"] = {**fit, "min_levels": levels, "confidence_level": need("curve_confidence_level"),
                            **({} if judge is None else {"judge_by": judge})}
-        tolerance = values.pick("vendor_crosscheck_tolerance")
-        if tolerance is not None:
-            qc["vendor_crosscheck"] = tolerance
+    tolerance = values.pick("vendor_crosscheck_tolerance")
+    if tolerance is not None and plan.get("standards"):
+        qc["vendor_crosscheck"] = tolerance
     if "standards_complete" in required:
         qc["standards_complete"] = need("standards_complete")
     if "replicate_dispersion" in required:
