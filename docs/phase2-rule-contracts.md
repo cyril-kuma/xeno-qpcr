@@ -159,7 +159,7 @@ the flagged plates in `observed`. The configured consequence (`on_fail` and `wit
 `checks.positive_control_trend`) governs; for this run-scope check `this_target` means the plate x target pairs of
 the flagged plates. This is the exception to section 3: the verdict's `withholds` holds those `{plate_id, target_id}`
 pairs, not the declared scopes, which would reach every plate. A `not_evaluable` trend names the target's pairs on
-every plate. Leaving the plate under test out of its own reference is what lets a single drifting plate be seen.
+every plate. `validate` refuses `dependents` in this check's `withholds`: a plate mean has no dependents. Leaving the plate under test out of its own reference is what lets a single drifting plate be seen.
 
 **Worked example (k = 3).** Plate means 30.2 (G01), 30.1 (G02), 30.3 (G03), 32.4 (G04). G04 against the others
 (mu = 30.2, s = 0.1): the difference is 2.2, above 0.3, so G04 is flagged. G01 against the others
