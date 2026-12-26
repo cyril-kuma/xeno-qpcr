@@ -6,7 +6,7 @@ evidence checklist follow the guideline's topics; nothing here certifies or clai
 The package is specified in a [design document](project-record/package-design/report.md) (a dated record).
 The analysis method is described in [methods.md](methods.md). Its central rule: **QC is consumed,
 not reported.** Calling accepts only observations that have passed a gate, so a failed plate x target produces no
-positive or negative calls, only `withheld` ones and a re-run list. That gate is not built yet (verdicts are produced, nothing is withheld). This repository's legacy
+positive or negative calls, only `withheld` ones and a re-run list. The gate is built (`qpkg gate`); calling is not. This repository's legacy
 scripts do not do it either (see the [legacy banner](../README.md#legacy-pipeline-frozen)).
 
 ## Status
