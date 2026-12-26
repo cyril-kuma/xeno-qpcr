@@ -45,6 +45,7 @@ qpkg = ["schemas/*.schema.json", "miqe_items.yaml", "layout/presets/*.yaml", "co
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["tests"]
 addopts = "-ra --strict-markers --strict-config"
 xfail_strict = true
 markers = [
