@@ -1,0 +1,21 @@
+schema: qpkg.experiment/1
+experiment_id: compiled-plan
+claim:
+  analyte_class: Plasmodium 18S
+  sample_description: synthetic Anopheles gambiae abdomen extracts
+  statement: abdominal infection prevalence
+  excludes:
+  - sporozoite rate
+instrument_profile: instruments/generic_96.yaml
+assays:
+- assays/assay.yaml
+layouts:
+- layouts/blocks_12x1.yaml
+plates: plates.csv
+samples: samples.csv
+rules: rules.yaml
+design:
+  assignment: assignment.csv
+  group_by: []
+  join_key: sample_id
+  seed: null

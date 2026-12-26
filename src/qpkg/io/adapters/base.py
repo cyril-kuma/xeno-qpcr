@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 from typing import Any, NamedTuple, Protocol
 
@@ -11,6 +12,11 @@ from ...model.errors import ConfigError
 
 # One row per (well, target) with the vendor's strings preserved; run metadata is in `.attrs`.
 RawRun = pd.DataFrame
+
+
+def unpadded(well: str) -> str:
+    """`A01` to `A1`, for one or two row letters."""
+    return re.sub(r"^([A-Z]+)0+(?=[0-9])", r"\1", well)
 
 
 class Capabilities(NamedTuple):

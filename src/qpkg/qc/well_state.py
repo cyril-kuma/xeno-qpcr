@@ -6,7 +6,6 @@ import math
 
 import pandas as pd
 
-from ..io.adapters import quantstudio_xlsx
 from ..io.adapters.base import VendorVocabulary
 from ..model.errors import UnreadableInput
 from ..model.tables import Observations
@@ -30,9 +29,8 @@ def _state(flag: str | None, has_cq: bool, omitted: bool, vocab: VendorVocabular
     raise UnreadableInput(f"vendor status {flag!r} is not in the adapter vocabulary")
 
 
-def assign_states(raw: pd.DataFrame, vocab: VendorVocabulary | None, n_cycles: int) -> Observations:
+def assign_states(raw: pd.DataFrame, vocab: VendorVocabulary, n_cycles: int) -> Observations:
     """Raw rows (plate_id, well, target_id, vendor_flag, cq_vendor, ...) to validated observations."""
-    vocab = vocab or quantstudio_xlsx.vocabulary()
     frame = raw.reset_index(drop=True).copy()
     states, reasons = [], []
     for row in frame.to_dict("records"):

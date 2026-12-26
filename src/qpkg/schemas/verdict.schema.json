@@ -53,7 +53,8 @@
     "on_fail": {
       "enum": [
         "withhold",
-        "review"
+        "review",
+        "none"
       ]
     },
     "withholds": {

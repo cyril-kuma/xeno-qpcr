@@ -37,10 +37,8 @@
             ]
           },
           "chemistry": {
-            "enum": [
-              "hydrolysis_probe",
-              "intercalating_dye"
-            ]
+            "type": "string",
+            "minLength": 1
           },
           "target_role": {
             "enum": [

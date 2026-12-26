@@ -33,8 +33,7 @@
       "items": {
         "type": "object",
         "required": [
-          "role",
-          "task_hint"
+          "role"
         ],
         "additionalProperties": false,
         "properties": {
@@ -58,7 +57,6 @@
       "type": "object",
       "required": [
         "positive_cq_max",
-        "low_level_cq_min_exclusive",
         "replicate_policy",
         "rules"
       ],
@@ -217,7 +215,8 @@
           "on_fail": {
             "enum": [
               "withhold",
-              "review"
+              "review",
+              "none"
             ]
           },
           "withholds": {
@@ -321,7 +320,8 @@
         "on_fail": {
           "enum": [
             "withhold",
-            "review"
+            "review",
+            "none"
           ]
         },
         "withholds": {

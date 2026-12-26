@@ -1,6 +1,14 @@
 {
   "_label": "SYNTHETIC - simulated data, never real",
   "plan_version": "neutral-0.1",
+  "profile": "starter",
+  "expectation_rows": {
+    "negative_matrix": {
+      "analyte": {
+        "verdict_code": "FAIL_host_cross_reactivity"
+      }
+    }
+  },
   "instrument_profile": {
     "id": "generic_384",
     "plate_rows": 16,

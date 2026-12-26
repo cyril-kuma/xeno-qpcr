@@ -1,6 +1,7 @@
 {
   "_label": "SYNTHETIC - example configuration for the synthetic generic-detection data",
   "plan_version": "neutral-0.2",
+  "profile": "starter",
   "instrument_profile": {
     "id": "generic_96",
     "plate_rows": 8,
@@ -152,7 +153,7 @@
   },
   "claim": {
     "analyte_class": "nucleic_acid",
-    "specimen_stage": "synthetic_specimen",
+    "sample_description": "synthetic_specimen",
     "statement": "detection of targets A and B in synthetic specimens"
   }
 }

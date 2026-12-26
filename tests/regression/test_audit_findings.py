@@ -100,10 +100,11 @@ def test_T_S03_curve_qc_without_vendor_stats(tmp_path):
 
 @converted("T-S04", 1)
 def test_T_S04_well_state_unit():
+    from qpkg.io.adapters import quantstudio_xlsx
     from qpkg.qc.well_state import assign_states
 
     raw = _raw_row(amp_status="No Amp", ct=22.71)
-    obs = assign_states(raw, vocab=None, n_cycles=45).iloc[0]
+    obs = assign_states(raw, vocab=quantstudio_xlsx.vocabulary(), n_cycles=45).iloc[0]
     assert obs.state == "no_signal" and obs.cq != obs.cq and obs.cq_vendor == 22.71    # cq is null, vendor kept
 
 

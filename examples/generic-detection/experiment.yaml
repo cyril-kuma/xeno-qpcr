@@ -2,7 +2,7 @@ schema: qpkg.experiment/1
 experiment_id: compiled-plan
 claim:
   analyte_class: nucleic_acid
-  specimen_stage: synthetic_specimen
+  sample_description: synthetic_specimen
   statement: detection of targets A and B in synthetic specimens
 instrument_profile: instruments/generic_96.yaml
 assays:

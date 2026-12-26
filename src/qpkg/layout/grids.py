@@ -1,11 +1,11 @@
-"""Plate geometry: well names on 8 x 12, 16 x 24 or any grid up to 16 rows."""
+"""Plate geometry: well names on any grid up to 32 rows (A..Z, AA..AF)."""
 
 from __future__ import annotations
 
 import re
 
-ROW_LETTERS = "ABCDEFGHIJKLMNOP"
-_WELL = re.compile(r"^([A-P])0*([1-9][0-9]?)$")
+ROW_LETTERS = (*"ABCDEFGHIJKLMNOPQRSTUVWXYZ", *("A" + letter for letter in "ABCDEF"))
+_WELL = re.compile(r"^([A-Z]|A[A-F])0*([1-9][0-9]?)$")
 
 
 def well_name(row: int, col: int) -> str:

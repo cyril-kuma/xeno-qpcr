@@ -71,7 +71,8 @@ def test_well_names_are_normalised_without_zero_padding():
     well = {"plate_id": "R01", "well": "A1", "target_id": "Pf", "role": "sample", "sample_id": "S1"}
     assert _validator("well").is_valid(well)
     assert _validator("well").is_valid({**well, "well": "P24"})
-    for bad in ("A01", "A0", "Q1"):
+    assert _validator("well").is_valid({**well, "well": "AF48"})          # 1536-well grid
+    for bad in ("A01", "A0", "AG1"):
         assert not _validator("well").is_valid({**well, "well": bad}), bad
 
 
@@ -84,7 +85,7 @@ def test_manifest_gate_counts_are_typed():
 
 
 def test_experiment_is_closed_and_manifest_schema_is_versioned():
-    exp = {"schema": "qpkg.experiment/1", "experiment_id": "e1", "claim": {"analyte_class": "a", "specimen_stage": "s",
+    exp = {"schema": "qpkg.experiment/1", "experiment_id": "e1", "claim": {"analyte_class": "a", "sample_description": "s",
            "statement": "x"}, "instrument_profile": "i", "assays": ["a"], "layouts": ["l"], "plates": "p", "rules": "r"}
     assert _validator("experiment").is_valid(exp)
     assert not _validator("experiment").is_valid({**exp, "surprise": 1})

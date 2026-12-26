@@ -10,10 +10,6 @@ controls:
 sample_cells: [[4, 2], [5, 2], [6, 2], [7, 2]]
 fill_from_column: 3
 fill_rows: [0, 1, 2, 3, 4, 5, 6, 7]
-# Control sample names as they appear in the plate export.
+# Control sample names as they appear in the plate export; a role not named here is "<role>_<target>".
 names:
-  standard: "{target}_STD_{level}"
-  ntc: "NTC_{target}"
-  extraction_blank: "ExB_{target}"
-  positive: "Pos_{target}"
-  negative_matrix: "Neg_Ctl"
+  standard: "{target}_standard_{level}"

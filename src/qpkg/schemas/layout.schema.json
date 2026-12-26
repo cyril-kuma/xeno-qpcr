@@ -19,17 +19,13 @@
     },
     "rows": {
       "type": "integer",
-      "enum": [
-        8,
-        16
-      ]
+      "minimum": 1,
+      "maximum": 32
     },
     "cols": {
       "type": "integer",
-      "enum": [
-        12,
-        24
-      ]
+      "minimum": 1,
+      "maximum": 48
     },
     "generator": {
       "type": "object",
@@ -104,6 +100,9 @@
                 "type": "integer",
                 "minimum": 0
               }
+            },
+            "template": {
+              "$ref": "#/$defs/block_template"
             }
           }
         }
@@ -123,7 +122,7 @@
         "properties": {
           "well": {
             "type": "string",
-            "pattern": "^[A-P][1-9][0-9]?$"
+            "pattern": "^([A-Z]|A[A-F])[1-9][0-9]?$"
           },
           "role": {
             "type": "string"
@@ -195,6 +194,70 @@
     "id": {
       "type": "string",
       "pattern": "^[A-Za-z0-9][A-Za-z0-9_.\\-]*$"
+    },
+    "block_template": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "standard_columns": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "standard_rows": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "sample_cells": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "minItems": 2,
+            "maxItems": 2
+          }
+        },
+        "fill_rows": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "fill_from_column": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "controls": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "minItems": 2,
+              "maxItems": 2
+            }
+          }
+        },
+        "names": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        }
+      }
     }
   }
 }

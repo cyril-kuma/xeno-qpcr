@@ -6,7 +6,6 @@
   "required": [
     "schema",
     "experiment_id",
-    "claim",
     "instrument_profile",
     "assays",
     "layouts",
@@ -26,16 +25,14 @@
     },
     "claim": {
       "type": "object",
-      "required": [
-        "analyte_class",
-        "specimen_stage",
-        "statement"
-      ],
       "properties": {
+        "purpose": {
+          "type": "string"
+        },
         "analyte_class": {
           "type": "string"
         },
-        "specimen_stage": {
+        "sample_description": {
           "type": "string"
         },
         "statement": {

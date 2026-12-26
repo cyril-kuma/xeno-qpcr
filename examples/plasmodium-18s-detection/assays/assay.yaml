@@ -1,0 +1,52 @@
+assay_id: assay
+targets:
+- target_id: Pf
+  reporter: FAM
+  chemistry: hydrolysis_probe
+  target_role: analyte
+  shared_oligo_group: G1
+  standards:
+    levels:
+    - 39200000.0
+    - 3920000.0
+    - 392000.0
+    - 39200.0
+    - 3920.0
+    - 392.0
+    replicates: 2
+    dilution_factor: 10
+- target_id: Pm
+  reporter: VIC
+  chemistry: hydrolysis_probe
+  target_role: analyte
+  shared_oligo_group: G1
+  standards:
+    levels:
+    - 39200000.0
+    - 3920000.0
+    - 392000.0
+    - 39200.0
+    - 3920.0
+    - 392.0
+    replicates: 2
+    dilution_factor: 10
+- target_id: Po
+  reporter: NED
+  chemistry: hydrolysis_probe
+  target_role: analyte
+  shared_oligo_group: G1
+  standards:
+    levels:
+    - 39200000.0
+    - 3920000.0
+    - 392000.0
+    - 39200.0
+    - 3920.0
+    - 392.0
+    replicates: 2
+    dilution_factor: 10
+- target_id: IPC
+  reporter: Cy5
+  chemistry: hydrolysis_probe
+  target_role: internal_control
+  multiplexed_with: Pf

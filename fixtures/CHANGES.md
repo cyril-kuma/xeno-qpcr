@@ -47,3 +47,11 @@ No committed `expected/` file changes.
 
 The control contamination cap override is now spelled `control_amplification_cq_max` (design 5.3) in the oracle and
 variant builder. No committed `expected/` file changes.
+
+### Decoupling - the neutral plan names its acceptance policy
+
+No committed `expected/` file changes; no oracle rule changes.
+
+The engine no longer supplies acceptance values, so each variant's `neutral_plan.json` now names
+`"profile": "starter"`, and states the study family's matrix-control verdict code `FAIL_host_cross_reactivity` (the
+engine's own code is `FAIL_matrix_negative_amplified`).

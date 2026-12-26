@@ -15,6 +15,4 @@ generator:
     block_width: 12
     sample_slots: 24
     replicates: 1
-    standards: [39200000.0, 3920000.0, 392000.0, 39200.0, 3920.0, 392.0]
-    standard_replicates: 2
     controls: {ntc: 2, extraction_blank: 2, positive: 2, negative_matrix: 2}

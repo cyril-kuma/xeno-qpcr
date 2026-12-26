@@ -41,13 +41,13 @@ def _raw(flag, cq, **extra) -> pd.DataFrame:
     ("Amp", None, "undetermined", 45),
 ])
 def test_well_state_table(flag, cq, state, censored):
-    row = assign_states(_raw(flag, cq), None, 45).frame.iloc[0]
+    row = assign_states(_raw(flag, cq), quantstudio_xlsx.vocabulary(), 45).frame.iloc[0]
     assert row.state == state and row.censored_at_cycle == censored
     assert (row.cq == cq) if state == "amplified" else pd.isna(row.cq)
 
 
 def test_omitted_well_is_excluded_with_a_reason():
-    row = assign_states(_raw("Amp", 25.0, omitted=True), None, 45).frame.iloc[0]
+    row = assign_states(_raw("Amp", 25.0, omitted=True), quantstudio_xlsx.vocabulary(), 45).frame.iloc[0]
     assert (row.state, row.state_reason) == ("excluded", "vendor_omit")
 
 
@@ -58,7 +58,7 @@ def test_format_without_flags_uses_cq_presence():
 
 def test_unknown_vendor_status_is_not_guessed():
     with pytest.raises(UnreadableInput):
-        assign_states(_raw("Maybe", 30.0), None, 45)
+        assign_states(_raw("Maybe", 30.0), quantstudio_xlsx.vocabulary(), 45)
 
 
 def test_normaliser_keeps_distinct_ids_apart():
@@ -82,7 +82,7 @@ def _plate(samples: dict[str, str], tasks: dict[str, str] | None = None):
          for w, s in {"A1": "S1", "B1": "S2"}.items()]))
     obs = assign_states(pd.concat([_raw("No Amp", None, sample_name=name,
                                         task=(tasks or {}).get(well, "unknown")).assign(well=well)
-                                   for well, name in samples.items()], ignore_index=True), None, 45)
+                                   for well, name in samples.items()], ignore_index=True), quantstudio_xlsx.vocabulary(), 45)
     return obs, design
 
 
@@ -160,7 +160,7 @@ def test_compile_report_says_where_each_value_came_from(generic, tmp_path):
     def sources(report: Path) -> dict:
         return {v["key"]: v["source"] for v in json.loads(report.read_text())["values"]}
 
-    assert sources(generic / "config" / "plan_compile_report.json")["claim"] == "default"
+    assert "claim" not in sources(generic / "config" / "plan_compile_report.json")
     plan = Path(__file__).resolve().parents[2] / "examples" / "generic-detection" / "neutral_plan.json"
     assert run(["--quiet", "plan", "compile", str(plan), "--out", str(tmp_path)]) == 0
     assert sources(tmp_path / "plan_compile_report.json")["claim"] == "plan"
@@ -332,6 +332,8 @@ MUTATIONS = {
                    thresholds={"positive_cq_max": 39})), "need a provenance"),
     "ipc": (_rules(lambda d: d["ipc"].pop("ipc_cq_max")), "need ipc_cq_max"),
     "registered_checks": (_rules(lambda d: d["qc"]["required_checks"].append("made_up")), "unknown check made_up"),
+    "consequences_agree": (_rules(lambda d: d["checks"]["ntc_clean"].update(on_fail="review")),
+                           "checks.ntc_clean.on_fail is review"),
     "assignment": (lambda r: _edit_csv(r / "assignment.csv", lambda f: f.assign(plate="Z99")), "unknown plate Z99"),
     "overrides": (lambda r: _add_override(r, "Z99"), "no plate x target pair"),
     "id_rule": (lambda r: _edit_yaml(r / "experiment.yaml", lambda d: d["design"].update(id_rule="fuzzy")),
@@ -340,6 +342,8 @@ MUTATIONS = {
     "samples_schema": (lambda r: (r / "samples.schema.yaml").write_text("required: [site]\n"), "'site' is missing"),
     "expected_controls": (lambda r: _edit_yaml(_layout(r), lambda d: d.update(expected_controls={"ntc": {"A": 9}})),
                           "expected_controls says 9"),
+    "required_checks_coverable": (_wells(lambda w: w.__setitem__(slice(None), [e for e in w if e["role"] != "ntc"])),
+                                  "required check ntc_clean has no ntc wells"),
 }
 
 
@@ -492,6 +496,11 @@ def test_plate_override_is_warned(tmp_path, capsys):
     (lambda p: p["instrument_profile"].update(export_dialet="x"), "export_dialet"),
     (lambda p: p["control_expectations"]["NTC"].update(analtye="undetermined"), "analtye"),
     (lambda p: p["plates"][0].update({"class": "Validation"}), "plate_class"),
+    (lambda p: p.update(expectation_rows={"negativ_matrix": {"analyte": {"on_fail": "review"}}}), "negativ_matrix"),
+    (lambda p: p.update(expectation_rows={"ntc": {"analtye": {"on_fail": "review"}}}), "analtye"),
+    (lambda p: p["layout"].update(block_template={"names": {"ntcc": "x"}}), "unknown role 'ntcc'"),
+    (lambda p: p["control_expectations"].update(ntc=p["control_expectations"]["NTC"]), "given twice"),
+    (lambda p: p.update(curve_min_levels=9), "9 levels are needed"),
 ])
 def test_plan_compile_rejects_what_it_would_ignore_or_miswrite(tmp_path, capsys, change, message):
     code, out = _compile_plan(tmp_path, change)
@@ -514,8 +523,8 @@ def test_compile_report_records_the_values_written(tmp_path):
     assert code == 0
     values = {v["key"]: v for v in json.loads((out / "plan_compile_report.json").read_text())["values"]}
     rules = yaml.safe_load((out / "rules.yaml").read_text())
-    assert (values["curve_min_levels"]["value"], values["curve_min_levels"]["source"]) == (3, "plan")
-    assert "ipc_matrix_control" not in values["required_checks"]["value"] + list(values["checks"]["value"])
+    assert (values["curve_min_levels"]["value"], values["curve_min_levels"]["source"]) == (3, "derived")
+    assert "ipc_matrix_control" not in values["required_checks"]["value"] + [key.removeprefix("checks.") for key in values if key.startswith("checks.")]
     for row in rules["expectations"]:
         filled = values[f"expectation_rows.{row['role']}.{row['target_role']}"]["value"]
         assert filled.items() <= row.items()

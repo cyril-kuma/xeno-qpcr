@@ -1,0 +1,175 @@
+schema: qpkg.rules/1
+rules_version: neutral-0.2+r1
+pinned_before_data: null
+control_roles:
+- role: ntc
+  rdes_type: ntc
+  task_hint: ntc
+  pattern: ^NTC_
+- role: extraction_blank
+  rdes_type: nac
+  task_hint: ntc
+  pattern: ^ExB_
+- role: standard
+  rdes_type: std
+  task_hint: standard
+  pattern: _STD_
+- role: positive
+  rdes_type: pos
+  task_hint: positive control
+  pattern: ^Pos_
+- role: negative_matrix
+  rdes_type: ntp
+  task_hint: negative
+  pattern: ^Neg_Ctl
+- role: sample
+  rdes_type: unkn
+  task_hint: unknown
+calling:
+  positive_cq_max: 40
+  low_level_cq_min_exclusive: 38
+  replicate_policy:
+    positive_if: any
+    max_sample_replicate_range_cq: 1.5
+  rules:
+  - positive_cut
+  - low_level_tier
+  - ipc_protects_negatives
+  - replicate_policy
+ipc:
+  scope: per_sample
+  ipc_cq_max: 32
+  provenance: taken from the neutral plan
+qc:
+  required_checks:
+  - ntc_clean
+  - extraction_blank_clean
+  - positive_control
+  - matrix_negative
+  - ipc_matrix_control
+  - standards_complete
+  - curve_fit
+  - replicate_dispersion
+  curve_fit:
+    r2_min: 0.99
+    slope_range:
+    - -3.58
+    - -3.1
+    efficiency_pct_range:
+    - 90
+    - 110
+    min_levels: 5
+  standards_complete:
+    min_replicates_amplified: 1
+    routine_levels_required: all
+  replicate_dispersion:
+    max_std_replicate_range_cq: 1.0
+  control_amplification_cq_max: 40
+gate:
+  not_evaluable_as: fail
+  rerun_list: true
+checks:
+  ntc_clean:
+    on_fail: withhold
+    withholds:
+    - this_target
+  extraction_blank_clean:
+    on_fail: withhold
+    withholds:
+    - this_target
+  positive_control:
+    on_fail: withhold
+    withholds:
+    - this_target
+  matrix_negative:
+    on_fail: withhold
+    withholds:
+    - this_target
+  ipc_matrix_control:
+    on_fail: review
+    withholds: []
+  standards_complete:
+    on_fail: withhold
+    withholds:
+    - this_target
+  curve_fit:
+    on_fail: withhold
+    withholds:
+    - this_target
+  replicate_dispersion:
+    on_fail: review
+    withholds: []
+  specificity:
+    on_fail: withhold
+    withholds:
+    - dependents
+expectations:
+- role: ntc
+  target_role: analyte
+  outcome: undetermined
+  on_fail: withhold
+  verdict_code: FAIL_ntc_contamination
+  corrective_action: Decontaminate, renew reagents and re-run the plate for this target.
+- role: ntc
+  target_role: internal_control
+  outcome: undetermined
+  on_fail: review
+  verdict_code: FAIL_ntc_contamination
+- role: extraction_blank
+  target_role: analyte
+  outcome: undetermined
+  on_fail: withhold
+  verdict_code: FAIL_extraction_contamination
+  corrective_action: Repeat the extraction batch and re-run.
+- role: extraction_blank
+  target_role: internal_control
+  outcome: undetermined
+  on_fail: review
+  verdict_code: FAIL_extraction_contamination
+- role: standard
+  target_role: analyte
+  outcome: amplify
+  on_fail: withhold
+  verdict_code: FAIL_standards_incomplete
+- role: standard
+  target_role: internal_control
+  outcome: undetermined
+  on_fail: review
+  verdict_code: FAIL_unexpected_amplification
+- role: positive
+  target_role: analyte
+  outcome: within_window
+  on_fail: withhold
+  verdict_code: FAIL_positive_no_amplification
+  corrective_action: Check the positive-control material and re-run.
+  window:
+    center: plate_median
+    half_width_cq: 2.0
+- role: positive
+  target_role: internal_control
+  outcome: undetermined
+  on_fail: review
+  verdict_code: FAIL_unexpected_amplification
+- role: negative_matrix
+  target_role: analyte
+  outcome: undetermined
+  on_fail: withhold
+  verdict_code: FAIL_host_cross_reactivity
+  corrective_action: Investigate matrix cross-reactivity before re-running.
+- role: negative_matrix
+  target_role: internal_control
+  outcome: amplify_le_max
+  on_fail: review
+  verdict_code: FAIL_ipc_matrix_control
+  corrective_action: Replace the matrix-control material.
+  max_cq: 32
+- role: sample
+  target_role: analyte
+  outcome: any
+  on_fail: review
+  verdict_code: INFO_sample
+- role: sample
+  target_role: internal_control
+  outcome: any
+  on_fail: review
+  verdict_code: INFO_sample_ipc

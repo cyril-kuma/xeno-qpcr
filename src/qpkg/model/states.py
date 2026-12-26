@@ -4,7 +4,7 @@ WELL_STATES = ("amplified", "no_signal", "inconclusive", "undetermined", "exclud
 CALL_STATES = ("positive", "negative", "invalid", "withheld")
 GATE_STATES = ("open", "closed", "open_override")
 VERDICT_STATUSES = ("pass", "fail", "not_evaluable")
-CONSEQUENCES = ("withhold", "review")
+CONSEQUENCES = ("withhold", "review", "none")
 
 # Registered QC check ids (design 4.3). The checks themselves live in `qc`; configuration is validated against
 # this list, so it sits in the leaf layer.
