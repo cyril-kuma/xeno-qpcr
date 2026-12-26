@@ -28,7 +28,7 @@ BUILTIN_CHECK_SCOPES = {
     "standards_complete": "plate_target",
     "curve_fit": "plate_target",
     "replicate_dispersion": "plate_target",
-    "specificity": "plate_target",
+    "specificity": "plate",
     "vendor_crosscheck": "plate_target",
     "ingest_integrity": "run",
     "plate_map_gate": "plate",

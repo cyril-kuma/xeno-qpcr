@@ -16,7 +16,7 @@ from ..model.ids import verdict_id
 from ..model.registry import check_spec, register_check
 from ..model.tables import Verdicts, columns_of
 from ..model.types import Experiment
-from . import controls, standards  # noqa: F401 - importing them registers their checks
+from . import controls, specificity, standards  # noqa: F401 - importing them registers their checks
 from .evaluation import Context, Finding, context
 
 NOT_IMPLEMENTED = "NOT_EVALUABLE_not_implemented"
