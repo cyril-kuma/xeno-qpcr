@@ -5,6 +5,8 @@ no check and holds no acceptance value. Where the table or the rules leave it un
 
 - The pairs come from the reconciled plate map, never from the verdict rows.
 - A required check without a verdict where it applies counts as failed, whatever `gate.not_evaluable_as` says.
+  Where it applies, and its consequence, follow `qc`.
+- A verdict of a `withhold` check that did not pass and closes nothing is listed as a review item.
 - A verdict made under other rules, or naming an unknown plate or target, or a group value that no listed sample
   has for that attribute, is refused. A check the rules do not list is accepted: if it withholds and nothing names
   what, it closes its own pair.
@@ -13,7 +15,8 @@ no check and holds no acceptance value. Where the table or the rules leave it un
 scopes the verdict itself declares; a blocking verdict that names nothing closes its own pair. A verdict without a
 target covers every target of its plate, one without a plate every plate. `{group_by: A}` withholds the samples whose
 value of A is the verdict's `scope.group` value (or is unknown), on every plate; the other samples of a pair stay
-callable.
+callable. A verdict that declares its own `group_by` is grouped by that alone. Without a `scope.group` the target is
+withheld on every plate, except by a `not_evaluable` verdict that records `this_target`, which closes its own pair.
 """
 
 from __future__ import annotations
@@ -32,6 +35,8 @@ from ..model.registry import control_check_role
 from ..model.states import WITHHOLD_SCOPES
 from ..model.tables import GateDecisions, Verdicts, columns_of
 from ..model.types import Experiment, Target
+from .controls import CONTROL_CHECKS, applies
+from .ipc import multiplexed
 from .plate_map_gate import ValidatedObservations
 
 _TOKEN = object()
@@ -118,22 +123,24 @@ class _Run:
         return [s for s, k in zip(samples, keys, strict=True)
                 if self.attributes.get(k, {}).get(attribute, "") in ("", value)]
 
-    def population(self, check: str, plate: str) -> list[str]:
-        """The targets of `plate` for which a required `check` owes a verdict."""
+    def is_internal(self, target_id: str) -> bool:
+        return target_id in self.internal
+
+    def population(self, check: str, plate: str) -> dict[str, Mapping[str, Any]]:
+        """The targets of `plate` for which a required `check` owes a verdict, each with the row `qc` judges it by."""
         here = [t for t in self.targets if t in self.on_plate[plate]]
-        role = control_check_role(check)
-        if role is not None:
-            return [t for t in here if row_for(self.rules.get("expectations", []), role, self.targets[t])]
-        internal = CHECK_NEEDS.get(check, ("", False))[1]
-        return [t for t in here if (t in self.internal) == internal]
+        if check in CONTROL_CHECKS or control_check_role(check) or check == "standards_complete":
+            return {t: row for t in here if (row := applies(self, check, t)) is not None}
+        return {t: {} for t in here if t not in self.internal}
 
     def dependents(self, target_id: str) -> list[str]:
         """The targets whose results lean on `target_id`."""
         target = self.targets[target_id]
         others = [t for t in self.targets if t not in self.internal and t != target_id]
         if target.target_role == "internal_control":
-            if self.rules.get("ipc", {}).get("scope") == "per_well" and target.multiplexed_with:
-                return [target.multiplexed_with]
+            linked = multiplexed(self.targets, target_id)
+            if self.rules.get("ipc", {}).get("scope") == "per_well" and linked:
+                return [t for t in others if t in linked]
             return others                                   # one sample's internal control speaks for all its targets
         if target.target_role in ("reference", "calibrator"):
             return others
@@ -189,12 +196,13 @@ def _missing(run: _Run, records: list[dict[str, Any]], rules_hash: str) -> list[
     for check in run.rules["qc"]["required_checks"]:
         have = held.get(check, set())
         for plate in run.plates:
-            for target in run.population(check, plate):
+            for target, row in run.population(check, plate).items():
                 if not have & {(plate, target), (plate, "*"), ("*", target), ("*", "*")}:
                     out.append({"verdict_id": f"missing:{check}:{plate}:{target}", "check_id": check,
                                 "scope": {"level": "plate_target", "plate_id": plate, "target_id": target},
                                 "status": "not_evaluable", "reason_code": MISSING_REASON, "missing": True,
-                                "on_fail": run.rules["checks"].get(check, {}).get("on_fail", "withhold"),
+                                "on_fail": (row.get("on_fail")
+                                            or run.rules["checks"].get(check, {}).get("on_fail", "withhold")),
                                 "rules_hash": rules_hash})
     return out
 
@@ -221,7 +229,10 @@ def _withheld(run: _Run, verdict: Mapping[str, Any]) -> set[Unit]:
     entries: list[Any] = list(run.rules.get("checks", {}).get(check, {}).get("withholds", []))
     for row in run.rows(check, verdict, named):
         entries += row.get("withholds", [])
-    entries += _declared(verdict)
+    declared = _declared(verdict)
+    if any(isinstance(e, Mapping) for e in declared):
+        entries = [e for e in entries if not isinstance(e, Mapping)]
+    entries += declared
     if not entries:
         entries = ["this_target"]
 
@@ -247,6 +258,9 @@ def _withheld(run: _Run, verdict: Mapping[str, Any]) -> set[Unit]:
             attribute, group = entry["group_by"], scope.get("group") or {}
             targets = [target] if target else list(run.targets)
             targets = [d for t in targets for d in (run.dependents(t) if t in run.internal else [t])]
+            if (not group and verdict["status"] == "not_evaluable"
+                    and {"scope": "this_target"} in verdict.get("withholds", [])):
+                continue
             if group.get("attribute") != attribute:      # nobody knows which samples are clean: none is called
                 out |= pairs(run.plates, targets)
                 continue
@@ -288,10 +302,15 @@ def apply_gate(validated: ValidatedObservations, verdicts: Verdicts, rules: Mapp
         return r["status"] == "fail" or (r["status"] == "not_evaluable" and (not_evaluable_blocks or "missing" in r))
 
     blockers: dict[Unit, set[str]] = {}
+    closes_nothing: set[str] = set()
     for r in records:
-        if r["on_fail"] == "withhold" and failed(r):
-            for unit in _withheld(run, r):
-                blockers.setdefault(unit, set()).add(r["verdict_id"])
+        if r["on_fail"] == "withhold" and r["status"] != "pass":
+            units = _withheld(run, r)
+            if not units:
+                closes_nothing.add(r["verdict_id"])
+            elif failed(r):
+                for unit in units:
+                    blockers.setdefault(unit, set()).add(r["verdict_id"])
 
     waived: dict[Pair, dict[str, list[str]]] = {}            # pair -> verdict id -> override ids
     problems = []
@@ -338,7 +357,8 @@ def apply_gate(validated: ValidatedObservations, verdicts: Verdicts, rules: Mapp
                 "closed" if (closed if s is None else bool(left)) else "open_override" if ids & set(mine) else "open",
                 tuple(ordered(left)), tuple(sorted({o for v in ids for o in mine.get(v, [])})))
         review = {r["verdict_id"] for r in records
-                  if r["on_fail"] == "review" and (r["status"] == "fail" or "missing" in r)
+                  if (r["verdict_id"] in closes_nothing
+                      or r["on_fail"] == "review" and (r["status"] == "fail" or "missing" in r))
                   and r["scope"].get("plate_id", plate) == plate
                   and (not r["scope"].get("target_id") or run.concerns(r["scope"]["target_id"], target))}
         partial_samples = [] if closed else withheld

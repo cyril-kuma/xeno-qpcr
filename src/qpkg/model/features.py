@@ -112,7 +112,7 @@ FEATURES: dict[str, Feature] = {f.feature_id: f for f in (
             _TABLE_KEYS,
             _replicate_table),
     Feature("withholds_group_by", "withholds: {group_by: <sample attribute>}", "PR-C1 and PR-D (controls, gate)",
-            False, ("rules:checks.*.withholds[].group_by", "rules:expectations[].withholds[].group_by"), _group_by),
+            True, ("rules:checks.*.withholds[].group_by", "rules:expectations[].withholds[].group_by"), _group_by),
     Feature("outcome_shift_le", "expectation outcome shift_le {reference_role, max_shift_cq}", "PR-C1 (controls)",
             True,
             ("rules:expectations[].outcome=shift_le", "rules:expectations[].shift",

@@ -253,6 +253,7 @@ def test_truth_table_status_by_consequence(status, on_fail, not_evaluable_as, ga
 def test_truth_table_cascades(withholds, row, expected):
     _, d, rerun, _ = run_small([row], checks={"ntc_clean": {"on_fail": "withhold", "withholds": withholds}})
     assert closed(d) == expected
+    rerun = section(rerun)
     assert set(zip(rerun.plate_id, rerun.target_id, strict=True)) == expected
 
 
@@ -262,10 +263,49 @@ def test_a_per_well_internal_control_leans_only_on_its_partner():
     assert closed(d) == {("P1", "A")}
 
 
-def test_specificity_dependents_close_nothing_while_no_calling_rule_relies_on_it():
-    _, d, _, _ = run_small([verdict(check="specificity", target=None)],
-                           checks={"specificity": {"on_fail": "withhold", "withholds": ["dependents"]}})
+@pytest.mark.parametrize("not_evaluable_as", ["fail", "pass"])
+@pytest.mark.parametrize("status", ["fail", "not_evaluable"])
+def test_specificity_dependents_close_nothing_and_are_still_reported(status, not_evaluable_as):
+    _, d, rerun, _ = run_small([verdict(check="specificity", target=None, status=status)],
+                               checks={"specificity": {"on_fail": "withhold", "withholds": ["dependents"]}},
+                               not_evaluable_as=not_evaluable_as)
     assert closed(d) == set()
+    assert {(r.plate_id, r.target_id) for r in d.itertuples() if list(r.review_checks) == ["v1"]} == {
+        ("P1", "A"), ("P1", "B")}
+    assert list(rerun.section) == ["review", "review"]
+
+
+def test_a_missing_verdict_that_closes_nothing_is_reported():
+    checks = {"specificity": {"on_fail": "withhold", "withholds": ["dependents"]}}
+    _, d, _, _ = run_small([verdict(status="pass")], checks=checks, required=["specificity"])
+    assert closed(d) == set()
+    assert {(r.plate_id, r.target_id): list(r.review_checks) for r in d.itertuples()} == {
+        (p, t): [f"missing:specificity:{p}:{t}"] for p, t in EVERY}
+
+
+@pytest.mark.parametrize("linked", ["A", "B"])
+def test_a_per_well_internal_control_link_counts_from_either_side(linked):
+    validated, rules, exp = small(scope="per_well",
+                                  checks={"ntc_clean": {"on_fail": "withhold", "withholds": ["dependents"]}})
+    declared = {linked: "I"}
+    exp = exp.model_copy(update={"targets": [t.model_copy(update={"multiplexed_with": declared.get(t.target_id)})
+                                             for t in exp.targets]})
+    _, decisions, _ = apply_gate(validated, Verdicts.validate(pd.DataFrame([verdict(target="I")])), rules, exp=exp,
+                                 rules_hash=HASH)
+    assert closed(decisions.frame) == {("P1", linked)}
+
+
+@pytest.mark.parametrize(("on_fail", "gate", "reviewed"), [("withhold", "closed", []),
+                                                           ("review", "open", ["missing:ntc_clean:P1:I"])])
+def test_a_missing_internal_control_verdict_follows_its_expectation_row(on_fail, gate, reviewed):
+    rows = [{"role": "ntc", "target_role": "internal_control", "outcome": "undetermined", "verdict_code": "F",
+             "on_fail": on_fail}]
+    present = [verdict(plate=p, target=t, status="pass", vid=f"{p}{t}") for p, t in sorted(EVERY)]
+    _, d, _, _ = run_small(present, expectations=rows, required=["ntc_clean"],
+                           checks={"ntc_clean": {"on_fail": "withhold", "withholds": []}})
+    here = d[d.plate_id == "P1"]
+    assert list(here.gate) == [gate, gate]
+    assert [list(r) for r in here.review_checks] == [reviewed, reviewed]
 
 
 def test_a_check_the_rules_do_not_list_closes_its_own_pair():
@@ -307,6 +347,15 @@ def test_group_withholds_the_batch_on_every_plate_and_leaves_the_others_callable
 def test_an_unknown_group_withholds_the_target_everywhere(group):
     _, d, _, _ = run_small([blank(group=group)], checks=GROUP)
     assert closed(d) == {("P1", "A"), ("P2", "A")}
+
+
+def test_each_group_verdict_is_grouped_by_its_own_attribute_only():
+    checks = {"extraction_blank_clean": {"on_fail": "withhold",
+                                         "withholds": [{"group_by": "batch"}, {"group_by": "operator"}]}}
+    rows = [blank(group=("batch", "E2"), withholds=[{"group_by": "batch"}])]
+    gated, d, _, _ = run_small(rows, checks=checks)
+    assert closed(d) == set()
+    assert withheld_samples(gated) == {("P1", "S2", "A"), ("P2", "S4", "A")}
 
 
 def test_group_and_named_scopes_combine():
@@ -594,9 +643,17 @@ def test_observations_the_experiment_does_not_cover_are_refused_not_passed_as_op
 
 def test_a_missing_internal_control_review_is_listed_on_the_pairs_that_lean_on_it():
     checks = {"ipc_matrix_control": {"on_fail": "review", "withholds": []}}
-    _, d, _, _ = run_small([verdict(check="other", status="pass")], checks=checks, required=["ipc_matrix_control"])
+    rows = [{"role": "negative_matrix", "target_role": "internal_control", "outcome": "amplify", "verdict_code": "F"}]
+    _, d, _, _ = run_small([verdict(check="other", status="pass")], checks=checks, expectations=rows,
+                           required=["ipc_matrix_control"])
     assert {(r.plate_id, r.target_id): list(r.review_checks) for r in d.itertuples()} == {
         (p, t): [f"missing:ipc_matrix_control:{p}:I"] for p, t in EVERY}
+
+
+def test_no_verdict_is_owed_for_an_internal_control_without_an_expectation_row():
+    checks = {"ipc_matrix_control": {"on_fail": "withhold", "withholds": []}}
+    _, d, rerun, _ = run_small([verdict(check="other", status="pass")], checks=checks, required=["ipc_matrix_control"])
+    assert closed(d) == set() and rerun.empty
 
 
 @pytest.mark.parametrize("text", ["[{override_id: O9}]\n", "  - override_id: O9\n"])
@@ -659,3 +716,55 @@ def test_a_group_verdict_from_qc_withholds_that_batch_only(loaded, spelled):
     assert group_ids
     by_group = frame.withheld_by.map(lambda ids: bool(group_ids & set(ids)))
     assert set(frame.sample_id[by_group]) == set(samples[::2])
+
+
+def test_qc_group_verdict_without_a_group_closes_its_own_pair_only(loaded):
+    _, exp, validated = loaded("syn-core")
+    rules = copy.deepcopy(exp.rules)
+    rules["checks"]["extraction_blank_clean"]["withholds"] = [{"group_by": "batch"}]
+    wells = pd.DataFrame(validated.validation)
+    blanks = set(wells[wells.expected_role == "extraction_blank"].expected_sample_id)
+    ids = sorted(set(wells.expected_sample_id))
+    listed = pd.DataFrame({"sample_id": ids, "batch": ["" if s in blanks else "E1" for s in ids]})
+    changed = exp.model_copy(update={"rules": rules, "samples": listed})
+    table = evaluate(validated, rules, changed)
+    frame = table.frame
+    ungrouped = frame[(frame.check_id == "extraction_blank_clean") & (frame.status == "not_evaluable")]
+    assert len(ungrouped) and not any("group" in s for s in ungrouped.scope)
+    _, decisions, _ = apply_gate(validated, table, rules, exp=changed, rules_hash=sha256_file(exp.rules_path))
+    internal = {t.target_id for t in exp.targets if t.target_role == "internal_control"}
+    listed_somewhere = 0
+    for row in ungrouped.itertuples():
+        hit = {(d.plate_id, d.target_id) for d in decisions.frame.itertuples() if row.verdict_id in d.failing_checks}
+        listed_somewhere += len(hit)
+        assert {p for p, _ in hit} <= {row.scope["plate_id"]}
+        if row.scope["target_id"] not in internal:
+            assert {t for _, t in hit} <= {row.scope["target_id"]}
+    assert listed_somewhere
+
+
+def test_a_group_by_configuration_passes_validation_and_goes_through_qc_and_gate(tmp_path):
+    exp = compile_config("syn-core", tmp_path)
+    doc = yaml.safe_load(exp.read_text())
+    rules_path, samples = exp.parent / doc["rules"], exp.parent / doc["samples"]
+    rules = yaml.safe_load(rules_path.read_text())
+    rules["checks"]["extraction_blank_clean"]["withholds"] = [{"group_by": "batch"}]
+    rules["qc"]["required_checks"].remove("curve_fit")
+    rules_path.write_text(yaml.safe_dump(rules, sort_keys=False))
+    listed = pd.read_csv(samples, dtype=str)
+    listed["batch"] = ["E1" if i % 2 else "E2" for i in range(len(listed))]
+    blank_row = pd.DataFrame([{"sample_id": "ExB_Pm", "sample_kind": "control", "batch": "E1"}])
+    pd.concat([listed, blank_row]).to_csv(samples, index=False)
+    run_dir, out = tmp_path / "run", tmp_path / "gate"
+    for command in (["validate", str(exp)], ["ingest", str(exp), "--out", str(run_dir)],
+                    ["qc", str(exp), "--in", str(run_dir)],
+                    ["gate", str(exp), "--in", str(run_dir), "--out", str(out)]):
+        proc = cli(*command)
+        assert proc.returncode == 0, proc.stderr
+    wells = read_table("well", run_dir / "wells.csv")
+    here = wells[(wells.plate_id == "R03") & (wells.target_id == "Pm") & (wells.role == "sample")]
+    in_batch = set(here.sample_id) & set(listed.sample_id[listed.batch == "E1"])
+    assert in_batch and set(here.sample_id) - in_batch
+    decisions = read_table("gate_decision", out / "gate_decisions.csv")
+    (row,) = decisions[(decisions.plate_id == "R03") & (decisions.target_id == "Pm")].itertuples()
+    assert (row.gate, set(row.withheld_samples)) == ("open", in_batch)
