@@ -42,8 +42,7 @@ def test_qc_equals_the_oracle_on_every_implemented_check(run_of):
     variant, results = run_of
     expected = pd.read_csv(VARIANTS / variant / "expected" / "verdicts.csv", keep_default_na=False, dtype=str)
     mine = pd.read_csv(results.root / "verdicts.csv", keep_default_na=False, dtype=str)
-    skipped = NOT_YET | (set() if "specificity" in set(mine.check_id) else {"specificity"})   # only when required
-    assert comparable(mine[~mine.check_id.isin(skipped)]) == comparable(expected[~expected.check_id.isin(skipped)])
+    assert comparable(mine[~mine.check_id.isin(NOT_YET)]) == comparable(expected[~expected.check_id.isin(NOT_YET)])
 
 
 def test_a_required_check_without_behaviour_is_not_evaluable_on_every_pair(run_of):
