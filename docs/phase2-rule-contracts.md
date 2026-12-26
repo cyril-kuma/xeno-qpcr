@@ -247,7 +247,7 @@ the second is required when an experiment with a `validation` plate configures t
 `material` (optional) is `host_negative`, `target_positive` or `other`. Only plates of class `validation` are
 declared; a plate with any row declares every analyte sample well.
 
-**Semantics.** One verdict per `validation` plate (scope `plate`, target `*`), run by `qpkg qc`. A well is *detected* when amplified at or below
+**Semantics.** `qpkg qc` runs the check whenever `rules.checks.specificity` is configured. One verdict per `validation` plate (scope `plate`, target `*`), run by `qpkg qc`. A well is *detected* when amplified at or below
 `qc.control_amplification_cq_max` (absent: the target's effective cut-off). `inconclusive` and `excluded` wells are no
 evidence. Each analyte target needs `own_positive_wells` detected wells declared `present` and `host_negative_wells`
 read wells declared `absent` of material `host_negative`. A detected well declared `absent` is an off-target relation
@@ -257,7 +257,7 @@ read wells declared `absent` of material `host_negative`. A detected well declar
 - No relation and short evidence, or no composition: `not_evaluable`, `insufficient_evidence`; never a pass.
 - Otherwise `pass`.
 
-A `host_negative` well counts as host evidence only when its sample holds no target on that plate. A non-pass verdict
+A required check with no `validation` plate is `not_evaluable` on every plate. A `host_negative` well counts as host evidence only when its sample holds no target on that plate; the engine is stricter than the oracle here, which counts every `host_negative` well. A non-pass verdict
 `withholds` the declared scopes (`this_target` when the check names none); `excluded_wells` lists the omitted wells it
 declared.
 

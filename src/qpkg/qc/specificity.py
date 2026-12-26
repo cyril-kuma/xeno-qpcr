@@ -98,7 +98,11 @@ def _consequence(ctx: Context) -> tuple[str, list[dict[str, str]]]:
 def evaluate_specificity(ctx: Context, check_id: str, plate_id: str) -> list[Finding]:
     """One finding per validation plate; none for any other plate."""
     if plate_id not in ctx.validation:
-        return []
+        if ctx.validation or CHECK_ID not in ctx.rules["qc"]["required_checks"]:
+            return []
+        on_fail, scopes = _consequence(ctx)
+        return [Finding("not_evaluable", on_fail, INSUFFICIENT, withholds=scopes,
+                        observed={"missing": ["validation_plate"]})]
     if CHECK_ID not in ctx.rules["qc"]:
         raise ConfigError("rules: check specificity needs qc.specificity.required_evidence")
     on_fail, scopes = _consequence(ctx)
