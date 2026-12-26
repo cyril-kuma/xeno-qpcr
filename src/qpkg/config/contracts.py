@@ -248,6 +248,9 @@ def positive_control_trend(exp: Experiment) -> list[str]:
     if section is not None and not required:
         out.append("rules.qc.positive_control_trend: unused, because positive_control_trend is not a required check")
     if required:
+        if "dependents" in exp.rules["checks"].get("positive_control_trend", {}).get("withholds", []):
+            out.append("rules.checks.positive_control_trend: withholds cannot name dependents, because a plate mean "
+                       "has no dependents; name this_target or plate")
         layouts = _used_layouts(exp)
         for target in exp.targets:
             if target.target_role == "internal_control" or not any(
@@ -295,3 +298,12 @@ def control_checks(exp: Experiment) -> list[str]:
             out += [f"rules: required check {check} has no {role} wells for target {target} on layout {lid}"
                     for lid, target in applies if (role, target) not in layouts[lid]]
     return out
+
+
+def vendor_crosscheck(exp: Experiment) -> list[str]:
+    """The cross-check is information: it may be reviewed or ignored, never withhold a call."""
+    entry = exp.rules["checks"].get("vendor_crosscheck", {})
+    if entry.get("on_fail") != "withhold" and not entry.get("withholds"):
+        return []
+    return ["rules.checks.vendor_crosscheck: the vendor cross-check is informational; on_fail must be review or none "
+            "and withholds empty"]

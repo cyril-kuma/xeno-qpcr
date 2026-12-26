@@ -94,6 +94,12 @@ def _control_checks(rules: Rules, _: Targets) -> list[str]:
     return [f"rules: check {c}" for c in dict.fromkeys(_check_ids(rules)) if c.startswith(CONTROL_CHECK_PREFIX)]
 
 
+def _qc_keys(section: str, keys: tuple[str, ...]) -> Detector:
+    def detect(rules: Rules, _: Targets) -> list[str]:
+        return [f"rules.qc.{section}.{k}" for k in keys if k in (rules.get("qc") or {}).get(section, {})]
+    return detect
+
+
 def _per_target(key: str) -> Detector:
     def detect(_: Rules, targets: Targets) -> list[str]:
         return [f"target {t['target_id']} thresholds.{key}" for t in targets if key in (t.get("thresholds") or {})]
@@ -117,20 +123,28 @@ FEATURES: dict[str, Feature] = {f.feature_id: f for f in (
             True,
             ("rules:expectations[].outcome=shift_le", "rules:expectations[].shift",
              "rules:expectations[].shift.reference_role", "rules:expectations[].shift.max_shift_cq"), _shift),
-    Feature("window_run_mean_sd", "window centre run_mean_sd {k_sd}", "PR-C2 (curve, dispersion, trend)", False,
+    Feature("window_run_mean_sd", "window centre run_mean_sd {k_sd}", "PR-C2 (curve, dispersion, trend)", True,
             ("rules:expectations[].window.center=run_mean_sd", "rules:expectations[].window.k_sd"), _run_mean_sd),
-    Feature("check_positive_control_trend", "check positive_control_trend", "PR-C2 (curve, dispersion, trend)", False,
+    Feature("check_positive_control_trend", "check positive_control_trend", "PR-C2 (curve, dispersion, trend)", True,
             ("rules:qc.positive_control_trend", "rules:qc.positive_control_trend.k_sd"), _trend),
     Feature("check_control_role", "check control:<role> for a custom control role", "PR-C1 (controls)", True,
             (), _control_checks),
-    Feature("per_target_curve_fit", "per-target curve_fit limits", "PR-C2 (curve, dispersion, trend)", False,
+    Feature("per_target_curve_fit", "per-target curve_fit limits", "PR-C2 (curve, dispersion, trend)", True,
             tuple(f"assay:targets[].thresholds.curve_fit{p}" for p in (
                  "", ".r2_min", ".slope_range", ".efficiency_pct_range", ".min_levels")),
             _per_target("curve_fit")),
     Feature("per_target_replicate_dispersion", "per-target replicate_dispersion limit",
-            "PR-C2 (curve, dispersion, trend)", False, ("assay:targets[].thresholds.replicate_dispersion",
+            "PR-C2 (curve, dispersion, trend)", True, ("assay:targets[].thresholds.replicate_dispersion",
              "assay:targets[].thresholds.replicate_dispersion.max_std_replicate_range_cq"),
             _per_target("replicate_dispersion")),
+    Feature("curve_fit_interval", "curve_fit confidence_level and judge_by", "PR-C2 (curve, dispersion, trend)", True,
+            ("rules:qc.curve_fit.confidence_level", "rules:qc.curve_fit.judge_by",
+             "rules:qc.curve_fit.judge_by=point_estimate", "rules:qc.curve_fit.judge_by=confidence_interval"),
+            _qc_keys("curve_fit", ("confidence_level", "judge_by"))),
+    Feature("vendor_crosscheck_tolerance", "vendor cross-check tolerances", "PR-C2 (curve, dispersion, trend)", True,
+            ("rules:qc.vendor_crosscheck", *(f"rules:qc.vendor_crosscheck.{k}"
+                                             for k in ("slope", "intercept", "r2", "efficiency_pct"))),
+            _qc_keys("vendor_crosscheck", ("slope", "intercept", "r2", "efficiency_pct"))),
     Feature("standards_quantity_unit", "standards quantity_unit", "PR-F (absolute quantification)", False,
             ("assay:targets[].standards.quantity_unit",), _standards("quantity_unit")),
     Feature("standards_unit_conversion", "standards unit_conversion", "PR-F (absolute quantification)", False,

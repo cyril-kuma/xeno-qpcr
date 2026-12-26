@@ -39,6 +39,7 @@ _INT = {"type": "integer"}
 _STRS = {"type": "array", "items": _STR}
 _POSITIVE_NUM = {"type": "number", "exclusiveMinimum": 0}
 _NONNEG_NUM = {"type": "number", "minimum": 0}
+_LEVEL = {"type": "number", "exclusiveMinimum": 0, "exclusiveMaximum": 1}       # a confidence level
 # Plate x target pairs a failing verdict closes: a named scope, or every pair sharing one value of a sample attribute.
 _WITHHOLD = {"oneOf": [
     {"enum": list(WITHHOLD_SCOPES)},
@@ -442,6 +443,20 @@ def _curve_fit_limits() -> dict[str, Any]:
                            "min_levels": {"type": "integer", "minimum": 1}}}
 
 
+def _curve_fit_rules() -> dict[str, Any]:
+    """`qc.curve_fit`: the limits, the level of the recorded intervals and what a curve is judged on."""
+    body = _curve_fit_limits()
+    body["properties"]["confidence_level"] = _LEVEL
+    body["properties"]["judge_by"] = {"enum": ["point_estimate", "confidence_interval"]}
+    return body
+
+
+def _vendor_tolerances() -> dict[str, Any]:
+    """The largest difference from each exported curve statistic that counts as agreement."""
+    return {"type": "object", "additionalProperties": False,
+            "properties": {k: _NONNEG_NUM for k in ("slope", "intercept", "r2", "efficiency_pct")}}
+
+
 def _dispersion_limits() -> dict[str, Any]:
     return {"type": "object", "additionalProperties": False, "properties": {"max_std_replicate_range_cq": _NONNEG_NUM}}
 
@@ -513,7 +528,8 @@ def _rules() -> dict[str, Any]:
                 "additionalProperties": False,
                 "properties": {
                     "required_checks": _STRS,
-                    "curve_fit": _curve_fit_limits(),
+                    "curve_fit": _curve_fit_rules(),
+                    "vendor_crosscheck": _vendor_tolerances(),
                     "standards_complete": {
                         "type": "object",
                         "additionalProperties": False,
@@ -674,6 +690,9 @@ def _plan() -> dict[str, Any]:
             "profile": _ID,
             "positive_window": _expectation()["properties"]["window"],
             "curve_min_levels": {"type": "integer", "minimum": 1},
+            "curve_confidence_level": _LEVEL,
+            "curve_judge_by": _curve_fit_rules()["properties"]["judge_by"],
+            "vendor_crosscheck_tolerance": _vendor_tolerances(),
             "standards_complete": qc["standards_complete"],
             "required_checks": _STRS,
             "checks": {"type": "object", "additionalProperties": consequence},
@@ -766,7 +785,19 @@ def _plan_compile_report() -> dict[str, Any]:
     })
 
 
+def _curve_fit_table() -> dict[str, Any]:
+    number = ("slope", "intercept", "r2", "efficiency_pct", "slope_se", "intercept_se", "confidence_level",
+              "slope_ci_low", "slope_ci_high", "intercept_ci_low", "intercept_ci_high", "efficiency_ci_low",
+              "efficiency_ci_high", "residual_sd", "max_abs_residual", "leave_one_out_r2_min")
+    counts = ("n_points", "n_levels", "n_wells")
+    return _schema("curve_fit", ["plate_id", "target_id", *counts, "slope", "intercept"], {
+        "plate_id": _STR, "target_id": _STR, **{k: _INT for k in counts},
+        **{k: _NUM if k in ("slope", "intercept") else _NULLABLE_NUM for k in number},
+    })
+
+
 _BUILDERS = {
+    "curve_fit": _curve_fit_table,
     "experiment": _experiment,
     "plate": _plate,
     "instrument": _instrument,

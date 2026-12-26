@@ -45,7 +45,7 @@
       {"op": "yaml", "file": "rules.yaml", "path": "checks.positive_control_trend", "value": {"on_fail": "withhold", "withholds": ["this_target"]}}],
      "expect": [
       {"stage": "ingest", "owner": "PR-B", "pending": false, "expect": {"exit": 0, "stderr": ["QC not performed (Phase 2 not run)"]}},
-      {"stage": "verdicts", "owner": "PR-C1 + PR-C2", "pending": true, "expect": {"trend": {"check_id": "positive_control_trend", "targets": ["T1", "T2", "T3"], "flagged": ["D02"]}}},
+      {"stage": "verdicts", "owner": "PR-C1 + PR-C2", "pending": false, "expect": {"trend": {"check_id": "positive_control_trend", "targets": ["T1", "T2", "T3"], "flagged": ["D02"]}}},
       {"stage": "gate", "owner": "PR-C1 + PR-C2 + PR-D", "pending": true, "expect": {"closed": [{"plate_id": "D02", "target_id": "T1", "failing_checks": ["positive_control_trend"]}, {"plate_id": "D02", "target_id": "T2", "failing_checks": ["positive_control_trend"]}, {"plate_id": "D02", "target_id": "T3", "failing_checks": ["positive_control_trend"]}]}}]
     },
     {"id": "Q04", "title": "the extraction blank of plate D02 amplifies in every analyte target; its batch also fills D03",

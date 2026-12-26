@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import math
 import re
+from fractions import Fraction
 from pathlib import Path
 from typing import Any
 
@@ -97,7 +98,22 @@ def _well_key(w: str) -> tuple[int, int]:
     return (ord(w[0]), int(w[1:]))
 
 
-def _window_control(df, plate, target, control, rules, verdicts):
+def _exact(value) -> Fraction:
+    return Fraction(str(value))
+
+
+def _outside_run(value: float, pool: list[float], k: float) -> bool | None:
+    """run_mean_sd: the well against the other pooled wells; None when fewer than two others remain."""
+    others = [_exact(v) for v in pool]
+    others.remove(_exact(value))
+    if len(others) < 2:
+        return None
+    m = sum(others) / len(others)
+    var = sum((v - m) ** 2 for v in others) / (len(others) - 1)
+    return (_exact(value) - m) ** 2 > _exact(k) ** 2 * var
+
+
+def _window_control(df, plate, target, control, rules, verdicts, frames):
     check, on_fail = control["check"], control["on_fail"]
     wells = df[(df.role == control["role"]) & (df.target == target) & (df.state != "excluded")]
     if wells.empty:
@@ -107,6 +123,14 @@ def _window_control(df, plate, target, control, rules, verdicts):
     centre = float(amp.cq.median()) if len(amp) else math.nan
     silent = wells[wells.state != "amplified"]
     drifted = amp[(amp.cq - centre).abs() > rules["positive_window_cq"]]
+    if "positive_window_k_sd" in rules:
+        pool = [v for f in frames.values()
+                for v in f[(f.role == control["role"]) & (f.target == target) & (f.state == "amplified")].cq]
+        outside = [_outside_run(v, pool, rules["positive_window_k_sd"]) for v in amp.cq]
+        if None in outside:
+            verdicts.append(_verdict(plate, target, check, "not_evaluable", on_fail, "NOT_EVALUABLE_pool"))
+            return
+        drifted = amp[np.array(outside, dtype=bool)]
     codes = [f"FAIL_{control['role']}_{kind}" for kind, found in (("no_amplification", silent), ("drift", drifted))
              if len(found)]
     verdicts.append(_verdict(plate, target, check, "fail" if codes else "pass", on_fail,
@@ -120,6 +144,8 @@ def _curve(df, plate, target, role, rules, verdicts, curves):
     if (std.state == "excluded").all():
         for check, fail in (("standards_complete", "withhold"), ("curve_fit", "withhold"), ("vendor_crosscheck", "review")):
             verdicts.append(_verdict(plate, target, check, "not_evaluable", fail, "NOT_EVALUABLE_no_wells"))
+        verdicts.append(_verdict(plate, target, "replicate_dispersion", "not_evaluable", "review",
+                                 "NOT_EVALUABLE_no_wells"))
         return
     levels_present = amp.log_q.nunique()
     enough = levels_present >= rules["min_std_levels"]
@@ -134,6 +160,8 @@ def _curve(df, plate, target, role, rules, verdicts, curves):
     if len(amp) < 3 or amp.log_q.nunique() < 2:
         verdicts.append(_verdict(plate, target, "curve_fit", "not_evaluable", "withhold", "NOT_EVALUABLE_curve"))
         verdicts.append(_verdict(plate, target, "vendor_crosscheck", "not_evaluable", "review", "NOT_EVALUABLE_curve"))
+        verdicts.append(_verdict(plate, target, "replicate_dispersion", "not_evaluable", "review",
+                                 "NOT_EVALUABLE_replicates"))
         return
     slope, icpt, r2 = _ols(amp.log_q.to_numpy(float), amp.cq.to_numpy(float))
     eff = (10 ** (-1 / slope) - 1) * 100
@@ -143,9 +171,17 @@ def _curve(df, plate, target, role, rules, verdicts, curves):
     codes = []
     if r2 < rules["r2_min"]:
         codes.append("FAIL_curve_r2")
-    if not (rules["slope_range"][0] <= slope <= rules["slope_range"][1]):
+    slopes, effs = (slope, slope), (eff, eff)
+    if rules.get("curve_judge_by") == "confidence_interval":
+        from scipy import stats  # test dependency; only a descriptor that judges on the interval needs it
+
+        fit = stats.linregress(amp.log_q.to_numpy(float), amp.cq.to_numpy(float))
+        half = stats.t.ppf((1 + rules["curve_confidence_level"]) / 2, len(amp) - 2) * fit.stderr
+        slopes = (slope - half, slope + half)
+        effs = tuple((10 ** (-1 / s) - 1) * 100 for s in slopes) if slopes[1] < 0 else (math.nan, math.nan)
+    if not (slopes[1] >= rules["slope_range"][0] and slopes[0] <= rules["slope_range"][1]):
         codes.append("FAIL_curve_slope")
-    if not (rules["efficiency_range_pct"][0] <= eff <= rules["efficiency_range_pct"][1]):
+    if not (effs[1] >= rules["efficiency_range_pct"][0] and effs[0] <= rules["efficiency_range_pct"][1]):
         codes.append("FAIL_curve_efficiency")
     status = ("fail" if codes else "pass") if enough else "not_evaluable"
     verdicts.append(_verdict(plate, target, "curve_fit", status, "withhold",
@@ -155,8 +191,13 @@ def _curve(df, plate, target, role, rules, verdicts, curves):
     resid = (amp.cq - (slope * amp.log_q + icpt)).abs()
     amp = amp.assign(resid=resid)
     bad_wells = []
-    for _, grp in amp.groupby("log_q"):
-        if len(grp) >= 2 and grp.cq.max() - grp.cq.min() > rules["std_range_max"]:
+    replicated = [grp for _, grp in amp.groupby("log_q") if len(grp) >= 2]
+    if not replicated:
+        verdicts.append(_verdict(plate, target, "replicate_dispersion", "not_evaluable", "review",
+                                 "NOT_EVALUABLE_replicates"))
+        return
+    for grp in replicated:
+        if _exact(grp.cq.max()) - _exact(grp.cq.min()) > _exact(rules["std_range_max"]):
             bad_wells.append(grp.sort_values("resid").iloc[-1].well)
     verdicts.append(_verdict(plate, target, "replicate_dispersion", "fail" if bad_wells else "pass", "review",
                              "FAIL_replicate_dispersion" if bad_wells else "", sorted(bad_wells, key=_well_key)))
@@ -169,6 +210,30 @@ def _vendor_crosscheck(std, plate, target, fit, verdicts):
     detail = ";".join(f"diff_{own}={diff:.6f}" for own, diff in diffs.items()) or "vendor=null"
     verdicts.append(_verdict(plate, target, "vendor_crosscheck", "fail" if bad else "pass", "review",
                              "INFO_vendor_mismatch" if bad else "", (), detail))
+
+
+def _trend(frames, target, design, rules, verdicts):
+    """Each plate's mean positive-control Cq against the other plates' means (run scope)."""
+    roles = [c["role"] for c in design["controls"] if c["behavior"] == "window"]
+    means, wells = {}, {}
+    for pid, df in frames.items():
+        amp = df[df.role.isin(roles) & (df.target == target) & (df.state == "amplified")]
+        if len(amp):
+            means[pid] = sum(_exact(v) for v in amp.cq) / len(amp)
+            wells[pid] = [f"{pid}:{w}" for w in sorted(amp.well, key=_well_key)]
+    if len(means) < 3:
+        verdicts.append(_verdict("*", target, "positive_control_trend", "not_evaluable",
+                                 rules["trend_on_fail"], "NOT_EVALUABLE_plates"))
+        return
+    bad = []
+    for pid, mean in means.items():
+        others = [m for p, m in means.items() if p != pid]
+        mu = sum(others) / len(others)
+        var = sum((m - mu) ** 2 for m in others) / (len(others) - 1)
+        if (mean - mu) ** 2 > _exact(rules["trend_k_sd"]) ** 2 * var:
+            bad.append(pid)
+    verdicts.append(_verdict("*", target, "positive_control_trend", "fail" if bad else "pass", rules["trend_on_fail"],
+                             "FAIL_positive_control_trend" if bad else "", [w for p in bad for w in wells[p]]))
 
 
 def _sample_groups(df: pd.DataFrame, target: str, design: dict[str, Any]) -> pd.core.groupby.DataFrameGroupBy:
@@ -331,9 +396,11 @@ def run_oracle(descriptor: dict[str, Any], plates_dir: Path, composition: Path |
     design = descriptor["design"]
     verdicts.append(_verdict("*", "*", "ingest_integrity", "pass", "withhold"))
     for plate in descriptor["plates"]:
+        frames[plate["plate_id"]] = read_results(Path(plates_dir) / plate["file"], design)
+    own = {t["id"]: {**rules, **t.get("rules", {})} for t in descriptor["targets"]}     # per-target limits
+    for plate in descriptor["plates"]:
         pid = plate["plate_id"]
-        df = read_results(Path(plates_dir) / plate["file"], design)
-        frames[pid] = df
+        df = frames[pid]
         verdicts.append(_verdict(pid, "*", "plate_map_gate", "pass", "withhold"))
         for target in analytes:
             for control in design["controls"]:
@@ -341,13 +408,16 @@ def run_oracle(descriptor: dict[str, Any], plates_dir: Path, composition: Path |
                     _control_check(df, pid, target, control["role"], control["check"], control["code"], rules,
                                    verdicts, on_fail=control["on_fail"])
                 elif control["behavior"] == "window":
-                    _window_control(df, pid, target, control, rules, verdicts)
+                    _window_control(df, pid, target, control, rules, verdicts, frames)
                 else:
-                    _curve(df, pid, target, control["role"], rules, verdicts, curves)
+                    _curve(df, pid, target, control["role"], own[target], verdicts, curves)
             _sample_dispersion(df, pid, target, design, rules, verdicts)
         _ipc_channel(df, pid, descriptor, rules, verdicts)
         if plate["class"] == "validation":
             _specificity(df, pid, descriptor, rules, comp, verdicts)
+    if "trend_k_sd" in rules:
+        for target in analytes:
+            _trend(frames, target, design, rules, verdicts)
     vdf = pd.DataFrame(verdicts, columns=VERDICT_COLUMNS)
     gates, closed, closed_by = [], set(), {}
     for plate in descriptor["plates"]:

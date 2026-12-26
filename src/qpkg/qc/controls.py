@@ -13,6 +13,7 @@ from typing import Any
 from ..config.contracts import check_role, judges, row_for
 from ..model.registry import CONTROL_CHECK_TEMPLATE, control_check_role, register_check
 from .evaluation import Context, Finding, Well, decimal, position
+from .window import run_mean_sd
 
 CONTROL_CHECKS = ("ntc_clean", "extraction_blank_clean", "positive_control", "matrix_negative", "ipc_matrix_control")
 NO_WELLS = "NOT_EVALUABLE_no_wells"
@@ -61,6 +62,19 @@ def aggregate_fails(n_wells: int, n_bad: int, row: dict[str, Any]) -> bool:
     return n_bad > 0
 
 
+def _outside_run(ctx: Context, plate: str, target_id: str, role: str, k_sd: float, wells: list[Well],
+                 code: str) -> tuple[dict[str, str], str]:
+    """run_mean_sd (rule contract 5): each well against the other amplified wells of its role on every plate."""
+    pool = [(p, w) for p in ctx.plates for w in ctx.of_role(p, target_id, role)[0] if w.amplified]
+    results = run_mean_sd([w.cq for _, w in pool], k_sd)
+    mine = {w.well: result.status for (p, w), result in zip(pool, results, strict=True) if p == plate}
+    if "not_evaluable" in mine.values():
+        return {}, "NOT_EVALUABLE_pool"
+    bad = {w.well: code for w in wells if not w.amplified}
+    bad.update({well: f"FAIL_{role}_drift" for well, status in mine.items() if status == "fail"})
+    return bad, ""
+
+
 def judge(ctx: Context, plate: str, target_id: str, role: str, row: dict[str, Any],
           wells: list[Well]) -> tuple[dict[str, str], str, dict[str, Any]]:
     """(violating well -> reason code, why the row cannot be judged, what was expected)."""
@@ -82,6 +96,9 @@ def judge(ctx: Context, plate: str, target_id: str, role: str, row: dict[str, An
     elif outcome == "within_window":
         window = row["window"]
         expected["window"] = window
+        if window["center"] == "run_mean_sd":
+            bad, unjudged = _outside_run(ctx, plate, target_id, role, window["k_sd"], wells, code)
+            return bad, unjudged, expected
         if window["center"] not in ("plate_median", "run_median"):
             return bad, f"NOT_EVALUABLE_window_{window['center']}", expected
         plates = [plate] if window["center"] == "plate_median" else ctx.plates

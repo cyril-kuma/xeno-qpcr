@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from decimal import Decimal
+from fractions import Fraction
 from typing import Any, NamedTuple
 
 import pandas as pd
@@ -23,6 +24,7 @@ class Well(NamedTuple):
     state: str
     cq: Decimal | None            # only an amplified well has one
     quantity: float | None
+    vendor_stats: dict[str, float] | None = None     # exported curve statistics: information only
 
     @property
     def amplified(self) -> bool:
@@ -48,6 +50,11 @@ class Finding:
 def decimal(value: Any) -> Decimal:
     """The stored text of a number, so that a boundary value is never decided by binary rounding."""
     return Decimal(str(value))
+
+
+def exact(value: Any) -> Fraction:
+    """The number as written (`str`), for arithmetic that divides: no boundary is decided by rounding."""
+    return Fraction(str(value))
 
 
 def position(well: str) -> tuple[int, str, int]:
@@ -103,7 +110,8 @@ def context(validated: Any, rules: dict[str, Any], exp: Experiment) -> Context:
             cq, quantity = got["cq"], row["quantity"]
             well = Well(row["well"], row["role"], row["sample_id"], got["state"],
                         None if got["state"] != "amplified" or pd.isna(cq) else decimal(float(cq)),
-                        None if pd.isna(quantity) else float(quantity))
+                        None if pd.isna(quantity) else float(quantity),
+                        got.get("vendor_stats") if isinstance(got.get("vendor_stats"), dict) else None)
             table = excluded if well.state == "excluded" else wells
             table.setdefault((plate.plate_id, row["target_id"]), []).append(well)
     design_doc = exp.doc.get("design", {})

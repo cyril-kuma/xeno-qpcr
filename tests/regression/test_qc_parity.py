@@ -2,17 +2,19 @@
 
 from __future__ import annotations
 
+import json
+
 import pandas as pd
 import pytest
 
 from qpkg.model.registry import check_spec, is_known_check
 
-from ._support import VARIANTS, Results, cli, compile_config
+from ._support import VARIANTS, Results, assert_curves_match, cli, compile_config
 
 ALL = sorted(p.name for p in VARIANTS.iterdir() if (p / "expected" / "verdicts.csv").is_file())
-# Oracle checks whose behaviour arrives with PR-C2 (curve, dispersion, vendor) and PR-C3 (specificity). Each of those
-# PRs removes its ids here; `test_the_excluded_checks_have_no_behaviour_yet` fails until it does.
-NOT_YET = {"curve_fit", "replicate_dispersion", "sample_dispersion", "vendor_crosscheck", "specificity"}
+# Oracle checks with no behaviour: specificity arrives with PR-C3, which removes it here; `sample_dispersion` has no
+# declared check id yet. `test_the_excluded_checks_have_no_behaviour_yet` fails until it does.
+NOT_YET = {"sample_dispersion", "specificity"}
 KEY = ["plate_id", "target_id", "check_id"]
 COMPARED = [*KEY, "status", "on_fail", "reason_code", "evidence_wells"]
 
@@ -51,6 +53,23 @@ def test_a_required_check_without_behaviour_is_not_evaluable_on_every_pair(run_o
     later = mine[mine.check_id.isin(NOT_YET)]
     assert (later.status == "not_evaluable").all()
     assert (later.reason_code == "NOT_EVALUABLE_not_implemented").all()
+
+
+def test_curve_fits_and_the_vendor_comparison_as_qc_writes_them(run_of):
+    variant, results = run_of
+    want = pd.read_csv(VARIANTS / variant / "expected" / "curve_fits.csv")
+    mine = pd.read_csv(results.root / "curve_fits.csv")
+    assert len(mine) == len(want)
+    if len(want):
+        assert_curves_match(mine, variant)
+        merged = want.merge(mine, on=["plate_id", "target_id"], suffixes=("_want", ""))
+        assert len(merged) == len(want) and (merged.n_points == merged.n_points_want).all()
+        for name, within in (("slope", 0.005), ("intercept", 0.05), ("r2", 0.0005), ("efficiency_pct", 0.1)):
+            assert ((merged[name] - merged[f"{name}_want"]).abs() <= within).all(), name
+    descriptor = json.loads((VARIANTS / variant / "variant.json").read_text())
+    if any(plate.get("vendor_stats") for plate in descriptor["plates"]):        # the statistics survive the CSV
+        seen = results.verdicts[results.verdicts.check_id == "vendor_crosscheck"]
+        assert seen.observed.astype(str).str.contains("differences").any()
 
 
 def test_ipc_flags_agree_with_the_oracle_calls(run_of):

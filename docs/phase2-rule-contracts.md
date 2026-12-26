@@ -4,7 +4,8 @@ This addendum settles the vocabulary and the configuration rules that the Phase 
 quantification code share. It is the written specification of the oracle (`fixtures/synthetic/oracle.py`) and of the
 engine for these rules. Each rule is accepted by the schemas and, until the engine PR named in the registry
 (`src/qpkg/model/features.py`) flips its feature, refused by `qpkg validate` (exit 5, naming the feature).
-Executable now: sections 4 (`shift_le`) and 7 (`control:<role>`). The verdict side of section 3 is implemented, but
+Executable now: sections 4 (`shift_le`), 5 (`run_mean_sd`),
+6 (`positive_control_trend`), 7 (`control:<role>`), 8 (per-target limits) and 12. The verdict side of section 3 is implemented, but
 `group_by` stays refused until the gate applies it. The pipeline names of section 10 are the exception: they are selectable now and
 executed only from the owner PRs. Every number in an example is illustrative; the engine holds no acceptance default,
 and values live in profiles, fixtures and example configurations only.
@@ -156,7 +157,10 @@ deviation *s* (n - 1). Plate *p* is flagged when **|m_p - mu| > k * s**. At leas
 plates give a standard deviation); fewer gives `not_evaluable`. The verdict fails when any plate is flagged, and lists
 the flagged plates in `observed`. The configured consequence (`on_fail` and `withholds` of
 `checks.positive_control_trend`) governs; for this run-scope check `this_target` means the plate x target pairs of
-the flagged plates. Leaving the plate under test out of its own reference is what lets a single drifting plate be seen.
+the flagged plates. This is the exception to section 3: the verdict's `withholds` holds those `{plate_id, target_id}`
+pairs, not the declared scopes, which would reach every plate. A `not_evaluable` trend names the target's pairs on
+every plate. `validate` refuses `dependents` in this check's `withholds`: a plate mean has no dependents. Leaving the
+plate under test out of its own reference is what lets a single drifting plate be seen.
 
 **Worked example (k = 3).** Plate means 30.2 (G01), 30.1 (G02), 30.3 (G03), 32.4 (G04). G04 against the others
 (mu = 30.2, s = 0.1): the difference is 2.2, above 0.3, so G04 is flagged. G01 against the others
@@ -235,3 +239,26 @@ that is not listed does not run.
   is validated against; `control:<role>` ids are accepted for declared custom roles.
 - **Pipeline registry**: `register_pipeline(name, fn, params_schema=...)` binds a function and the schema of the
   parameters it reads.
+
+## 12 Curve fit, dispersion and vendor cross-check
+
+**Curve fit.** One fit per plate x target (internal controls aside): least squares of Cq on log10 of the declared
+quantity over the amplified standard wells; no well is dropped. A fit needs two levels and three wells. `curve_fits`
+records the slope, intercept and efficiency with their intervals at `qc.curve_fit.confidence_level` (required with the
+check; the engine holds no level), R2 and the lowest leave-one-out R2. A curve is judged on its point estimates.
+`qc.curve_fit.judge_by: confidence_interval` judges slope and efficiency on the intervals instead: a limit fails only
+when the whole interval lies outside its range; a slope interval that reaches zero has no bounded efficiency and fails
+it. R2 is always the point estimate. Fewer than `min_levels` amplified levels, or no fit, is `not_evaluable`.
+
+**Replicate dispersion.** The exact Cq range of each standard level with two or more amplified wells against
+`max_std_replicate_range_cq` (a range equal to the limit passes). The evidence of a level over the limit is its well
+farthest from the fitted line. Without a fitted line or a replicated level the verdict is `not_evaluable`.
+
+**Vendor cross-check.** Information only: `on_fail` is `review` (or `none`), never `withhold`. Each exported statistic
+of the standard wells is compared with the package's fit where `qc.vendor_crosscheck.{slope, intercept, r2,
+efficiency_pct}` states a tolerance; other differences are recorded. An export without statistics passes with
+`vendor: null`.
+
+**In `qpkg qc`.** `curve_fit` and `replicate_dispersion` run when required; `vendor_crosscheck` runs whether or not it
+is required. The fits are written to `curve_fits.csv`. A standard well names no sample, so under `group_by` a failing
+curve check is `not_evaluable` (section 3).

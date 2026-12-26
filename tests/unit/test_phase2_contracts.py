@@ -132,6 +132,9 @@ PROBES = [
     ("P08", "standards_quantity_unit", target_a(lambda t: t["standards"].update(quantity_unit="IU/mL"))),
     ("P08b", "standards_unit_conversion", target_a(lambda t: t["standards"].update(
         quantity_unit="IU/mL", unit_conversion={"to_unit": "copies_per_reaction", "factor": 5.0}))),
+    ("P10", "curve_fit_interval", rules(lambda d: d["qc"]["curve_fit"].update(
+        confidence_level=0.95, judge_by="confidence_interval"))),
+    ("P11", "vendor_crosscheck_tolerance", rules(lambda d: d["qc"].update(vendor_crosscheck={"slope": 0.005}))),
     ("P09", "standards_background", target_a(lambda t: t["standards"].update(background={"level": 1.0}))),
 ]
 IDS = [p[0] for p in PROBES]
@@ -183,11 +186,11 @@ def test_background_is_refused_until_phase_4_with_that_message(config, capsys):
 
 
 def test_every_violation_is_reported_not_only_the_first(config, capsys):
-    rules(p04)(config)
+    rules(p01)(config)
     target_a(lambda t: t["standards"].update(quantity_unit="IU/mL"))(config)
     assert run(["validate", str(config / "experiment.yaml")]) == 5
     err = capsys.readouterr().err
-    assert "window_run_mean_sd" in err and "standards_quantity_unit" in err
+    assert "replicate_policy_table" in err and "standards_quantity_unit" in err
 
 
 # ------------------------------------------------------------------------------------------------ call states
@@ -482,7 +485,7 @@ def test_curve_coverage_uses_each_targets_own_min_levels(config, capsys):
     for target in (0, 1):
         edit(config / "assays" / "assay.yaml", lambda d, target=target: d["targets"][target].update(
             thresholds={"provenance": "design", "curve_fit": {"min_levels": 3}}))
-    assert "no 5-level standard" not in refusals(config, capsys)
+    assert run(["--quiet", "validate", str(config / "experiment.yaml")]) == 0      # three levels are enough for both
     target_a(lambda t: t["thresholds"]["curve_fit"].update(min_levels=4))(config)
     assert "no 4-level standard wells for target A" in refusals(config, capsys)
 
@@ -584,6 +587,7 @@ def test_register_check_binds_behaviour_to_a_declared_id_and_scope(clean_registr
     def fn(*args):
         return None
 
+    registry._CHECKS["curve_fit"] = registry.CheckSpec("curve_fit", "plate_target")   # as before qc registered it
     assert registry.check_spec("curve_fit").fn is None
     assert registry.register_check("curve_fit", "plate_target", fn) is fn
     assert registry.check_spec("curve_fit").fn is fn and registry.check_spec("curve_fit").scope == "plate_target"

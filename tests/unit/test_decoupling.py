@@ -27,7 +27,7 @@ def _plan(change=None, *, bare: bool = False) -> dict:
     if bare:
         for key in PROFILE_KEYS:
             plan.pop(key)
-        plan.update(replicate_policy={"positive_if": "any"}, curve_min_levels=5,
+        plan.update(replicate_policy={"positive_if": "any"}, curve_min_levels=5, curve_confidence_level=0.9,
                     standards_complete={"min_replicates_amplified": 1, "routine_levels_required": "all"})
         plan["rules"]["max_std_replicate_range_cq"] = 0.8
     if change:
