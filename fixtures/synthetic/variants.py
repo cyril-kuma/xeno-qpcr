@@ -72,8 +72,8 @@ DETECTION_DESIGN: dict[str, Any] = {
 }
 
 # Gene expression with a reference gene (RT-qPCR): no standards, no extraction blank, no matrix negative; a no-RT
-# control of the lab's own role (`custom`: the engine has no check for it) drives a withholding check. Neutral names
-# throughout.
+# control of the lab's own role (`custom`: the engine declares `control:<role>` for it but cannot execute it yet)
+# drives a withholding check. Neutral names throughout.
 RELATIVE_DESIGN: dict[str, Any] = {
     "kind": "relative_expression",
     "sample": {"role": "sample", "task": "UNKNOWN"},
