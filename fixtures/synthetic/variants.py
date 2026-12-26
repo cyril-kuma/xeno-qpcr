@@ -72,8 +72,8 @@ DETECTION_DESIGN: dict[str, Any] = {
 }
 
 # Gene expression with a reference gene (RT-qPCR): no standards, no extraction blank, no matrix negative; a no-RT
-# control of the lab's own role (`custom`: the engine declares `control:<role>` for it but cannot execute it yet)
-# drives a withholding check. Neutral names throughout.
+# control of the lab's own role drives the withholding check the engine declares for such a role, `control:<role>`.
+# Neutral names throughout.
 RELATIVE_DESIGN: dict[str, Any] = {
     "kind": "relative_expression",
     "sample": {"role": "sample", "task": "UNKNOWN"},
@@ -82,8 +82,8 @@ RELATIVE_DESIGN: dict[str, Any] = {
          "behavior": "no_signal", "check": "ntc_clean", "code": "FAIL_ntc_contamination", "on_fail": "withhold",
          "failure_kind": "ntc_contamination"},
         {"role": "no_rt", "slot": "ctl_b", "name": "NoRT_{target}", "pattern": "^NoRT_", "task": "NTC",
-         "behavior": "no_signal", "check": "no_rt_clean", "code": "FAIL_no_rt_expectation", "on_fail": "withhold",
-         "failure_kind": "no_rt_contamination", "custom": True},
+         "behavior": "no_signal", "check": "control:no_rt", "code": "FAIL_no_rt_expectation", "on_fail": "withhold",
+         "failure_kind": "no_rt_contamination"},
         {"role": "positive", "slot": "ctl_c", "name": "Pos_{target}", "pattern": "^Pos_", "task": "Positive control",
          "behavior": "window", "check": "positive_control", "on_fail": "withhold", "copies": 3.0e4},
     ],
@@ -305,9 +305,7 @@ def _relative_neutral_plan(desc: dict[str, Any], base: dict[str, Any], truth: pd
                    "block_template": {"controls": cells, "names": {c["role"]: c["name"] for c in controls}}},
         "control_expectations": {**per_role, "sample": {t["role"]: "any" for t in targets}},
         "control_roles": [{"role": c["role"], "pattern": c["pattern"]} for c in controls],
-        # the check of the lab's own role (`no_rt_clean`) is not named here: the engine's contract for it is
-        # `control:no_rt`, which it refuses as not executable yet; the oracle and the design carry it
-        "required_checks": [c["check"] for c in controls if not c.get("custom")],
+        "required_checks": [c["check"] for c in controls],
         "rules": {k: rules[k] for k in ("positive_cq_max", "control_amplification_cq_max") if k in rules}
                  | {"plate_failure_consequence": "withhold_calls_for_plate_target"},
         "plates": plates,

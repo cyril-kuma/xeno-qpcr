@@ -42,8 +42,8 @@ def test_usage_errors_exit_1_not_2(capsys):
 
 # Entry points that later phases implement; each must say so rather than return something.
 PENDING = """calling.collapse calling.engine calling.sensitivity cq.estimator io.adapters.generic_csv io.adapters.rdes
-io.adapters.rdml io.export.rdes io.export.rdml_v13 io.export.tables plugins provenance.overrides qc.controls
-qc.dispersion qc.gate qc.ipc qc.specificity qc.standard_curve qc.verdicts quant.absolute report.html report.markdown
+io.adapters.rdml io.export.rdes io.export.rdml_v13 io.export.tables plugins provenance.overrides
+qc.dispersion qc.gate qc.specificity qc.standard_curve quant.absolute report.html report.markdown
 report.miqe report.rerun stats.balance stats.proportion stats.replicates""".split()
 
 

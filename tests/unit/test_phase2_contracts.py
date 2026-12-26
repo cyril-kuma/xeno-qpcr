@@ -150,14 +150,16 @@ def test_there_is_a_probe_for_every_feature():
 
 
 @pytest.mark.parametrize("probe, feature, mutate", PROBES, ids=IDS)
-def test_probe_is_schema_valid_and_rejected_as_not_executable(config, capsys, probe, feature, mutate):
+def test_probe_is_schema_valid_and_rejected_until_its_feature_is_executable(config, capsys, probe, feature, mutate):
     assert run(["--quiet", "validate", str(config / "experiment.yaml")]) == 0      # the unchanged example is fine
     mutate(config)
     assert schema_problems(config) == []
+    if features.FEATURES[feature].executable:
+        assert run(["--quiet", "validate", str(config / "experiment.yaml")]) == 0
+        return
     assert run(["validate", str(config / "experiment.yaml")]) == 5
     err = capsys.readouterr().err
     assert feature in err or features.FEATURES[feature].summary in err
-    assert not features.FEATURES[feature].executable
 
 
 @pytest.mark.parametrize("probe, feature, mutate", [p for p in PROBES if p[1] != "standards_background"], ids=[
@@ -345,6 +347,33 @@ def test_shift_reference_role_is_a_declared_other_role_with_wells(config, capsys
         assert run(["validate", str(config / "experiment.yaml")]) == 5
         assert message in capsys.readouterr().err
         shutil.copy(EXAMPLE / "rules.yaml", config / "rules.yaml")
+
+
+@pytest.mark.parametrize("role, target_role", [("sample", "internal_control"), ("standard", "analyte"),
+                                               ("no_rt", "analyte")])
+def test_a_shift_le_row_no_required_check_judges_is_refused(config, capsys, role, target_role):
+    def change(doc):
+        doc["control_roles"].append({"role": "no_rt"})
+        doc["expectations"] = [r for r in doc["expectations"]
+                               if (r["role"], r.get("target_role")) != (role, target_role)]
+        doc["expectations"].append({"role": role, "target_role": target_role, "outcome": "shift_le",
+                                    "shift": {"reference_role": "positive", "max_shift_cq": 1.5},
+                                    "verdict_code": "FAIL_shift"})
+
+    rules(change)(config)
+    assert "no required check judges this shift_le row" in refusals(config, capsys)
+
+
+def test_a_shift_le_row_a_required_check_judges_is_accepted(config):
+    def change(doc):
+        doc["expectations"] = [r for r in doc["expectations"]
+                               if (r["role"], r.get("target_role")) != ("positive", "internal_control")]
+        doc["expectations"].append({"role": "positive", "target_role": "internal_control", "outcome": "shift_le",
+                                    "shift": {"reference_role": "negative_matrix", "max_shift_cq": 1.5},
+                                    "verdict_code": "FAIL_shift"})
+
+    rules(change)(config)
+    assert run(["validate", str(config / "experiment.yaml")]) == 0
 
 
 def test_per_target_limits_stay_consistent_and_used(config, capsys):
@@ -566,6 +595,7 @@ def test_register_check_binds_behaviour_to_a_declared_id_and_scope(clean_registr
         registry.register_check("specificity", "cohort", fn)
     with pytest.raises(ValueError, match="lower-case"):
         registry.register_check("Bad Id", "run", fn)
+    registry._CHECKS["control:*"] = registry.CheckSpec("control:*", "plate_target")   # as before qc registered it
     registry.register_check("control:*", "plate_target", fn)             # the one function of every control role
     assert registry.check_spec("control:no_rt").fn is fn
     registry.register_check("site_specific", "plate", fn)

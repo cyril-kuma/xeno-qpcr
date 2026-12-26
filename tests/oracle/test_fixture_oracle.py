@@ -433,7 +433,7 @@ def test_syn_rtq_rel_is_a_different_kind_of_assay(built):
 
 def test_syn_rtq_rel_no_rt_role_drives_a_required_check(built):
     v = _read(built, "syn-rtq-rel", "expected/verdicts.csv")
-    rows = v[v.check_id == "no_rt_clean"]
+    rows = v[v.check_id == "control:no_rt"]
     assert len(rows) == 6                                                      # three plates x two targets
     fail = rows[rows.status == "fail"].iloc[0]
     assert (fail.plate_id, fail.target_id, fail.on_fail) == ("Q03", "REF", "withhold")

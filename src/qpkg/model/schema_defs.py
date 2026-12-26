@@ -322,6 +322,25 @@ def _verdict() -> dict[str, Any]:
         "evidence_wells": _STRS,
         "waived_by": _NULLABLE_STR,
         "rules_hash": _STR,
+        # the plate x target of the scope as flat columns ("*": every plate or target), and the omitted wells that
+        # were not evaluated
+        "plate_id": _STR,
+        "target_id": _STR,
+        "excluded_wells": _STRS,
+    })
+
+
+def _ipc_flag() -> dict[str, Any]:
+    return _schema("ipc_flag", ["plate_id", "target_id", "scope", "ipc_wells", "ipc_pass"], {
+        "plate_id": _STR,
+        "target_id": _STR,
+        "scope": {"enum": ["per_well", "per_sample", "per_plate"]},
+        "sample_id": _STR,
+        "well": _STR,
+        "ipc_wells": _STRS,
+        "ipc_cq": _NULLABLE_NUM,
+        "ipc_pass": {"type": "boolean"},
+        "excluded_wells": _STRS,
     })
 
 
@@ -757,6 +776,7 @@ _BUILDERS = {
     "expectation": _expectation,
     "sample": _sample,
     "verdict": _verdict,
+    "ipc_flag": _ipc_flag,
     "gate_decision": _gate_decision,
     "override": _override,
     "call": _call,

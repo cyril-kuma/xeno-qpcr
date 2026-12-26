@@ -62,11 +62,10 @@
         "pattern": "^NoRT_",
         "task": "NTC",
         "behavior": "no_signal",
-        "check": "no_rt_clean",
+        "check": "control:no_rt",
         "code": "FAIL_no_rt_expectation",
         "on_fail": "withhold",
-        "failure_kind": "no_rt_contamination",
-        "custom": true
+        "failure_kind": "no_rt_contamination"
       },
       {
         "role": "positive",

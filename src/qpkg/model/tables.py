@@ -164,3 +164,7 @@ class Observations(Table):
 
 class WellDesign(Table):
     schema_name = "well"
+
+
+class Verdicts(Table):
+    schema_name = "verdict"

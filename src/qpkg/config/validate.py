@@ -249,7 +249,7 @@ VALIDATORS: tuple[Callable[[Experiment], list[str]], ...] = (
     required_checks_coverable, assignment, id_rule, overrides,
     # the Phase 2 rule vocabulary (PR-A); the last one refuses every feature the engine cannot execute yet
     contracts.pipelines, contracts.replicate_table, contracts.group_withholds, contracts.shift_rows,
-    contracts.run_mean_sd_rows,
+    contracts.standard_rows, contracts.run_mean_sd_rows,
     contracts.per_target_limits, contracts.positive_control_trend, contracts.standards_units,
     contracts.control_checks, contracts.non_executable_features,
 )

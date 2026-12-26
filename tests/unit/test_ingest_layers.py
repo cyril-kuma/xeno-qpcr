@@ -361,6 +361,8 @@ MUTATIONS = {
     "shift_rows": (_rules(lambda d: d["expectations"][0].update(
                    outcome="shift_le", shift={"reference_role": "nope", "max_shift_cq": 1.5})),
                    "is not declared in rules.control_roles"),
+    "standard_rows": (_rules(lambda d: next(e for e in d["expectations"] if e["role"] == "standard").update(
+                      outcome="amplify_le_max", max_cq=35)), "outcome amplify_le_max is not judged"),
     "run_mean_sd_rows": (_keep_one_positive_a_well, "needs at least 3 wells across the run"),
     "per_target_limits": (lambda r: _edit_yaml(_assay(r), lambda d: d["targets"][0].update(
                           thresholds={"provenance": "test", "curve_fit": {"slope_range": [-3.1, -3.58]}})),

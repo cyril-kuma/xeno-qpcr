@@ -18,6 +18,8 @@ QC_NOTE = "QC not performed (Phase 2 not run)"
 OUTPUTS = {"observations": "observation", "wells": "well", "ingest_audit": "ingest_audit",
            "plate_map_validation": "plate_map_validation", "specimen_reconciliation": "specimen_reconciliation",
            "plates": "plate"}
+# written by `qpkg qc` from the outputs above, so a new ingest makes them stale
+DERIVED = ("verdicts.csv", "ipc_flags.csv")
 
 
 def _frame(name: str, rows: list[dict]) -> pd.DataFrame:
@@ -44,7 +46,7 @@ def run(experiment: Path, out: Path, argv: Sequence[str], warn: Callable[[str], 
     try:
         exp = load(experiment)
     except Exception:
-        for stale in _listed_by_manifest(out, written):
+        for stale in _listed_by_manifest(out, [*written, *(out / name for name in DERIVED)]):
             stale.unlink(missing_ok=True)
         raise
     inputs = {p.resolve() for p in [*exp.files, *(exp.source_path(plate) for plate in exp.plates)]}
@@ -57,7 +59,7 @@ def run(experiment: Path, out: Path, argv: Sequence[str], warn: Callable[[str], 
         raise ConfigError(f"--out {out} holds a plates.csv that no earlier run's manifest lists, so it may be a "
                           "config folder's input; choose another output folder")
     # a re-used directory must not keep tables or a manifest of an earlier run
-    for stale in written:
+    for stale in [*_listed_by_manifest(out, [out / name for name in DERIVED]), *written]:
         stale.unlink(missing_ok=True)
     manifest = start_run(argv, exp)
     out.mkdir(parents=True, exist_ok=True)

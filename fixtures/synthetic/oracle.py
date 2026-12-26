@@ -60,7 +60,9 @@ def read_results(path: Path, design: dict[str, Any]) -> pd.DataFrame:
     state = np.where((flag == "amp") & keep["cq_vendor"].notna(), "amplified",
              np.where(flag == "no amp", "no_signal",
               np.where(flag == "inconclusive", "inconclusive", "undetermined")))
-    keep["state"] = state
+    # a well the vendor marks omitted is not evidence: no rule below reads it
+    omitted = raw["Omit"].astype(str).str.strip().str.lower().isin(["true", "1", "1.0"]) if "Omit" in raw else False
+    keep["state"] = np.where(omitted, "excluded", state)
     keep["cq"] = keep["cq_vendor"].where(keep["state"] == "amplified")
     keep["role"] = [role_of(s, t, design) for s, t in zip(keep["sample"], keep["task"], strict=True)]
     return keep.drop(columns=["ct", "flag"])
@@ -82,7 +84,7 @@ def _control_cap(rules):
 
 
 def _control_check(df, plate, target, role, check, code, rules, verdicts, on_fail="withhold"):
-    wells = df[(df.role == role) & (df.target == target)]
+    wells = df[(df.role == role) & (df.target == target) & (df.state != "excluded")]
     if wells.empty:
         verdicts.append(_verdict(plate, target, check, "not_evaluable", on_fail, "NOT_EVALUABLE_no_wells"))
         return
@@ -97,7 +99,7 @@ def _well_key(w: str) -> tuple[int, int]:
 
 def _window_control(df, plate, target, control, rules, verdicts):
     check, on_fail = control["check"], control["on_fail"]
-    wells = df[(df.role == control["role"]) & (df.target == target)]
+    wells = df[(df.role == control["role"]) & (df.target == target) & (df.state != "excluded")]
     if wells.empty:
         verdicts.append(_verdict(plate, target, check, "not_evaluable", on_fail, "NOT_EVALUABLE_no_wells"))
         return
@@ -115,11 +117,19 @@ def _curve(df, plate, target, role, rules, verdicts, curves):
     std = df[(df.role == role) & (df.target == target)].copy()
     std["log_q"] = np.log10(pd.to_numeric(std["quantity"], errors="coerce"))
     amp = std[std.state == "amplified"]
+    if (std.state == "excluded").all():
+        for check, fail in (("standards_complete", "withhold"), ("curve_fit", "withhold"), ("vendor_crosscheck", "review")):
+            verdicts.append(_verdict(plate, target, check, "not_evaluable", fail, "NOT_EVALUABLE_no_wells"))
+        return
     levels_present = amp.log_q.nunique()
     enough = levels_present >= rules["min_std_levels"]
-    complete = enough and levels_present == std.log_q.nunique()
+    # completeness: every declared level has enough amplified replicates, and enough levels remain
+    per_level = amp.groupby("log_q").size().reindex(std.log_q.dropna().unique(), fill_value=0)
+    short = per_level[per_level < rules.get("min_replicates_amplified", 1)].index
+    complete = len(short) == 0 and len(per_level) >= rules["min_std_levels"]
+    silent = std[std.log_q.isin(short) & ~std.state.isin(["amplified", "excluded"])]
     verdicts.append(_verdict(plate, target, "standards_complete", "pass" if complete else "fail", "withhold",
-                             "" if complete else "FAIL_standards_incomplete", (),
+                             "" if complete else "FAIL_standards_incomplete", sorted(silent.well, key=_well_key),
                              f"levels_amplified={levels_present}"))
     if len(amp) < 3 or amp.log_q.nunique() < 2:
         verdicts.append(_verdict(plate, target, "curve_fit", "not_evaluable", "withhold", "NOT_EVALUABLE_curve"))
@@ -162,7 +172,8 @@ def _vendor_crosscheck(std, plate, target, fit, verdicts):
 
 
 def _sample_groups(df: pd.DataFrame, target: str, design: dict[str, Any]) -> pd.core.groupby.DataFrameGroupBy:
-    return df[(df.role == design["sample"]["role"]) & (df.target == target)].groupby("sample", sort=True)
+    mine = (df.role == design["sample"]["role"]) & (df.target == target) & (df.state != "excluded")
+    return df[mine].groupby("sample", sort=True)
 
 
 def _sample_dispersion(df, plate, target, design, rules, verdicts):
@@ -188,7 +199,7 @@ def _ipc_channel(df, plate, desc, rules, verdicts):
         if expect is None:
             continue
         if expect["mode"] == "amplify_le_max":
-            wells = df[(df.role == control["role"]) & (df.target == ipc["target_id"])]
+            wells = df[(df.role == control["role"]) & (df.target == ipc["target_id"]) & (df.state != "excluded")]
             if wells.empty:
                 verdicts.append(_verdict(plate, ipc["target_id"], expect["check"], "not_evaluable", "review",
                                          "NOT_EVALUABLE_no_wells"))
@@ -196,9 +207,26 @@ def _ipc_channel(df, plate, desc, rules, verdicts):
             bad = wells[(wells.state != "amplified") | (wells.cq > rules["ipc_cq_max"])]
             verdicts.append(_verdict(plate, ipc["target_id"], expect["check"], "fail" if len(bad) else "pass",
                                      "review", expect["code"] if len(bad) else "", sorted(bad.well, key=_well_key)))
+        elif expect["mode"] == "shift_le":
+            _shift_control(df, plate, ipc["target_id"], control["role"], expect, verdicts)
         else:
             _control_check(df, plate, ipc["target_id"], control["role"], expect["check"], expect["code"], rules,
                            verdicts, on_fail="review")
+
+
+def _shift_control(df, plate, target, role, expect, verdicts):
+    """Each well may be at most `max_shift_cq` later than the mean of the reference role on the same plate."""
+    here = df[(df.target == target) & (df.state != "excluded")]
+    wells = here[here.role == role]
+    reference = here[(here.role == expect["reference_role"]) & (here.state == "amplified")]
+    missing = "no_wells" if wells.empty else "no_reference" if reference.empty else ""
+    if missing:
+        verdicts.append(_verdict(plate, target, expect["check"], "not_evaluable", "review", f"NOT_EVALUABLE_{missing}"))
+        return
+    shift = (wells.cq - reference.cq.mean()).round(9)
+    bad = wells[(wells.state != "amplified") | (shift > expect["max_shift_cq"])]
+    verdicts.append(_verdict(plate, target, expect["check"], "fail" if len(bad) else "pass", "review",
+                             expect["code"] if len(bad) else "", sorted(bad.well, key=_well_key)))
 
 
 def _specificity(df, plate, desc, rules, comp, verdicts):
@@ -253,7 +281,7 @@ def _calls_for_plate(df, plate, desc, rules, closed, closed_by):
             cq = float(amp.cq.min()) if n_amp else None
             ipc_pass = None
             if desc["ipc"]["scope"] == "per_sample":
-                iw = df[(df.target == ipc_target) & (df["sample"] == sample)]
+                iw = df[(df.target == ipc_target) & (df["sample"] == sample) & (df.state != "excluded")]
                 ipc_pass = bool(len(iw) and (iw.state == "amplified").all() and (iw.cq <= rules["ipc_cq_max"]).all())
             tier, reasons = None, []
             if (plate, target) in closed:

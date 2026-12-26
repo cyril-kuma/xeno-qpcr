@@ -72,6 +72,7 @@ class ManifestBuilder:
         self.started = _now()
         self.inputs: list[dict] = []
         self.outputs: list[tuple[Path, str]] = []
+        self.earlier_commands: list[dict] = []      # of the runs whose outputs this manifest carries forward
         self.notes: list[str] = []
         self.seeds = record_seed(empty_seeds(), "design", exp.doc.get("design", {}).get("seed"))
         # hashed at load time, so the manifest describes the files that were actually read
@@ -100,7 +101,8 @@ class ManifestBuilder:
                       "pinned_before_data": self.exp.rules.get("pinned_before_data")},
             "environment": _environment(),
             "seeds": self.seeds,
-            "commands": [{"argv": self.argv, "exit_code": exit_code, "started": self.started, "finished": _now()}],
+            "commands": [*self.earlier_commands,
+                         {"argv": self.argv, "exit_code": exit_code, "started": self.started, "finished": _now()}],
             "overrides": self.exp.overrides,
             "outputs": [{"path": p.relative_to(directory).as_posix(), "sha256": sha256_file(p), "schema": schema}
                         for p, schema in self.outputs],

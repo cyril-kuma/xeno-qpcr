@@ -1,4 +1,4 @@
-"""Entry point `qpkg`. Implemented: `validate`, `plan compile`, `ingest`, `schema`, `fixture`.
+"""Entry point `qpkg`. Implemented: `validate`, `plan compile`, `ingest`, `qc`, `schema`, `fixture`.
 
 Every other command of design 7.1 is parsed so `--help` shows the whole surface, then raises
 `NotImplementedInPhase` from `main()`; the console wrapper turns that into exit code 1 and a message.
@@ -19,7 +19,6 @@ from ..model.errors import QpkgError
 
 # command -> (phase that implements it, one-line summary from design 7.1)
 PLANNED: dict[str, tuple[int, str]] = {
-    "qc": (2, "S3: verdict table, curve fits"),
     "gate": (2, "S4: gate decisions and re-run list"),
     "call": (2, "S5-S6: calls, specimen results, detection proportions, replicates"),
     "report": (3, "S7: report.md/html and MIQE checklist"),
@@ -70,6 +69,10 @@ def build_parser() -> argparse.ArgumentParser:
     ig = sub.add_parser("ingest", parents=[common], help="S1-S2: adapters, well-state, layout join, plate-map gate")
     ig.add_argument("experiment", metavar="EXP")
     ig.add_argument("--out", required=True)
+
+    qc = sub.add_parser("qc", parents=[common], help="S3: verdict table and internal-control flags")
+    qc.add_argument("experiment", metavar="EXP")
+    qc.add_argument("--in", dest="in_dir", required=True, metavar="DIR", help="the output folder of `ingest`")
 
     for name, (phase, summary) in PLANNED.items():
         sp = sub.add_parser(name, help=f"[Phase {phase}] {summary}")
@@ -129,6 +132,12 @@ def _dispatch(args: argparse.Namespace, parser: argparse.ArgumentParser, argv: l
         note = f"{ingest.QC_NOTE}: exit 0 only means the files were read, not that the data passed QC"
         print(json.dumps({"level": "warning", "message": note}) if args.log_json else f"{CLI_NAME}: {note}",
               file=sys.stderr)
+    elif args.command == "qc":
+        from . import qc
+
+        summary = qc.run(Path(args.experiment), Path(args.in_dir), [CLI_NAME, *argv],
+                         lambda message: _warn(args, message))
+        _say(args, f"qc complete: {args.in_dir}: {summary}")
     else:
         phase, summary = PLANNED[args.command]
         return todo(phase, f"`{CLI_NAME} {args.command}` ({summary})")

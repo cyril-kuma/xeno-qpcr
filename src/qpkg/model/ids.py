@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import hashlib
+import json
 import re
 from collections.abc import Callable
 from typing import Any
@@ -30,3 +32,9 @@ def normalise(series: Any, rule: str = "exact") -> pd.Series:
         groups = [" / ".join(sorted(g.raw)) for _, g in clashes.groupby("out", sort=True)]
         raise ConfigError([f"ids collide under rule {rule!r}: {g}" for g in groups])
     return out
+
+
+def verdict_id(scope: dict[str, Any], check_id: str, rules_hash: str) -> str:
+    """The deterministic id of a verdict: sha1(scope|check_id|rules_hash), first 12 hex digits (design 2.8)."""
+    text = f"{json.dumps(scope, sort_keys=True)}|{check_id}|{rules_hash}"
+    return hashlib.sha1(text.encode("utf-8")).hexdigest()[:12]
