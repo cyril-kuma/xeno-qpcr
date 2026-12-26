@@ -14,6 +14,7 @@ from ..model.registry import register_check
 from ..model.tables import FLOAT_DECIMALS
 from .evaluation import Context, Finding, exact, position
 from .rows import analyte_pairs
+from .window import run_mean_sd
 
 CHECK_ID = "positive_control_trend"
 _ROLE = CHECK_NEEDS["positive_control"][0]
@@ -22,14 +23,8 @@ _ANY = "*"
 
 def flagged_plates(means: dict[str, Any], k_sd: Any) -> list[str]:
     """The plates whose mean is farther than k SD from the other plates' means; needs three plates."""
-    out = []
-    for plate, mean in means.items():
-        others = [m for p, m in means.items() if p != plate]
-        centre = sum(others) / len(others)
-        variance = sum((m - centre) ** 2 for m in others) / (len(others) - 1)
-        if (mean - centre) ** 2 > exact(k_sd) ** 2 * variance:
-            out.append(plate)
-    return out
+    windows = run_mean_sd(list(means.values()), k_sd)
+    return [plate for plate, window in zip(means, windows) if window.status == "fail"]
 
 
 def _withheld(ctx: Context, plates: list[str], target_id: str) -> list[dict[str, str]]:

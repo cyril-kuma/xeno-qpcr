@@ -248,6 +248,9 @@ def positive_control_trend(exp: Experiment) -> list[str]:
     if section is not None and not required:
         out.append("rules.qc.positive_control_trend: unused, because positive_control_trend is not a required check")
     if required:
+        if "dependents" in exp.rules["checks"].get("positive_control_trend", {}).get("withholds", []):
+            out.append("rules.checks.positive_control_trend: withholds cannot name dependents, because a plate mean "
+                       "has no dependents; name this_target or plate")
         layouts = _used_layouts(exp)
         for target in exp.targets:
             if target.target_role == "internal_control" or not any(
