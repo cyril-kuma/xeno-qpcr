@@ -4,8 +4,8 @@ This addendum settles the vocabulary and the configuration rules that the Phase 
 quantification code share. It is the written specification of the oracle (`fixtures/synthetic/oracle.py`) and of the
 engine for these rules. Each rule is accepted by the schemas and, until the engine PR named in the registry
 (`src/qpkg/model/features.py`) flips its feature, refused by `qpkg validate` (exit 5, naming the feature).
-Executable now: sections 4 (`shift_le`), 5 (`run_mean_sd`), 6
-(`positive_control_trend`), 7 (`control:<role>`), 8 (per-target limits) and 12. The verdict side of section 3 is implemented, but
+Executable now: sections 4 (`shift_le`), 5 (`run_mean_sd`),
+6 (`positive_control_trend`), 7 (`control:<role>`), 8 (per-target limits) and 12. The verdict side of section 3 is implemented, but
 `group_by` stays refused until the gate applies it. The pipeline names of section 10 are the exception: they are selectable now and
 executed only from the owner PRs. Every number in an example is illustrative; the engine holds no acceptance default,
 and values live in profiles, fixtures and example configurations only.
@@ -159,7 +159,8 @@ the flagged plates in `observed`. The configured consequence (`on_fail` and `wit
 `checks.positive_control_trend`) governs; for this run-scope check `this_target` means the plate x target pairs of
 the flagged plates. This is the exception to section 3: the verdict's `withholds` holds those `{plate_id, target_id}`
 pairs, not the declared scopes, which would reach every plate. A `not_evaluable` trend names the target's pairs on
-every plate. `validate` refuses `dependents` in this check's `withholds`: a plate mean has no dependents. Leaving the plate under test out of its own reference is what lets a single drifting plate be seen.
+every plate. `validate` refuses `dependents` in this check's `withholds`: a plate mean has no dependents. Leaving the
+plate under test out of its own reference is what lets a single drifting plate be seen.
 
 **Worked example (k = 3).** Plate means 30.2 (G01), 30.1 (G02), 30.3 (G03), 32.4 (G04). G04 against the others
 (mu = 30.2, s = 0.1): the difference is 2.2, above 0.3, so G04 is flagged. G01 against the others

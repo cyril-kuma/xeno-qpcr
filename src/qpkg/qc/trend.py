@@ -28,7 +28,7 @@ def flagged_plates(means: dict[str, Any], k_sd: Any) -> list[str]:
 
 
 def _withheld(ctx: Context, plates: list[str], target_id: str) -> list[dict[str, str]]:
-    """The pairs `this_target` and `plate` name on the flagged plates; other scopes are resolved by the gate.
+    """The pairs `this_target` and `plate` name on the flagged plates (`validate` refuses `dependents`).
 
     This check's declared scopes would reach every plate, so the flagged pairs are named. A withholding check that
     names no scope closes its own pair (design 4.5), here on the flagged plates only.

@@ -95,7 +95,7 @@ def _row(check_id: str, plate: str, target: str, finding: Finding, rules_hash: s
 
 
 def evaluate(validated: Any, rules: dict[str, Any], exp: Experiment) -> Verdicts:
-    """Run every check the rules require, plus the two records of a passed ingest, over the whole run."""
+    """Run every check the rules require, the vendor cross-check and the two ingest records, over the run."""
     ctx = context(validated, rules, exp)
     rules_hash = hashlib.sha256(exp.rules_path.read_bytes()).hexdigest()
     # the vendor cross-check is information, so it runs whether or not a rule requires it

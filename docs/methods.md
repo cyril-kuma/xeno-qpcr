@@ -28,7 +28,7 @@ The gate is not built yet, so `qpkg` produces no calls at all today.
 | S0 | load and validate the configuration | Implemented | `config/` |
 | S1 | read instrument exports and check their integrity | Implemented (QuantStudio xlsx only) | `io/adapters/`, `qc/ingest_guard.py`, `qc/export_checks.py` |
 | S2 | well states, layout join, plate-map gate | Implemented | `qc/well_state.py`, `layout/`, `qc/plate_map_gate.py` |
-| S3 | QC checks and verdicts | Partly implemented (`qpkg qc`) | `qc/`; design 4.3-4.4, rule contracts 3-9 |
+| S3 | QC checks and verdicts | Partly implemented (`qpkg qc`) | `qc/`; design 4.3-4.4, rule contracts 3-9 and 12 |
 | S4 | gate and re-run list | Specified (Phase 2) | design 4.5, `qc/gate.py` (signature only) |
 | S5 | calling | Specified (Phase 2) | design 4.6, rule contracts 1-2, `calling/` (signatures only) |
 | S6 | quantification, specimen results, replicates, proportions | Specified (Phase 2) | design 4.6 and 4.8, rule contracts 1 and 9 |
@@ -64,11 +64,10 @@ Invalid configuration exits 5 (duplicate plate id: 3).
 
 Rules that are not run yet fall into two groups:
 
-- **Accepted but not run:** `curve_fit`, `replicate_dispersion`, `specificity` and `vendor_crosscheck` (a required one
-  gets a `not_evaluable` verdict), gate and calling settings, `detection_calls` and `absolute_quantification`.
-- **Refused (exit 5):** the replicate clause table, `withholds: {group_by}`, `run_mean_sd`, `positive_control_trend`,
-  per-target curve and dispersion limits, `quantity_unit`, `unit_conversion` and a standard-series `background`; also
-  the `relative_quantification` pipeline.
+- **Accepted but not run:** `specificity` (a required one gets a `not_evaluable` verdict), gate and calling settings,
+  `detection_calls` and `absolute_quantification`.
+- **Refused (exit 5):** the replicate clause table, `withholds: {group_by}`, `quantity_unit`, `unit_conversion` and a
+  standard-series `background`; also the `relative_quantification` pipeline.
 
 **No acceptance value lives in the engine.** A plan states the values or names a shipped profile
 (`"profile": "starter"`, `src/qpkg/config/profile_starter.yaml`: example values to be confirmed per assay); a value the
@@ -123,37 +122,40 @@ software and versions (manifest).
 ## QC checks (S3, partly implemented)
 
 `qpkg qc EXP --in DIR` reads the output folder of a completed `ingest`. It refuses the folder if the configuration,
-the ingest tables or the exports have changed since, and runs the plate-map gate again. It then writes one verdict
-`pass`, `fail` or `not_evaluable` for each check named in `rules.qc.required_checks`, on each plate and target it
-applies to, plus the records of the ingest integrity and plate-map checks. A `not_evaluable` verdict means the
+the ingest tables or the exports have changed since, and runs the plate-map gate again. It then writes `pass`, `fail`
+or `not_evaluable` verdicts for each check named in `rules.qc.required_checks`, on each plate and target it applies to
+(once per target across the run for `positive_control_trend`), plus `vendor_crosscheck`, required or not, and the
+records of the ingest integrity and plate-map checks. A `not_evaluable` verdict means the
 evidence is absent or the check is not built; it is never a pass. Control wells are judged by an expectation row per
 (control role, target role or target), and omitted wells are listed but not evaluated.
 
 | Check | Passes when | Status |
 |---|---|---|
 | `ntc_clean`, `extraction_blank_clean` | the control shows no amplification at or below the control cap | Implemented |
-| `positive_control` | the control amplifies, within the configured window (plate or run median) | Implemented |
+| `positive_control` | the control amplifies, within the configured window (plate median, run median or run mean +/- k SD) | Implemented |
 | `matrix_negative` | no analyte amplifies in the matrix-only control | Implemented |
 | `ipc_matrix_control` | the internal control meets its expectation row in the matrix control | Implemented |
 | `control:<role>` | a custom control role meets its expectation row | Implemented |
 | `standards_complete` | every routine level has at least `min_replicates_amplified` amplified wells, and at least `curve_fit.min_levels` levels do | Implemented |
-| `curve_fit` | R2, slope and efficiency of Cq against log10(quantity) are within limits | Phase 2: `not_evaluable` |
-| `replicate_dispersion` | standard replicate Cq range is within the limit | Phase 2: `not_evaluable` |
+| `curve_fit` | R2, slope and efficiency of Cq against log10(quantity) are within limits | Implemented |
+| `replicate_dispersion` | standard replicate Cq range is within the limit | Implemented |
 | `specificity` | validation plates show no off-target amplification; missing evidence is never "clean" | Phase 2: `not_evaluable` |
-| `vendor_crosscheck` | the package's own fit agrees with the vendor's (informational) | Phase 2: `not_evaluable` |
-| `positive_control_trend` | no plate's positive-control mean drifts from the other plates' | Refused by `validate` |
+| `vendor_crosscheck` | the package's own fit agrees with the vendor's (informational) | Implemented |
+| `positive_control_trend` | no plate's positive-control mean drifts from the other plates' | Implemented |
 
 The expectation outcome `shift_le` (a bounded Cq delay against a reference control) is implemented. A positive-control
 window centred on `reference_series` has no data source and is always `not_evaluable`.
 
 `qc` also writes `ipc_flags.csv`: whether the internal control worked, per sample, well or plate according to
-`ipc.scope`. The flags are inputs to calling and withhold nothing themselves.
+`ipc.scope`. The flags are inputs to calling and withhold nothing themselves. The standard-curve fits go to
+`curve_fits.csv`; the fit, dispersion and cross-check definitions are in
+[rule contracts 12](phase2-rule-contracts.md#12-curve-fit-dispersion-and-vendor-cross-check).
 
 **Verdicts are recorded, not yet enforced.** Without the gate, a failed check withholds nothing.
 
-*MIQE topics served:* NTC, extraction-blank, positive and matrix controls; inhibition testing. Not yet: calibration
-curve slope, intercept and r2; PCR efficiency and its confidence interval; tested linear range; repeatability; outlier
-handling.
+*MIQE topics served:* NTC, extraction-blank, positive and matrix controls; inhibition testing; calibration curve slope,
+intercept and r2; PCR efficiency and its confidence interval; repeatability of the standards. Not yet: tested linear
+range; outlier handling.
 
 ## Gate (S4, specified, Phase 2)
 
@@ -187,8 +189,8 @@ negative.
 
 ## Quantification and summaries (S6, specified, Phase 2)
 
-- **Curve.** Ordinary least squares of Cq on log10(quantity) over amplified standard wells, per plate x target;
-  efficiency (%) = (10^(-1/slope) - 1) x 100. Outliers are flagged, not dropped.
+- **Curve.** The S3 fit ([rule contracts 12](phase2-rule-contracts.md#12-curve-fit-dispersion-and-vendor-cross-check));
+  efficiency (%) = (10^(-1/slope) - 1) x 100.
 - **Quantity.** For positives on open pairs, 10^((Cq - intercept) / slope) with an interval. Values outside the
   standards' range are labelled.
 - **Specimen result.** `detected` if any analyte is positive; `not_detected` if all analytes are negative; otherwise
@@ -199,7 +201,7 @@ negative.
 
 Relative quantification is a registered name only and is refused.
 
-*MIQE topics served (once built):* calibration curves; statistical methods for uncertainty.
+*MIQE topics served (once built):* statistical methods for uncertainty.
 
 ## Reports and exports (S7, specified, Phase 3)
 
@@ -255,7 +257,7 @@ control in any control, including the matrix control). The profile also configur
 dependents, but that is inactive here: `specificity` is not a required check and no calling rule relies on it.
 
 **What runs today:** `plan compile`, `validate`, `ingest` and `qc` on generated exports. On this dataset `qc` writes
-190 verdicts: 5 `fail` (injected faults) and 42 `not_evaluable` (curve fit and replicate dispersion are not built).
+211 verdicts: 203 `pass` and 8 `fail` (five control checks, one curve fit, two replicate dispersions).
 **What does not:** the gate, calling and everything after them. The expected results for this dataset (252 calls: 48
 withheld, 161 negative, 30 positive, 13 invalid) come from the fixture's ground truth and from an independent oracle
 (`fixtures/synthetic/oracle.py`) that shares no code with the package. They are the target for Phase 2, not package
