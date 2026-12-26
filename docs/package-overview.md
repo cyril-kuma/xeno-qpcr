@@ -6,22 +6,23 @@ evidence checklist follow the guideline's topics; nothing here certifies or clai
 The package is specified in a [design document](project-record/package-design/report.md) (a dated record).
 The analysis method is described in [methods.md](methods.md). Its central rule: **QC is consumed,
 not reported.** Calling accepts only observations that have passed a gate, so a failed plate x target produces no
-positive or negative calls, only `withheld` ones and a re-run list. That gate is not built yet (verdicts are produced, nothing is withheld). This repository's legacy
+positive or negative calls, only `withheld` ones and a re-run list. The gate is built (`qpkg gate`); calling is not. This repository's legacy
 scripts do not do it either (see the [legacy banner](../README.md#legacy-pipeline-frozen)).
 
 ## Status
 
 Merged: Phase 0 (skeleton, synthetic fixture, oracle), Phase 1 (contracts, configuration, ingest, layout), the
 decoupling of the engine from study-specific values and controls, the Phase 2 rule contracts, export integrity checks,
-a second (gene-expression) fixture kind, and the per-plate verdict table (`qpkg qc`). The gate, calling and quantification are not built.
+a second (gene-expression) fixture kind, the per-plate verdict table (`qpkg qc`), and the gate (`qpkg gate`, `qpkg override add`). Calling and quantification are not built.
 
 | Exists and works | Scheduled (raises `NotImplementedInPhase`) |
 |---|---|
-| `qpkg validate`: schema and cross-field validation of a config set, every violation listed | `gate`, `call`, `run`, `override` (Phase 2) |
+| `qpkg validate`: schema and cross-field validation of a config set, every violation listed | `call`, `run` (Phase 2) |
 | `qpkg plan compile`: neutral plan (`neutral-0.1` / `0.2`) to a config set, defaults reported | `report`, `export`, `import`, `compare-legacy`, `miqe` (Phase 3) |
 | `qpkg ingest`: QuantStudio xlsx to validated observations, wells, audit, reconciliation, plates table and `run_manifest.json` | plugin discovery, `generic_csv` |
-| `qpkg qc EXP --in DIR`: `verdicts.csv` and `ipc_flags.csv` of an ingested run; nothing is withheld yet (no gate) | curve fit, dispersion, specificity, vendor cross-check: a required one is `not_evaluable` |
+| `qpkg qc EXP --in DIR`: `verdicts.csv` and `ipc_flags.csv` of an ingested run; `qpkg gate` then decides what is withheld | curve fit, dispersion, specificity, vendor cross-check: a required one is `not_evaluable` |
 | `qpkg schema emit` / `check`; `qpkg fixture generate` / `verify` | |
+| `qpkg gate` and `qpkg override add`: gate decisions, re-run list and hash-bound overrides, from a folder's `observations.csv` and `verdicts.csv` | |
 | `examples/`: a neutral two-target config set and one worked study example | |
 
 The Phase 2 rule vocabulary is specified in [phase2-rule-contracts.md](phase2-rule-contracts.md); `validate` refuses the extensions that

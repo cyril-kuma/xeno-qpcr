@@ -331,8 +331,7 @@ def test_group_by_must_name_a_sample_attribute(config, capsys):
     assert run(["validate", str(config / "experiment.yaml")]) == 5
     assert "withholds group_by 'batch' is not a sample attribute" in capsys.readouterr().err
     add_batch_column(config)
-    assert run(["validate", str(config / "experiment.yaml")]) == 5
-    assert "is not a sample attribute" not in capsys.readouterr().err
+    assert run(["validate", str(config / "experiment.yaml")]) == 0
 
 
 def test_shift_reference_role_is_a_declared_other_role_with_wells(config, capsys):

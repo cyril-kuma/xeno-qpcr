@@ -5,9 +5,9 @@ R01,Po,open,,,false
 R02,Pf,open,,replicate_dispersion,false
 R02,Pm,open,,,false
 R02,Po,open,,,false
-R03,Pf,open,,,false
-R03,Pm,open,,,false
-R03,Po,open,,,false
+R03,Pf,open,,ipc_matrix_control,false
+R03,Pm,open,,ipc_matrix_control,false
+R03,Po,open,,ipc_matrix_control,false
 R04,Pf,closed,ntc_clean,,true
 R04,Pm,closed,extraction_blank_clean,,true
 R04,Po,open,,,false
@@ -17,6 +17,6 @@ R05,Po,open,,,false
 R06,Pf,open,,,false
 R06,Pm,open,,,false
 R06,Po,closed,matrix_negative;positive_control,,true
-V01,Pf,open,,,false
-V01,Pm,open,,,false
-V01,Po,open,,,false
+V01,Pf,open,,specificity,false
+V01,Pm,open,,specificity,false
+V01,Po,open,,specificity,false

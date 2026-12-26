@@ -6,6 +6,7 @@ Floats are rounded here and nowhere else.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import math
 from collections.abc import Iterable, Mapping
@@ -76,13 +77,18 @@ def validate_table(name: str, frame: pd.DataFrame) -> list[dict[str, Any]]:
     return rows
 
 
-def write_table(name: str, frame: pd.DataFrame, path: Path) -> Path:
-    """Validate `frame` against schema `name` and write it as CSV (the only CSV write point)."""
+def table_text(name: str, frame: pd.DataFrame) -> str:
+    """Validate `frame` against schema `name` and serialise it exactly as `write_table` writes it."""
     rows = validate_table(name, frame)
     cols = columns_of(name)
     cells = [[json.dumps(v, sort_keys=True) if isinstance(v, (dict, list)) else v
               for v in (row.get(c) for c in cols)] for row in rows]
-    pd.DataFrame(cells, columns=cols, dtype=object).to_csv(path, index=False, lineterminator="\n")
+    return pd.DataFrame(cells, columns=cols, dtype=object).to_csv(index=False, lineterminator="\n")
+
+
+def write_table(name: str, frame: pd.DataFrame, path: Path) -> Path:
+    """Validate `frame` against schema `name` and write it as CSV (the only CSV write point)."""
+    Path(path).write_bytes(table_text(name, frame).encode("utf-8"))
     return path
 
 
@@ -166,5 +172,21 @@ class WellDesign(Table):
     schema_name = "well"
 
 
+class GateDecisions(Table):
+    schema_name = "gate_decision"
+
+
 class Verdicts(Table):
+    """The verdict table with the digest of its CSV bytes, which overrides are bound to (design 2.9)."""
+
     schema_name = "verdict"
+
+    def __init__(self, frame: pd.DataFrame, sha256: str = ""):
+        super().__init__(frame)
+        self.sha256 = sha256 or hashlib.sha256(table_text(self.schema_name, frame).encode("utf-8")).hexdigest()
+
+    @classmethod
+    def read(cls, path: Path) -> Verdicts:
+        """A `verdicts.csv`; the digest is that of the file as it is on disk."""
+        frame = read_table(cls.schema_name, path)
+        return cls(frame, hashlib.sha256(Path(path).read_bytes()).hexdigest())

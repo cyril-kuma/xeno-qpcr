@@ -42,9 +42,11 @@ def test_usage_errors_exit_1_not_2(capsys):
 
 # Entry points that later phases implement; each must say so rather than return something.
 PENDING = """calling.collapse calling.engine calling.sensitivity cq.estimator io.adapters.generic_csv io.adapters.rdes
-io.adapters.rdml io.export.rdes io.export.rdml_v13 io.export.tables plugins provenance.overrides
-qc.dispersion qc.gate qc.specificity qc.standard_curve quant.absolute report.html report.markdown
+io.adapters.rdml io.export.rdes io.export.rdml_v13 io.export.tables plugins
+qc.dispersion qc.specificity qc.standard_curve quant.absolute report.html report.markdown
 report.miqe report.rerun stats.balance stats.proportion stats.replicates""".split()
+# refuses ungated input before it says it is pending (T-BYPASS)
+GATED = ("calling.engine", "call")
 
 
 def test_every_pending_function_raises_not_implemented_in_phase():
@@ -52,14 +54,14 @@ def test_every_pending_function_raises_not_implemented_in_phase():
     for name in PENDING:
         module = importlib.import_module(f"qpkg.{name}")
         for fn_name, fn in inspect.getmembers(module, inspect.isfunction):
-            if fn.__module__ != module.__name__ or fn_name.startswith("_"):
+            if fn.__module__ != module.__name__ or fn_name.startswith("_") or (name, fn_name) == GATED:
                 continue
             params = inspect.signature(fn).parameters
             args = [None] * sum(1 for p in params.values() if p.default is inspect.Parameter.empty)
             with pytest.raises(NotImplementedInPhase):
                 fn(*args)
             checked += 1
-    assert checked >= 25
+    assert checked >= 22
 
 
 def test_phase_message_names_the_phase():

@@ -74,6 +74,8 @@ class ManifestBuilder:
         self.outputs: list[tuple[Path, str]] = []
         self.earlier_commands: list[dict] = []      # of the runs whose outputs this manifest carries forward
         self.notes: list[str] = []
+        self.overrides: list[dict] = list(exp.overrides)     # the gate replaces these with the records it applied
+        self.gate: dict[str, Any] | None = None
         self.seeds = record_seed(empty_seeds(), "design", exp.doc.get("design", {}).get("seed"))
         # hashed at load time, so the manifest describes the files that were actually read
         self.config_files = [{"path": p.relative_to(exp.root).as_posix() if p.is_relative_to(exp.root) else str(p),
@@ -103,11 +105,13 @@ class ManifestBuilder:
             "seeds": self.seeds,
             "commands": [*self.earlier_commands,
                          {"argv": self.argv, "exit_code": exit_code, "started": self.started, "finished": _now()}],
-            "overrides": self.exp.overrides,
+            "overrides": self.overrides,
             "outputs": [{"path": p.relative_to(directory).as_posix(), "sha256": sha256_file(p), "schema": schema}
                         for p, schema in self.outputs],
             "notes": self.notes,
         }
+        if self.gate is not None:
+            doc["gate"] = self.gate
         errors = schema_errors("manifest", doc)
         if errors:
             raise SchemaViolation("\n".join(errors))

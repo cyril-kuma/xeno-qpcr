@@ -1,0 +1,66 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "qpkg.rerun_list/1",
+  "title": "qpkg.rerun_list/1",
+  "type": "object",
+  "required": [
+    "section",
+    "plate_id",
+    "target_id",
+    "failing_verdict_ids",
+    "reason_codes",
+    "corrective_actions",
+    "n_calls_withheld",
+    "suggested_action"
+  ],
+  "properties": {
+    "section": {
+      "enum": [
+        "withheld",
+        "review"
+      ]
+    },
+    "plate_id": {
+      "type": "string"
+    },
+    "target_id": {
+      "type": "string"
+    },
+    "failing_verdict_ids": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "reason_codes": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "corrective_actions": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "n_calls_withheld": {
+      "type": "integer"
+    },
+    "suggested_action": {
+      "type": "string"
+    },
+    "withheld_samples": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.\\-]*$"
+    }
+  }
+}

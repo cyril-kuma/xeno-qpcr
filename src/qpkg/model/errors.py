@@ -49,3 +49,15 @@ class PlateMapError(QpkgError):
 
 class SchemaViolation(QpkgError):
     exit_code = Exit.SCHEMA_VIOLATION
+
+
+class InvalidOverride(QpkgError):
+    """An override that names no blocking verdict, has no written reason or was made for another verdict table."""
+
+    exit_code = Exit.INVALID_OVERRIDE
+
+
+class GateBypassError(QpkgError, RuntimeError):
+    """Something other than the gate tried to produce or stand in for gated observations (design 4.7)."""
+
+    exit_code = Exit.GATE_VIOLATION

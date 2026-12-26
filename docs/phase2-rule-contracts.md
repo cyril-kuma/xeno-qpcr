@@ -4,8 +4,7 @@ This addendum settles the vocabulary and the configuration rules that the Phase 
 quantification code share. It is the written specification of the oracle (`fixtures/synthetic/oracle.py`) and of the
 engine for these rules. Each rule is accepted by the schemas and, until the engine PR named in the registry
 (`src/qpkg/model/features.py`) flips its feature, refused by `qpkg validate` (exit 5, naming the feature).
-Executable now: sections 4 (`shift_le`) and 7 (`control:<role>`). The verdict side of section 3 is implemented, but
-`group_by` stays refused until the gate applies it. The pipeline names of section 10 are the exception: they are selectable now and
+Executable now: sections 3 (`group_by`), 4 (`shift_le`) and 7 (`control:<role>`). The pipeline names of section 10 are the exception: they are selectable now and
 executed only from the owner PRs. Every number in an example is illustrative; the engine holds no acceptance default,
 and values live in profiles, fixtures and example configurations only.
 
@@ -101,6 +100,16 @@ has no group to name (no wells, a sample without the value, a level omitted in f
 extraction blank `ExB_E1` is a member of E1 and amplifies at Cq 36 for target A, so `extraction_blank_clean` fails
 with `scope.group = {attribute: batch, value: E1}`. With `withholds: [{group_by: batch}]`, the calls of S_001-S_005 for target A are
 withheld and those of S_006-S_010 stay callable (subject to their own verdicts).
+
+**At the gate.** A sample with no value for the attribute is withheld too, and a failing verdict without a
+`scope.group` withholds the target on every plate: nobody can tell which samples are clean. A `not_evaluable` verdict
+without a group that records `this_target` closes its own pair only; the stand-in for a missing verdict records
+nothing, so it withholds the target on every plate. A verdict is grouped by the `group_by` it
+declares; the configured entries apply only when it declares none. A pair with only some
+samples withheld stays `open` and lists them in `withheld_samples` and in the re-run list. A `scope.group.value` that
+no listed sample has for that attribute is refused (exit 9). A verdict of a `withhold` check that did not pass and
+blocks nothing is listed in `review_checks` and in the `review` section of the re-run list: one with nothing to close
+(for example a `dependents` entry on an analyte), or a `not_evaluable` one under `gate.not_evaluable_as: pass`.
 
 ## 4 Expectation outcome `shift_le` (probe P03)
 

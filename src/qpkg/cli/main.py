@@ -1,4 +1,5 @@
-"""Entry point `qpkg`. Implemented: `validate`, `plan compile`, `ingest`, `qc`, `schema`, `fixture`.
+"""Entry point `qpkg`. Implemented: `validate`, `plan compile`, `ingest`, `qc`, `gate`, `override add`,
+`schema`, `fixture`.
 
 Every other command of design 7.1 is parsed so `--help` shows the whole surface, then raises
 `NotImplementedInPhase` from `main()`; the console wrapper turns that into exit code 1 and a message.
@@ -19,11 +20,9 @@ from ..model.errors import QpkgError
 
 # command -> (phase that implements it, one-line summary from design 7.1)
 PLANNED: dict[str, tuple[int, str]] = {
-    "gate": (2, "S4: gate decisions and re-run list"),
     "call": (2, "S5-S6: calls, specimen results, detection proportions, replicates"),
     "report": (3, "S7: report.md/html and MIQE checklist"),
     "run": (2, "S0-S7 chained"),
-    "override": (2, "override add: validated append of an override record"),
     "export": (3, "rdes | rdml13 | tables"),
     "import": (3, "create plates.csv rows + observations from RDML/RDES"),
     "compare-legacy": (3, "comparison report against legacy outputs"),
@@ -73,6 +72,25 @@ def build_parser() -> argparse.ArgumentParser:
     qc = sub.add_parser("qc", parents=[common], help="S3: verdict table and internal-control flags")
     qc.add_argument("experiment", metavar="EXP")
     qc.add_argument("--in", dest="in_dir", required=True, metavar="DIR", help="the output folder of `ingest`")
+
+    ga = sub.add_parser("gate", parents=[common], help="S4: gate decisions and re-run list")
+    ga.add_argument("experiment", metavar="EXP")
+    ga.add_argument("--in", dest="source", required=True, metavar="DIR", help="holds observations.csv and verdicts.csv")
+    ga.add_argument("--out", required=True)
+    ga.add_argument("--overrides", help="override records (default: the file the experiment names)")
+    ga.add_argument("--fail-on-closed", action="store_true", help="exit 10 when any plate x target pair is closed")
+
+    ov = sub.add_parser("override", parents=[common], help="override add: validated append of an override record")
+    ov.add_argument("action", choices=["add"])
+    ov.add_argument("experiment", metavar="EXP")
+    ov.add_argument("--in", dest="source", required=True, metavar="DIR", help="holds observations.csv and verdicts.csv")
+    ov.add_argument("--plate", required=True)
+    ov.add_argument("--target", required=True)
+    ov.add_argument("--verdict", action="append", required=True, help="verdict id to waive (repeatable)")
+    ov.add_argument("--reason", required=True, help="written reason, at least 30 characters")
+    ov.add_argument("--author", required=True)
+    ov.add_argument("--overrides", help="file to append to (default: the file the experiment names, which must "
+                                     "already exist, for example holding [])")
 
     for name, (phase, summary) in PLANNED.items():
         sp = sub.add_parser(name, help=f"[Phase {phase}] {summary}")
@@ -138,6 +156,23 @@ def _dispatch(args: argparse.Namespace, parser: argparse.ArgumentParser, argv: l
         summary = qc.run(Path(args.experiment), Path(args.in_dir), [CLI_NAME, *argv],
                          lambda message: _warn(args, message))
         _say(args, f"qc complete: {args.in_dir}: {summary}")
+    elif args.command == "gate":
+        from . import gate
+
+        closed, code = gate.run(Path(args.experiment), Path(args.source), Path(args.out),
+                          Path(args.overrides) if args.overrides else None, [CLI_NAME, *argv],
+                          lambda message: _warn(args, message), args.fail_on_closed)
+        _say(args, f"gate complete: {closed} plate x target pair(s) closed: {args.out}")
+        return int(code)
+    elif args.command == "override":
+        from . import gate
+
+        record, path = gate.add_override(
+            Path(args.experiment), Path(args.source), Path(args.overrides) if args.overrides else None,
+            {"plate_id": args.plate, "target_id": args.target,
+             "verdict_ids": args.verdict, "reason": args.reason, "author": args.author},
+            lambda message: _warn(args, message))
+        _say(args, f"recorded override {record['override_id']} in {path}")
     else:
         phase, summary = PLANNED[args.command]
         return todo(phase, f"`{CLI_NAME} {args.command}` ({summary})")

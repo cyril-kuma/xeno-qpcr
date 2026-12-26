@@ -11,7 +11,7 @@ from qpkg.model import emit as emit_mod
 from qpkg.model.schema_defs import SCHEMA_NAMES, build_schema
 
 EXPECTED = {"experiment", "plate", "instrument", "assay", "well", "observation", "expectation", "sample", "verdict",
-            "gate_decision", "override", "call", "manifest", "rules", "layout", "plan", "assignment", "ingest_audit",
+            "gate_decision", "rerun_list", "override", "call", "manifest", "rules", "layout", "plan", "assignment", "ingest_audit",
             "plate_map_validation", "specimen_reconciliation", "specimen_result", "plan_compile_report",
             "ipc_flag"}
 

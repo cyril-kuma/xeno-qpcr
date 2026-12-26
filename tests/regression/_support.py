@@ -108,7 +108,8 @@ class Results:
 
     @property
     def rerun(self) -> pd.DataFrame:
-        return self.table("rerun_list")
+        frame = self.table("rerun_list")
+        return frame[frame.section == "withheld"]
 
     @property
     def pairs(self) -> pd.DataFrame:

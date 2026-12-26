@@ -19,7 +19,7 @@ values and the claim the data may support are all configuration. The *Plasmodium
 
 The central rule of the design: **QC is consumed, not reported.** Calling will accept only observations that have
 passed a gate, so a failed plate x target yields `withheld` calls and a re-run list, never `positive` or `negative`.
-The gate is not built yet, so `qpkg` produces no calls at all today.
+The gate is built (`qpkg gate`) but calling is not, so `qpkg` produces no calls at all today.
 
 ## Stages
 
@@ -29,7 +29,7 @@ The gate is not built yet, so `qpkg` produces no calls at all today.
 | S1 | read instrument exports and check their integrity | Implemented (QuantStudio xlsx only) | `io/adapters/`, `qc/ingest_guard.py`, `qc/export_checks.py` |
 | S2 | well states, layout join, plate-map gate | Implemented | `qc/well_state.py`, `layout/`, `qc/plate_map_gate.py` |
 | S3 | QC checks and verdicts | Partly implemented (`qpkg qc`) | `qc/`; design 4.3-4.4, rule contracts 3-9 |
-| S4 | gate and re-run list | Specified (Phase 2) | design 4.5, `qc/gate.py` (signature only) |
+| S4 | gate and re-run list | Implemented | `qc/gate.py`, `cli/gate.py` |
 | S5 | calling | Specified (Phase 2) | design 4.6, rule contracts 1-2, `calling/` (signatures only) |
 | S6 | quantification, specimen results, replicates, proportions | Specified (Phase 2) | design 4.6 and 4.8, rule contracts 1 and 9 |
 | S7 | report, MIQE checklist, exports | Specified (Phase 3) | design 6 and 7 |
@@ -66,7 +66,7 @@ Rules that are not run yet fall into two groups:
 
 - **Accepted but not run:** `curve_fit`, `replicate_dispersion`, `specificity` and `vendor_crosscheck` (a required one
   gets a `not_evaluable` verdict), gate and calling settings, `detection_calls` and `absolute_quantification`.
-- **Refused (exit 5):** the replicate clause table, `withholds: {group_by}`, `run_mean_sd`, `positive_control_trend`,
+- **Refused (exit 5):** the replicate clause table, `run_mean_sd`, `positive_control_trend`,
   per-target curve and dispersion limits, `quantity_unit`, `unit_conversion` and a standard-series `background`; also
   the `relative_quantification` pipeline.
 
@@ -149,18 +149,18 @@ window centred on `reference_series` has no data source and is always `not_evalu
 `qc` also writes `ipc_flags.csv`: whether the internal control worked, per sample, well or plate according to
 `ipc.scope`. The flags are inputs to calling and withhold nothing themselves.
 
-**Verdicts are recorded, not yet enforced.** Without the gate, a failed check withholds nothing.
+**Verdicts are recorded here and enforced by the gate** (`qpkg gate`, below); `qc` itself withholds nothing.
 
 *MIQE topics served:* NTC, extraction-blank, positive and matrix controls; inhibition testing. Not yet: calibration
 curve slope, intercept and r2; PCR efficiency and its confidence interval; tested linear range; repeatability; outlier
 handling.
 
-## Gate (S4, specified, Phase 2)
+## Gate (S4, implemented: `qpkg gate`)
 
 A plate x target is `closed` when any verdict that withholds it is `fail` or `not_evaluable`; `not_evaluable` does not
 close when `gate.not_evaluable_as` is `pass` (default `fail`). `review` verdicts are listed but do not close. A verdict
 can withhold its own target, dependent targets, the whole plate, or (rule contracts 3) every sample sharing a sample
-attribute with the failing control; this last form is refused today. A written override can waive named verdicts,
+attribute with the failing control. A written override can waive named verdicts,
 giving `open_override`. Closed pairs go to a re-run list with reason codes. A `specificity` verdict that is `fail`, or
 `not_evaluable` under the same setting, closes dependents only when a calling rule relies on specificity.
 
@@ -254,9 +254,9 @@ corrective actions, and the exceptions (replicate dispersion goes to review, and
 control in any control, including the matrix control). The profile also configures a specificity failure to withhold
 dependents, but that is inactive here: `specificity` is not a required check and no calling rule relies on it.
 
-**What runs today:** `plan compile`, `validate`, `ingest` and `qc` on generated exports. On this dataset `qc` writes
+**What runs today:** `plan compile`, `validate`, `ingest`, `qc` and `gate` on generated exports. On this dataset `qc` writes
 190 verdicts: 5 `fail` (injected faults) and 42 `not_evaluable` (curve fit and replicate dispersion are not built).
-**What does not:** the gate, calling and everything after them. The expected results for this dataset (252 calls: 48
+**What does not:** calling and everything after them. The expected results for this dataset (252 calls: 48
 withheld, 161 negative, 30 positive, 13 invalid) come from the fixture's ground truth and from an independent oracle
 (`fixtures/synthetic/oracle.py`) that shares no code with the package. They are the target for Phase 2, not package
 output.

@@ -6,6 +6,12 @@ why**. The oracle and the package are updated together (design 8.6).
 
 ## Entries
 
+### Phase 2 gate - review items on every pair they are about
+
+Only `gate_decisions.csv` changes. A failing `review` verdict without a target (`specificity`), or on the
+internal-control target (`ipc_matrix_control`), is now listed in `review_checks` of every pair of its plate; before,
+only a verdict naming the pair's own target was listed, so these appeared nowhere (design 4.5, F06).
+
 ### Phase 0 - initial fixture and oracle
 
 - Vendored the `syn-core` generator and plan (seed 20261225). Two edits: optional plan argument; the OLS fit

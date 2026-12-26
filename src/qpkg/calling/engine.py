@@ -8,13 +8,14 @@ from __future__ import annotations
 from typing import Any
 
 from .._unimplemented import todo
+from ..model.errors import GateBypassError
+from ..qc.gate import require_gated
 
-
-class GateBypassError(RuntimeError):
-    """Raised when calling is handed anything but a gate-constructed GatedObservations (design 4.7, exit 8)."""
+__all__ = ["GateBypassError", "call", "collapse_specimens"]
 
 
 def call(gated: Any, rules: Any, curve_fits: Any, exp: Any) -> Any:
+    require_gated(gated)
     return todo(2, "calling.engine.call")
 
 

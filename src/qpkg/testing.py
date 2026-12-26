@@ -1,7 +1,6 @@
 """Helpers for the acceptance suite (design 8.3 T-LOW, 3.3): legitimate ways to build gated frames in tests.
 
-`import_graph`, `metadata_view` and `validated_observations` are real; the gate helpers arrive with the gate
-(Phase 2) and are built on it, never around it.
+The gate helpers are built on the gate, never around it.
 """
 
 from __future__ import annotations
@@ -15,17 +14,45 @@ from pathlib import Path
 from typing import Any
 
 from . import __version__, _identity
-from ._unimplemented import todo
+
+_GATE_PLATE, _GATE_TARGET, _GATE_WELL, _GATE_SAMPLE = "P1", "T1", "A1", "S1"
+_GATE_CHECK, _GATE_RULES_HASH = "ntc_clean", "qpkg.testing"
 
 
 def passing_verdicts() -> Any:
     """A verdict table in which every check passes, to be fed to the REAL gate."""
-    return todo(2, "testing.passing_verdicts")
+    import pandas as pd
+
+    from .model.tables import Verdicts
+
+    return Verdicts.validate(pd.DataFrame([{
+        "verdict_id": "pass-1", "check_id": _GATE_CHECK, "status": "pass", "on_fail": "withhold",
+        "scope": {"level": "plate_target", "plate_id": _GATE_PLATE, "target_id": _GATE_TARGET},
+        "rules_hash": _GATE_RULES_HASH}]))
 
 
 def gated_frame(cq: float, verdicts: Any) -> Any:
-    """A one-row GatedObservations built by running the real gate on `verdicts`."""
-    return todo(2, "testing.gated_frame")
+    """A one-row GatedObservations built by running the real plate-map gate and the real gate on `verdicts`."""
+    import pandas as pd
+
+    from .model.tables import Observations, WellDesign
+    from .model.types import Experiment, PlateRow, Target
+    from .qc.gate import apply_gate
+    from .qc.plate_map_gate import ReconcilePolicy, reconcile
+
+    key = {"plate_id": _GATE_PLATE, "well": _GATE_WELL, "target_id": _GATE_TARGET}
+    observed = Observations.validate(pd.DataFrame([{
+        **key, "state": "amplified", "cq": cq, "cq_vendor": cq, "censored_at_cycle": None,
+        "sample_name": _GATE_SAMPLE, "task": "unknown"}]))
+    design = WellDesign.validate(pd.DataFrame([{**key, "role": "sample", "sample_id": _GATE_SAMPLE}]))
+    rules = {"checks": {_GATE_CHECK: {"on_fail": "withhold", "withholds": ["this_target"]}},
+             "qc": {"required_checks": [_GATE_CHECK]}, "expectations": []}
+    exp = Experiment.model_construct(
+        doc={}, rules=rules, samples=None,
+        targets=[Target(target_id=_GATE_TARGET, reporter="dye", chemistry="probe", target_role="analyte")],
+        plates=[PlateRow(plate_id=_GATE_PLATE, layout="one", plate_class="routine", source_file="-", adapter="-")])
+    validated = reconcile(observed, design, ReconcilePolicy({}))
+    return apply_gate(validated, verdicts, rules, exp=exp, rules_hash=_GATE_RULES_HASH)[0]
 
 
 def validated_observations(variant: str) -> Any:
