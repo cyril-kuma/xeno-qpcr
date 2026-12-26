@@ -1,4 +1,4 @@
-"""Registry of the Phase 0 fixture variants (design 8.2): descriptors, specs and derivations.
+"""Registry of the fixture variants (design 8.2 and `syn-rtq-rel`): descriptors, specs and derivations.
 
 SYNTHETIC DATA ONLY. Variants are either `core` (the vendored generator), `derived` (a deterministic edit of
 a parent variant's exports/ground truth) or `generated` (gen_variant.py from a JSON spec).
