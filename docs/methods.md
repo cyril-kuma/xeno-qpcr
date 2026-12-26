@@ -249,10 +249,10 @@ Values stated by the plan:
 | positive-control window | plate median +/- 2 Cq |
 
 The plan also states the consequence of a plate failure (withhold the plate x target), which the other required checks
-take. From the `starter` profile: the standard-quantity tolerance (0.01), control sample names, corrective actions, and
-the exceptions (dispersion and internal-control matrix failures go to review). The profile also configures a
-specificity failure to withhold dependents, but that is inactive here: `specificity` is not a required check and no
-calling rule relies on it.
+take on the analyte targets. From the `starter` profile: the standard-quantity tolerance (0.01), control sample names,
+corrective actions, and the exceptions (replicate dispersion goes to review, and so does a failure on the internal
+control in any control, including the matrix control). The profile also configures a specificity failure to withhold
+dependents, but that is inactive here: `specificity` is not a required check and no calling rule relies on it.
 
 **What runs today:** `plan compile`, `validate`, `ingest` and `qc` on generated exports. On this dataset `qc` writes
 190 verdicts: 5 `fail` (injected faults) and 42 `not_evaluable` (curve fit and replicate dispersion are not built).
