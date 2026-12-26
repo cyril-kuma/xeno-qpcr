@@ -6,6 +6,7 @@ rules:
 replicate_policy: {positive_if: any, max_sample_replicate_range_cq: 1.5}
 positive_window: {center: plate_median, half_width_cq: 2.0}
 standards: {quantity_rel_tolerance: 0.01}
+specificity: {required_evidence: {host_negative_wells: 1, own_positive_wells: 1}}
 curve_min_levels: 5
 standards_complete: {min_replicates_amplified: 1, routine_levels_required: all}
 checks:

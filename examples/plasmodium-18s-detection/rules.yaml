@@ -65,6 +65,10 @@ qc:
   replicate_dispersion:
     max_std_replicate_range_cq: 1.0
   control_amplification_cq_max: 40
+  specificity:
+    required_evidence:
+      host_negative_wells: 1
+      own_positive_wells: 1
 gate:
   not_evaluable_as: fail
   rerun_list: true

@@ -224,6 +224,16 @@
       "source": "derived"
     },
     {
+      "key": "specificity",
+      "value": {
+        "required_evidence": {
+          "host_negative_wells": 1,
+          "own_positive_wells": 1
+        }
+      },
+      "source": "profile"
+    },
+    {
       "key": "replicate_policy",
       "value": {
         "positive_if": "any",
@@ -424,6 +434,6 @@
   ],
   "profile": {
     "name": "starter",
-    "sha256": "5fba5759f48c5796f7e379f2d25b6e549a6e3a2b32ea19c3683a8809e8e38d93"
+    "sha256": "15c313c0c54b85f2d04166b5a27b65d27d2fe0664f826755397f34f46ac090f9"
   }
 }

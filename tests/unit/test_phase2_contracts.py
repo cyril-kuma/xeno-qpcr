@@ -146,7 +146,7 @@ def schema_problems(root: Path) -> list[str]:
 
 
 def test_there_is_a_probe_for_every_feature():
-    assert {feature for _, feature, _ in PROBES} == set(features.FEATURES)
+    assert {feature for _, feature, _ in PROBES} == {f for f, x in features.FEATURES.items() if not x.executable}
 
 
 @pytest.mark.parametrize("probe, feature, mutate", PROBES, ids=IDS)

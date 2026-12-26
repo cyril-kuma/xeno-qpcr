@@ -243,6 +243,33 @@
         },
         "control_amplification_cq_max": {
           "type": "number"
+        },
+        "specificity": {
+          "type": "object",
+          "required": [
+            "required_evidence"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "required_evidence": {
+              "type": "object",
+              "required": [
+                "host_negative_wells",
+                "own_positive_wells"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "host_negative_wells": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "own_positive_wells": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            }
+          }
         }
       }
     },

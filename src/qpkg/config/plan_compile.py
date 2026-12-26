@@ -260,6 +260,9 @@ def _rules(plan: dict, values: _Values, ipc_scope: str, kinds: set[str], require
     if "replicate_dispersion" in required:
         qc["replicate_dispersion"] = {"max_std_replicate_range_cq": need("max_std_replicate_range_cq", "rules")}
     qc["control_amplification_cq_max"] = values.control_cap(given)
+    # limits a plan states without the check are written too, so that loading the result refuses them
+    if ("specificity" in checks or "specificity" in plan) and (evidence := values.pick("specificity")) is not None:
+        qc["specificity"] = evidence
     replicate_policy = need("replicate_policy")
     ipc: dict[str, Any] = {"scope": ipc_scope}
     if has_ipc:

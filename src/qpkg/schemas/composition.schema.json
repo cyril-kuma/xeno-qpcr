@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "qpkg.composition/1",
+  "title": "qpkg.composition/1",
+  "type": "object",
+  "required": [
+    "plate_id",
+    "well",
+    "target_id",
+    "sample_id",
+    "expected"
+  ],
+  "properties": {
+    "plate_id": {
+      "$ref": "#/$defs/id"
+    },
+    "well": {
+      "type": "string",
+      "pattern": "^([A-Z]|A[A-F])([1-9][0-9]?|100)$"
+    },
+    "target_id": {
+      "$ref": "#/$defs/id"
+    },
+    "sample_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "expected": {
+      "enum": [
+        "present",
+        "absent"
+      ]
+    },
+    "material": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "enum": [
+        "host_negative",
+        "target_positive",
+        "other",
+        null
+      ]
+    }
+  },
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.\\-]*$"
+    }
+  }
+}
