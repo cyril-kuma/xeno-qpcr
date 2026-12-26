@@ -1,0 +1,180 @@
+{
+  "_label": "SYNTHETIC - simulated data, never real",
+  "plan_version": "neutral-0.1",
+  "profile": "starter",
+  "instrument_profile": {
+    "id": "generic_384",
+    "plate_rows": 16,
+    "plate_cols": 24,
+    "dyes": [
+      "FAM",
+      "VIC"
+    ],
+    "passive_reference": "ROX",
+    "export_dialect": "quantstudio_xlsx_v1",
+    "n_cycles": 45
+  },
+  "assays": [
+    {
+      "id": "TGT",
+      "reporter": "FAM",
+      "chemistry": "hydrolysis_probe",
+      "role": "analyte",
+      "block_col": 0,
+      "block_row": 0
+    },
+    {
+      "id": "REF",
+      "reporter": "VIC",
+      "chemistry": "hydrolysis_probe",
+      "role": "reference",
+      "block_col": 12,
+      "block_row": 0
+    }
+  ],
+  "layout": {
+    "kind": "target_blocks",
+    "controls_per_target": {
+      "ntc": 2,
+      "no_rt": 2,
+      "positive": 2
+    },
+    "sample_slots_per_plate": 16,
+    "sample_replicates_per_target": 1,
+    "block_template": {
+      "controls": {
+        "no_rt": [
+          [
+            2,
+            2
+          ],
+          [
+            3,
+            2
+          ]
+        ]
+      },
+      "names": {
+        "no_rt": "NoRT_{target}"
+      }
+    }
+  },
+  "control_expectations": {
+    "ntc": {
+      "analyte": "undetermined",
+      "reference": "undetermined"
+    },
+    "no_rt": {
+      "analyte": "undetermined",
+      "reference": "undetermined"
+    },
+    "positive": {
+      "analyte": "amplify",
+      "reference": "amplify"
+    },
+    "sample": {
+      "analyte": "any",
+      "reference": "any"
+    }
+  },
+  "control_roles": [
+    {
+      "role": "ntc",
+      "pattern": "^NTC_"
+    },
+    {
+      "role": "no_rt",
+      "pattern": "^NoRT_"
+    },
+    {
+      "role": "positive",
+      "pattern": "^Pos_"
+    }
+  ],
+  "required_checks": [
+    "ntc_clean",
+    "positive_control"
+  ],
+  "rules": {
+    "positive_cq_max": 40,
+    "plate_failure_consequence": "withhold_calls_for_plate_target"
+  },
+  "plates": [
+    {
+      "plate_id": "Q01",
+      "class": "routine",
+      "file": "Q01.xlsx",
+      "replicates": 1,
+      "slots": [
+        "CAL_001",
+        "CAL_002",
+        "CAL_003",
+        "CAL_004",
+        "CAL_005",
+        "CAL_006",
+        "CAL_007",
+        "CAL_008",
+        "TRT_001",
+        "TRT_002",
+        "TRT_003",
+        "TRT_004",
+        "TRT_005",
+        "TRT_006",
+        "TRT_007",
+        "TRT_008"
+      ]
+    },
+    {
+      "plate_id": "Q02",
+      "class": "routine",
+      "file": "Q02.xlsx",
+      "replicates": 1,
+      "slots": [
+        "CAL_009",
+        "CAL_010",
+        "CAL_011",
+        "CAL_012",
+        "CAL_013",
+        "CAL_014",
+        "CAL_015",
+        "CAL_016",
+        "TRT_009",
+        "TRT_010",
+        "TRT_011",
+        "TRT_012",
+        "TRT_013",
+        "TRT_014",
+        "TRT_015",
+        "TRT_016"
+      ]
+    },
+    {
+      "plate_id": "Q03",
+      "class": "routine",
+      "file": "Q03.xlsx",
+      "replicates": 1,
+      "slots": [
+        "CAL_017",
+        "CAL_018",
+        "CAL_019",
+        "CAL_020",
+        "CAL_021",
+        "CAL_022",
+        "CAL_023",
+        "CAL_024",
+        "TRT_017",
+        "TRT_018",
+        "TRT_019",
+        "TRT_020",
+        "TRT_021",
+        "TRT_022",
+        "TRT_023",
+        "TRT_024"
+      ]
+    }
+  ],
+  "design": {
+    "seed": null,
+    "primary": {}
+  }
+}

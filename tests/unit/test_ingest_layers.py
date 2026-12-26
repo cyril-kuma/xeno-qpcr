@@ -247,7 +247,7 @@ def test_schema_check_reports_drift(tmp_path, capsys):
     assert "well.schema.json: differs" in capsys.readouterr().err
 
 
-@pytest.mark.parametrize("variant", ["syn-core", "syn-384", "syn-v1"])
+@pytest.mark.parametrize("variant", ["syn-core", "syn-384", "syn-v1", "syn-rtq-rel"])
 def test_fixture_variant_ingests_with_zero_mismatches(variant, tmp_path):
     fixtures = find_fixture_dir()
     load_tool(fixtures).generate(tmp_path / "data", variants=[variant])

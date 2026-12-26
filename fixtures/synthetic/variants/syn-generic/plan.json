@@ -46,6 +46,96 @@
     "reporter": "Cy5"
   },
   "geometry": "96_blocks",
+  "design": {
+    "kind": "detection",
+    "sample": {
+      "role": "sample",
+      "task": "UNKNOWN"
+    },
+    "controls": [
+      {
+        "role": "standard",
+        "slot": "std",
+        "name": "{target}_STD_{level}",
+        "pattern": "_STD_",
+        "task": "STANDARD",
+        "behavior": "standards",
+        "vendor_stats": true,
+        "ipc": {
+          "check": "standards_complete",
+          "code": "FAIL_ipc_amplified_in_control",
+          "mode": "no_signal"
+        }
+      },
+      {
+        "role": "ntc",
+        "slot": "ctl_a",
+        "name": "NTC_{target}",
+        "pattern": "^NTC_",
+        "task": "NTC",
+        "behavior": "no_signal",
+        "check": "ntc_clean",
+        "code": "FAIL_ntc_contamination",
+        "on_fail": "withhold",
+        "failure_kind": "ntc_contamination",
+        "vendor_stats": true,
+        "ipc": {
+          "check": "ntc_clean",
+          "code": "FAIL_ntc_contamination",
+          "mode": "no_signal"
+        }
+      },
+      {
+        "role": "extraction_blank",
+        "slot": "ctl_b",
+        "name": "ExB_{target}",
+        "pattern": "^ExB_",
+        "task": "NTC",
+        "behavior": "no_signal",
+        "check": "extraction_blank_clean",
+        "code": "FAIL_extraction_contamination",
+        "on_fail": "withhold",
+        "failure_kind": "extraction_contamination",
+        "ipc": {
+          "check": "extraction_blank_clean",
+          "code": "FAIL_extraction_contamination",
+          "mode": "no_signal"
+        }
+      },
+      {
+        "role": "positive",
+        "slot": "ctl_c",
+        "name": "Pos_{target}",
+        "pattern": "^Pos_",
+        "task": "Positive control",
+        "behavior": "window",
+        "check": "positive_control",
+        "on_fail": "withhold",
+        "copies": 30000.0,
+        "ipc": {
+          "check": "positive_control",
+          "code": "FAIL_ipc_amplified_in_control",
+          "mode": "no_signal"
+        }
+      },
+      {
+        "role": "negative_matrix",
+        "slot": "ctl_d",
+        "name": "Neg_Ctl",
+        "pattern": "^Neg_Ctl",
+        "task": "NEGATIVE",
+        "behavior": "no_signal",
+        "check": "matrix_negative",
+        "code": "FAIL_host_cross_reactivity",
+        "on_fail": "withhold",
+        "ipc": {
+          "check": "ipc_matrix_control",
+          "code": "FAIL_ipc_matrix_control",
+          "mode": "amplify_le_max"
+        }
+      }
+    ]
+  },
   "targets": [
     {
       "id": "A",

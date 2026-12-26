@@ -188,6 +188,28 @@ def check_oracle(vdir: Path) -> list[str]:
             bad = fm[(fm[col_t] - fm[col_o]).abs() > tol]
             if len(bad):
                 problems.append(f"{name}: oracle {col_o} outside tolerance {tol} on {len(bad)} fit(s)")
+    problems += _check_relative(vdir)
+    return problems
+
+
+def _check_relative(vdir: Path) -> list[str]:
+    """Where a variant has relative-quantification ground truth, the oracle must reproduce it (test data only)."""
+    truth_path = vdir / "ground_truth" / "expected_relative_expression.csv"
+    if not truth_path.exists():
+        return []
+    t = pd.read_csv(truth_path).rename(columns={"plate": "plate_id", "sample_name": "sample_id", "target": "target_id",
+                                                 "reference": "reference_id", "true_dcq": "dcq", "true_ddcq": "ddcq"})
+    o = pd.read_csv(vdir / "expected" / "relative_expression.csv")
+    m = t.merge(o, on=["plate_id", "sample_id", "target_id"], how="outer", suffixes=("_t", ""), indicator=True)
+    if (m._merge != "both").any():
+        return [f"{vdir.name}: oracle relative expression covers different rows than the ground truth"]
+    problems = []
+    if (m.status_t != m.status).any():
+        problems.append(f"{vdir.name}: relative-expression status disagrees with ground truth")
+    for col in ("dcq", "ddcq", "relative_quantity"):
+        both = m[m[f"{col}_t"].notna() | m[col].notna()]
+        if ((both[f"{col}_t"] - both[col]).abs() > 1e-6).any() or (both[f"{col}_t"].isna() != both[col].isna()).any():
+            problems.append(f"{vdir.name}: relative-expression {col} disagrees with ground truth")
     return problems
 
 
