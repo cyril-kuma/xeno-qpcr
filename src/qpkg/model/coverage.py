@@ -18,10 +18,11 @@ CHECK_NEEDS = {
     "curve_fit": ("standard", False),
     "replicate_dispersion": ("standard", False),
 }
+BUILTIN_ROLES = frozenset({"sample", *(role for role, _ in CHECK_NEEDS.values())})
 
 
 def coverage(check: str, layouts: Mapping[str, Mapping[str, Any]], internal_controls: Collection[str],
-             min_levels: int = 2) -> tuple[list, list]:
+             min_levels: int = 2, target_min_levels: Mapping[str, int] | None = None) -> tuple[list, list]:
     """The (layout id, target) pairs `check` applies to, split into those with its wells and those without."""
     role, internal = CHECK_NEEDS[check]
     covered, uncovered = [], []
@@ -36,7 +37,8 @@ def coverage(check: str, layouts: Mapping[str, Mapping[str, Any]], internal_cont
                 enough = max(Counter(w.get("quantity") for w in mine).values(), default=0) >= 2
             elif check == "curve_fit":
                 # a line needs two levels whatever the limit says
-                enough = len({w.get("quantity") for w in mine}) >= max(min_levels, 2)
+                needed = (target_min_levels or {}).get(target, min_levels)
+                enough = len({w.get("quantity") for w in mine}) >= max(needed, 2)
             else:
                 enough = bool(mine)
             (covered if enough else uncovered).append((layout_id, target))

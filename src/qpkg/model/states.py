@@ -34,6 +34,5 @@ BUILTIN_CHECK_SCOPES = {
     "plate_map_gate": "plate",
     "positive_control_trend": "run",
 }
-CHECK_IDS = tuple(BUILTIN_CHECK_SCOPES)
 RECONCILE_STATUSES = ("matched", "misplaced", "unexpected", "absent", "wrong_slot")
 SPECIMEN_STATUSES = ("matched", "no_wells", "unlisted")

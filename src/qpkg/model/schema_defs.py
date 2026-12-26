@@ -38,6 +38,7 @@ _NUM = {"type": "number"}
 _INT = {"type": "integer"}
 _STRS = {"type": "array", "items": _STR}
 _POSITIVE_NUM = {"type": "number", "exclusiveMinimum": 0}
+_NONNEG_NUM = {"type": "number", "minimum": 0}
 # Plate x target pairs a failing verdict closes: a named scope, or every pair sharing one value of a sample attribute.
 _WITHHOLD = {"oneOf": [
     {"enum": list(WITHHOLD_SCOPES)},
@@ -415,11 +416,12 @@ def _curve_fit_limits() -> dict[str, Any]:
     """Standard-curve limits: `qc.curve_fit`, and the per-target override of an assay's `thresholds.curve_fit`."""
     pair = {"type": "array", "items": _NUM, "minItems": 2, "maxItems": 2}
     return {"type": "object", "additionalProperties": False,
-            "properties": {"r2_min": _NUM, "slope_range": pair, "efficiency_pct_range": pair, "min_levels": _INT}}
+            "properties": {"r2_min": _NUM, "slope_range": pair, "efficiency_pct_range": pair,
+                           "min_levels": {"type": "integer", "minimum": 1}}}
 
 
 def _dispersion_limits() -> dict[str, Any]:
-    return {"type": "object", "additionalProperties": False, "properties": {"max_std_replicate_range_cq": _NUM}}
+    return {"type": "object", "additionalProperties": False, "properties": {"max_std_replicate_range_cq": _NONNEG_NUM}}
 
 
 def _rules() -> dict[str, Any]:
@@ -636,7 +638,7 @@ def _plan() -> dict[str, Any]:
                     "plate_failure_consequence": {"enum": ["withhold_calls_for_plate_target", "review", "none"]},
                     # added by neutral-0.2
                     "low_level_cq_min_exclusive": _NULLABLE_NUM,          # null: no low-level tier
-                    "max_std_replicate_range_cq": _NUM,
+                    "max_std_replicate_range_cq": _NONNEG_NUM,
                     "control_amplification_cq_max": _NUM,
                 },
             },
@@ -647,7 +649,7 @@ def _plan() -> dict[str, Any]:
             # acceptance policy; `profile` names a shipped profile whose keys the plan overrides
             "profile": _ID,
             "positive_window": _expectation()["properties"]["window"],
-            "curve_min_levels": _INT,
+            "curve_min_levels": {"type": "integer", "minimum": 1},
             "standards_complete": qc["standards_complete"],
             "required_checks": _STRS,
             "checks": {"type": "object", "additionalProperties": consequence},

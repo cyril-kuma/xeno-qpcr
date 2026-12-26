@@ -15,7 +15,7 @@ import pytest
 
 from qpkg.model import features, registry
 from qpkg.model.schema_defs import build_schema
-from qpkg.model.states import BUILTIN_CHECK_SCOPES, CHECK_IDS, CHECK_SCOPES
+from qpkg.model.states import BUILTIN_CHECK_SCOPES, CHECK_SCOPES
 
 SCHEMAS = ("rules", "assay", "experiment")
 BASELINE = Path(__file__).with_name("rule_key_baseline.txt")
@@ -84,8 +84,7 @@ def test_every_new_rule_feature_is_declared_not_executable_until_its_engine_pr()
 
 
 def test_check_ids_are_the_registrys_content():
-    assert registry.check_ids() == CHECK_IDS == tuple(BUILTIN_CHECK_SCOPES)
-    assert "positive_control_trend" in CHECK_IDS and registry.check_spec("positive_control_trend").scope == "run"
+    assert "positive_control_trend" in registry.check_ids() and registry.check_spec("positive_control_trend").scope == "run"
     assert set(BUILTIN_CHECK_SCOPES.values()) <= set(CHECK_SCOPES)
     assert registry.is_known_check("control:no_rt") and not registry.is_known_check("control:")
     assert registry.control_check_role("control:no_rt") == "no_rt"

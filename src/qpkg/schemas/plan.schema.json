@@ -253,7 +253,8 @@
           ]
         },
         "max_std_replicate_range_cq": {
-          "type": "number"
+          "type": "number",
+          "minimum": 0
         },
         "control_amplification_cq_max": {
           "type": "number"
@@ -394,7 +395,8 @@
       ]
     },
     "curve_min_levels": {
-      "type": "integer"
+      "type": "integer",
+      "minimum": 1
     },
     "standards_complete": {
       "type": "object",

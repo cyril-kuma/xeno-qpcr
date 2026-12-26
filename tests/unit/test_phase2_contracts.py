@@ -17,6 +17,7 @@ import pytest
 import yaml
 
 from qpkg.cli.main import run
+from qpkg.layout.registry import block_template as registry_block_template
 from qpkg.model import features, registry
 from qpkg.model.checks import schema_errors
 from qpkg.model.schema_defs import build_schema
@@ -85,9 +86,34 @@ def trend(doc: dict) -> None:
     doc["checks"]["positive_control_trend"] = {"on_fail": "review", "withholds": []}
 
 
-def control_check(doc: dict) -> None:
-    doc["qc"]["required_checks"].append("control:positive")
-    doc["checks"]["control:positive"] = {"on_fail": "withhold", "withholds": ["this_target"]}
+def add_plate(root: Path) -> None:
+    frame = pd.read_csv(root / "plates.csv", dtype=str)
+    extra = frame.iloc[[0]].assign(plate_id="G03", source_file="G03.xlsx")
+    pd.concat([frame, extra]).to_csv(root / "plates.csv", index=False)
+
+
+def with_third_plate(change):
+    def apply(root: Path) -> None:
+        add_plate(root)
+        edit(root / "rules.yaml", change)
+    return apply
+
+
+def add_no_rt(root: Path, targets=("A", "B"), on_fail="withhold") -> None:
+    def layout(doc):
+        for n, target in enumerate(targets, start=1):
+            doc["wells"].append({**doc["wells"][0], "well": f"A{8 + n}", "role": "no_rt", "sample_id": "NoRT",
+                                 "target_id": target, "quantity": None})
+
+    def change(doc):
+        doc["control_roles"].append({"role": "no_rt"})
+        doc["expectations"].append({"role": "no_rt", "target_role": "analyte", "outcome": "undetermined",
+                                    "on_fail": on_fail, "verdict_code": "FAIL_no_rt"})
+        doc["qc"]["required_checks"].append("control:no_rt")
+        doc["checks"]["control:no_rt"] = {"on_fail": "withhold", "withholds": ["this_target"]}
+
+    edit(root / "layouts" / "blocks_12x1.yaml", layout)
+    edit(root / "rules.yaml", change)
 
 
 # (probe, feature, how the configuration uses it)
@@ -97,8 +123,8 @@ PROBES = [
         withholds=[{"group_by": "batch"}]))),
     ("P03", "outcome_shift_le", rules(p03)),
     ("P04", "window_run_mean_sd", rules(p04)),
-    ("P04b", "check_positive_control_trend", rules(trend)),
-    ("P04c", "check_control_role", rules(control_check)),
+    ("P04b", "check_positive_control_trend", with_third_plate(trend)),
+    ("P04c", "check_control_role", add_no_rt),
     ("P05", "per_target_curve_fit", target_a(lambda t: t.update(
         thresholds={"provenance": "per-target design", "curve_fit": {"r2_min": 0.95}}))),
     ("P05b", "per_target_replicate_dispersion", target_a(lambda t: t.update(
@@ -138,6 +164,8 @@ def test_probe_is_schema_valid_and_rejected_as_not_executable(config, capsys, pr
     p[0] for p in PROBES if p[1] != "standards_background"])
 def test_the_feature_guard_is_the_only_reason_a_probe_is_refused(config, monkeypatch, probe, feature, mutate):
     mutate(config)
+    if probe == "P08b":
+        pipelines({"name": "detection_calls", "params": {}}, {"name": "absolute_quantification", "params": {}})(config)
     needed = [feature, *COMPANIONS.get(probe, ())]       # a unit conversion states its unit, so both are used
     flipped = dict(features.FEATURES, **{f: dataclasses.replace(features.FEATURES[f], executable=True)
                                          for f in needed})
@@ -289,8 +317,8 @@ def test_a_replicate_table_ends_in_an_explicit_fallthrough(config, capsys):
         return capsys.readouterr().err
 
     assert "last clause must state no condition" in messages({"n_amplified": 1, "call": "positive"})
-    assert "are never reached" in messages({"call": "negative"}, {"n_amplified": 1, "call": "positive"})
-    assert "exceeds calling.positive_cq_max" in messages({"n_amplified": 1, "cq_max": 41, "call": "positive"},
+    assert "is never reached" in messages({"call": "negative"}, {"n_amplified": 1, "call": "positive"})
+    assert "exceeds the positive cut-off 40" in messages({"n_amplified": 1, "cq_max": 41, "call": "positive"},
                                                          {"call": "negative"})
     assert "must be below cq_max" in messages({"n_amplified": 1, "cq_min_exclusive": 39, "cq_max": 38,
                                                "call": "positive"}, {"call": "negative"})
@@ -345,6 +373,132 @@ def test_a_control_check_names_a_declared_role(config, capsys):
     rules(lambda d: d["checks"].update({"control:ghost": {"on_fail": "review", "withholds": []}}))(config)
     assert run(["validate", str(config / "experiment.yaml")]) == 5
     assert "check control:ghost names role 'ghost'" in capsys.readouterr().err
+
+
+def refusals(config, capsys) -> str:
+    assert run(["validate", str(config / "experiment.yaml")]) == 5
+    return capsys.readouterr().err
+
+
+def table_of(*clauses):
+    return rules(lambda d: d["calling"].update(replicate_policy={"table": list(clauses)}))
+
+
+FALL = {"call": "negative"}
+
+
+@pytest.mark.parametrize("clauses, message", [
+    (({"call": "positive"},), "clause 1 calls positive without n_amplified"),
+    (({"n_amplified": 1, "call": "positive"}, {"n_amplified": 2, "cq_max": 38, "call": "indeterminate"}, FALL),
+     "clause 2 is never reached"),
+    (({"n_amplified": 1, "cq_min_exclusive": 40, "call": "positive"}, FALL), "must be below cq_max 40"),
+])
+def test_a_replicate_table_respects_the_cut_off_and_every_clause_can_decide(config, capsys, clauses, message):
+    table_of(*clauses)(config)
+    assert message in refusals(config, capsys)
+
+
+def test_a_cut_off_at_the_last_cycle_leaves_nothing_for_a_later_clause(config, capsys):
+    edit(next((config / "instruments").glob("*.yaml")), lambda d: d.update(n_cycles=40))
+    table_of({"n_amplified": 1, "call": "positive"}, {"n_amplified": 1, "call": "indeterminate"}, FALL)(config)
+    assert "clause 2 is never reached" in refusals(config, capsys)
+
+
+def test_a_table_is_held_to_each_targets_own_cut_off(config, capsys):
+    table_of({"n_amplified": 1, "cq_max": 38, "call": "positive"}, FALL)(config)
+    target_a(lambda t: t.update(thresholds={"provenance": "design", "positive_cq_max": 35,
+                                            "low_level_cq_min_exclusive": 33}))(config)
+    assert "cq_max 38 exceeds the positive cut-off 35 of target A" in refusals(config, capsys)
+
+
+def test_positive_control_trend_needs_three_plates(config, capsys):
+    rules(trend)(config)
+    assert "needs at least 3 with positive-control wells; target A has 2" in refusals(config, capsys)
+
+
+def test_shift_reference_wells_are_needed_on_the_same_layout_and_target(config, capsys):
+    rules(p03)(config)
+    edit(config / "layouts" / "blocks_12x1.yaml", lambda d: d.update(
+        wells=[w for w in d["wells"] if (w["role"], w["target_id"]) != ("positive", "IPC")]))
+    assert "reference_role 'positive' has no wells for target IPC on layout" in refusals(config, capsys)
+
+
+def test_run_mean_sd_needs_three_wells_across_the_run(config, capsys):
+    rules(p04)(config)
+    edit(config / "layouts" / "blocks_12x1.yaml", lambda d: d.update(wells=[
+        w for w in d["wells"] if w["role"] != "positive" or w["target_id"] != "A"
+    ] + [next(w for w in d["wells"] if w["role"] == "positive" and w["target_id"] == "A")]))
+    assert "needs at least 3 wells across the run, target A has 2" in refusals(config, capsys)
+
+
+@pytest.mark.parametrize("target, limits, message", [
+    (2, {"curve_fit": {"r2_min": 0.9}}, "curve_fit does not read internal-control targets"),
+    (2, {"replicate_dispersion": {"max_std_replicate_range_cq": 1}}, "does not read internal-control targets"),
+    (0, {"curve_fit": {"min_levels": 0}}, "less than the minimum of 1"),
+    (0, {"replicate_dispersion": {"max_std_replicate_range_cq": -1}}, "less than the minimum of 0"),
+])
+def test_per_target_limits_are_readable_and_in_range(config, capsys, target, limits, message):
+    edit(config / "assays" / "assay.yaml",
+         lambda d: d["targets"][target].update(thresholds={"provenance": "design", **limits}))
+    assert message in refusals(config, capsys)
+
+
+def test_curve_coverage_uses_each_targets_own_min_levels(config, capsys):
+    def three_levels(doc):
+        levels = sorted({w["quantity"] for w in doc["wells"] if w["role"] == "standard" and "quantity" in w})[:3]
+        doc["wells"] = [w for w in doc["wells"] if "quantity" not in w or w["quantity"] in levels]
+
+    edit(config / "layouts" / "blocks_12x1.yaml", three_levels)
+    for target in (0, 1):
+        edit(config / "assays" / "assay.yaml", lambda d, target=target: d["targets"][target].update(
+            thresholds={"provenance": "design", "curve_fit": {"min_levels": 3}}))
+    assert "no 5-level standard" not in refusals(config, capsys)
+    target_a(lambda t: t["thresholds"]["curve_fit"].update(min_levels=4))(config)
+    assert "no 4-level standard wells for target A" in refusals(config, capsys)
+
+
+def test_a_control_check_follows_the_built_in_control_rules(config, capsys):
+    add_no_rt(config, targets=("A",), on_fail="review")
+    err = refusals(config, capsys)
+    assert "checks.control:no_rt.on_fail is withhold but expectation row no_rt x analyte says review" in err
+    assert "control:no_rt has no no_rt wells for target B on layout" in err
+    assert "wells for target IPC" not in err
+
+
+def test_a_control_check_is_for_custom_roles_only(config, capsys):
+    rules(lambda d: d["checks"].update({"control:sample": {"on_fail": "review", "withholds": []}}))(config)
+    assert "names the built-in role 'sample'" in refusals(config, capsys)
+
+
+def test_a_required_control_check_reads_its_role_in_a_compiled_plan(tmp_path, capsys, monkeypatch):
+    monkeypatch.setattr(features, "FEATURES", dict(features.FEATURES, check_control_role=dataclasses.replace(
+        features.FEATURES["check_control_role"], executable=True)))
+    plan = json.loads((EXAMPLE / "neutral_plan.json").read_text())
+    cells = registry_block_template()["controls"]["negative_matrix"]
+    plan["layout"]["controls_per_target"].update(negative_matrix=1, no_rt=1)
+    plan["layout"]["block_template"] = {"controls": {"no_rt": [list(cells[1])]}}
+    plan["control_expectations"]["no_rt"] = {"analyte": "undetermined", "internal_control": "undetermined"}
+    checks = yaml.safe_load((EXAMPLE / "rules.yaml").read_text())["qc"]["required_checks"]
+    plan["required_checks"] = [*checks, "control:no_rt"]
+    path = tmp_path / "plan.json"
+    path.write_text(json.dumps(plan))
+    assert run(["plan", "compile", str(path), "--out", str(tmp_path / "out")]) == 0
+    assert "no required check reads the no_rt wells" not in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("entries, message", [
+    (["absolute_quantification"], "needs detection_calls listed before it"),
+    (["absolute_quantification", "detection_calls"], "needs detection_calls listed before it"),
+])
+def test_quantification_follows_detection(config, capsys, entries, message):
+    pipelines(*({"name": n, "params": {}} for n in entries))(config)
+    assert message in refusals(config, capsys)
+
+
+def test_a_unit_conversion_needs_the_pipeline_that_reads_it(config, capsys):
+    target_a(lambda t: t["standards"].update(
+        quantity_unit="IU/mL", unit_conversion={"to_unit": "copies", "factor": 5}))(config)
+    assert "needs absolute_quantification in analysis.pipelines" in refusals(config, capsys)
 
 
 # --------------------------------------------------------------------------------------------- pipelines

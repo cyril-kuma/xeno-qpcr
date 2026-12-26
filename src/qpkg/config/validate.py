@@ -9,7 +9,7 @@ from collections.abc import Callable
 from ..model.coverage import CHECK_NEEDS, coverage
 from ..model.errors import ConfigError
 from ..model.ids import RULES, normalise
-from ..model.registry import is_known_check
+from ..model.registry import control_check_role, is_known_check
 from ..model.types import Experiment
 from . import contracts
 
@@ -144,17 +144,17 @@ def registered_checks(exp: Experiment) -> list[str]:
 def consequences_agree(exp: Experiment) -> list[str]:
     """A check and the expectation row each of its targets resolves to (design 4.4) state one consequence."""
     out: list[str] = []
-    for check, (role, internal) in CHECK_NEEDS.items():
-        if check in ("curve_fit", "replicate_dispersion") or check not in exp.rules["checks"]:
+    checked = [(check, role, internal) for check, (role, internal) in CHECK_NEEDS.items()
+               if check not in ("curve_fit", "replicate_dispersion")]
+    checked += [(check, control_check_role(check), None) for check in exp.rules["checks"] if control_check_role(check)]
+    for check, role, internal in checked:
+        if check not in exp.rules["checks"]:
             continue
         stated = exp.rules["checks"][check]["on_fail"]
-        rows = [r for r in exp.rules["expectations"] if r["role"] == role]
         for target in exp.targets:
-            if (target.target_role == "internal_control") != internal:
+            if internal is not None and (target.target_role == "internal_control") != internal:
                 continue
-            by_kind = {r.get("target_role"): r for r in rows if not r.get("target_id")}
-            row = next((r for r in rows if r.get("target_id") == target.target_id),
-                       by_kind.get(target.target_role, by_kind.get("*", {})))
+            row = contracts.row_for(exp.rules["expectations"], role, target)
             if row.get("on_fail", stated) != stated:
                 message = (f"rules: checks.{check}.on_fail is {stated} but expectation row {role} x "
                            f"{row.get('target_id') or row['target_role']} says {row['on_fail']}; "
@@ -170,6 +170,8 @@ def required_checks_coverable(exp: Experiment) -> list[str]:
     qc = exp.rules["qc"]
     internal = {t.target_id for t in exp.targets if t.target_role == "internal_control"}
     used = {p.layout: exp.layouts[p.layout] for p in exp.plates if p.layout in exp.layouts}
+    own_levels = {t.target_id: t.thresholds["curve_fit"]["min_levels"] for t in exp.targets
+                  if "min_levels" in t.thresholds.get("curve_fit", {})}
     parameters = {"curve_fit": ("curve_fit", ("r2_min", "slope_range", "efficiency_pct_range", "min_levels")),
                   "standards_complete": ("standards_complete", ("min_replicates_amplified", "routine_levels_required")),
                   "replicate_dispersion": ("replicate_dispersion", ("max_std_replicate_range_cq",))}
@@ -177,14 +179,13 @@ def required_checks_coverable(exp: Experiment) -> list[str]:
     for check in qc["required_checks"]:
         if check in CHECK_NEEDS:
             min_levels = qc.get("curve_fit", {}).get("min_levels", 2)
-            covered, uncovered = coverage(check, used, internal, min_levels)
+            covered, uncovered = coverage(check, used, internal, min_levels, own_levels)
             role = CHECK_NEEDS[check][0]
-            if check == "curve_fit":
-                role = f"{max(min_levels, 2)}-level standard"
-            elif check == "replicate_dispersion":
+            if check == "replicate_dispersion":
                 role = "replicated standard"
-            out += [f"rules: required check {check} has no {role} wells for target {target} on layout {lid}"
-                    for lid, target in uncovered]
+            for lid, target in uncovered:
+                wells = f"{max(own_levels.get(target, min_levels), 2)}-level standard" if check == "curve_fit" else role
+                out.append(f"rules: required check {check} has no {wells} wells for target {target} on layout {lid}")
             if not covered and not uncovered:
                 out.append(f"rules: required check {check} applies to no target of any layout")
         section, keys = parameters.get(check, ("", ()))
@@ -245,6 +246,7 @@ VALIDATORS: tuple[Callable[[Experiment], list[str]], ...] = (
     required_checks_coverable, assignment, id_rule, overrides,
     # the Phase 2 rule vocabulary (PR-A); the last one refuses every feature the engine cannot execute yet
     contracts.pipelines, contracts.replicate_table, contracts.group_withholds, contracts.shift_rows,
+    contracts.run_mean_sd_rows,
     contracts.per_target_limits, contracts.positive_control_trend, contracts.standards_units,
     contracts.control_checks, contracts.non_executable_features,
 )

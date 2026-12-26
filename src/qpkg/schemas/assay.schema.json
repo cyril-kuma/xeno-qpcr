@@ -97,7 +97,8 @@
                     "maxItems": 2
                   },
                   "min_levels": {
-                    "type": "integer"
+                    "type": "integer",
+                    "minimum": 1
                   }
                 }
               },
@@ -106,7 +107,8 @@
                 "additionalProperties": false,
                 "properties": {
                   "max_std_replicate_range_cq": {
-                    "type": "number"
+                    "type": "number",
+                    "minimum": 0
                   }
                 }
               }

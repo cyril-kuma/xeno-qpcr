@@ -315,6 +315,16 @@ def _wells(change):
     return lambda root: _edit_yaml(_layout(root), lambda d: change(d["wells"]))
 
 
+def _keep_one_positive_a_well(root):
+    def layout(doc):
+        mine = [w for w in doc["wells"] if w["role"] == "positive" and w["target_id"] == "A"]
+        doc["wells"] = [w for w in doc["wells"] if w not in mine[1:]]
+
+    _edit_yaml(_layout(root), layout)
+    _rules(lambda d: next(e for e in d["expectations"] if e["role"] == "positive").update(
+        window={"center": "run_mean_sd", "k_sd": 2}))(root)
+
+
 MUTATIONS = {
     "unique_ids": (lambda r: _edit_yaml(_assay(r), lambda d: d["targets"].append(d["targets"][0])),
                    "duplicate target_id"),
@@ -351,6 +361,7 @@ MUTATIONS = {
     "shift_rows": (_rules(lambda d: d["expectations"][0].update(
                    outcome="shift_le", shift={"reference_role": "nope", "max_shift_cq": 1.5})),
                    "is not declared in rules.control_roles"),
+    "run_mean_sd_rows": (_keep_one_positive_a_well, "needs at least 3 wells across the run"),
     "per_target_limits": (lambda r: _edit_yaml(_assay(r), lambda d: d["targets"][0].update(
                           thresholds={"provenance": "test", "curve_fit": {"slope_range": [-3.1, -3.58]}})),
                           "must run from low to high"),

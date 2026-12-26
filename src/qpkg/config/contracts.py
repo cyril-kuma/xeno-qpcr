@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import jsonschema
 
+from ..model.coverage import BUILTIN_ROLES
 from ..model.features import non_executable
 from ..model.registry import NO_PARAMS, control_check_role, pipeline_names, pipeline_spec
 from ..model.types import Experiment
@@ -15,9 +16,25 @@ from ..model.types import Experiment
 _TABLE_CONDITIONS = ("n_amplified", "cq_max", "cq_min_exclusive")
 
 
-def used_roles(exp: Experiment) -> set[str]:
-    """The roles of the wells on the layouts the plates use."""
-    return {e["role"] for p in exp.plates for e in exp.layouts.get(p.layout, {}).get("wells", [])}
+def row_for(rows: list[dict], role: str, target) -> dict:
+    """The most specific expectation row of `role` for `target` (design 4.4); empty when none applies."""
+    mine = [r for r in rows if r["role"] == role]
+    by_kind = {r.get("target_role"): r for r in mine if not r.get("target_id")}
+    return next((r for r in mine if r.get("target_id") == target.target_id),
+                by_kind.get(target.target_role, by_kind.get("*", {})))
+
+
+def _used_layouts(exp: Experiment) -> dict[str, set[tuple[str, str]]]:
+    """The (role, target id) pairs that have wells, per layout the plates use."""
+    return {p.layout: {(e["role"], e["target_id"]) for e in exp.layouts[p.layout]["wells"]}
+            for p in exp.plates if p.layout in exp.layouts}
+
+
+def _plate_wells(exp: Experiment, role: str, target_id: str) -> list[int]:
+    """The number of wells of `role` for `target_id` on each plate of the run."""
+    return [sum(e["role"] == role and e["target_id"] == target_id
+                for e in exp.layouts.get(p.layout, {}).get("wells", []))
+            for p in exp.plates]
 
 
 def _check_ids(exp: Experiment) -> list[str]:
@@ -28,6 +45,10 @@ def pipelines(exp: Experiment) -> list[str]:
     """`analysis.pipelines` names registered pipelines, each once, with the parameters it declares."""
     out: list[str] = []
     seen: set[str] = set()
+    converted = [t.target_id for t in exp.targets if (t.standards or {}).get("unit_conversion")]
+    if converted and all(e["name"] != "absolute_quantification" for e in exp.doc["analysis"]["pipelines"]):
+        out += [f"target {t} standards.unit_conversion: needs absolute_quantification in analysis.pipelines"
+                for t in converted]
     for i, entry in enumerate(exp.doc["analysis"]["pipelines"]):
         name, where = entry["name"], f"analysis.pipelines[{i}]"
         if name not in pipeline_names():
@@ -35,6 +56,8 @@ def pipelines(exp: Experiment) -> list[str]:
             continue
         if name in seen:
             out.append(f"{where}: pipeline {name} is listed twice")
+        if name == "absolute_quantification" and "detection_calls" not in seen:
+            out.append(f"{where}: pipeline {name} needs detection_calls listed before it")
         seen.add(name)
         spec = pipeline_spec(name)
         if not spec.available:
@@ -59,18 +82,31 @@ def replicate_table(exp: Experiment) -> list[str]:
     out = []
     where = "rules.calling.replicate_policy.table"
     for i, clause in enumerate(table, start=1):
-        conditional = any(k in clause for k in _TABLE_CONDITIONS)
-        if not conditional and i < len(table):
-            out.append(f"{where}: clause {i} has no condition, so the {len(table) - i} clause(s) after it "
-                       "are never reached")
-        low, high = clause.get("cq_min_exclusive"), clause.get("cq_max")
-        if low is not None and high is not None and low >= high:
-            out.append(f"{where}: clause {i} cq_min_exclusive {low} must be below cq_max {high}")
-        if high is not None and high > calling["positive_cq_max"]:
-            out.append(f"{where}: clause {i} cq_max {high} exceeds calling.positive_cq_max "
-                       f"{calling['positive_cq_max']}; a table may only be stricter than the cut-off")
+        if clause["call"] == "positive" and "n_amplified" not in clause:
+            out.append(f"{where}: clause {i} calls positive without n_amplified, so nothing need amplify")
+        high = clause.get("cq_max")
         if high is not None and high > exp.instrument.n_cycles:
             out.append(f"{where}: clause {i} cq_max {high} exceeds the {exp.instrument.n_cycles} instrument cycles")
+    covering: list[list[int | None]] = [[] for _ in table]
+    for target in exp.targets:
+        cutoff = target.thresholds.get("positive_cq_max", calling["positive_cq_max"])
+        bounds: list[tuple[int, float, float]] = []
+        for i, clause in enumerate(table, start=1):
+            count = clause.get("n_amplified", 0)
+            low = clause.get("cq_min_exclusive", float("-inf"))
+            high = min(clause.get("cq_max", cutoff if clause["call"] == "positive" and count else float("inf")),
+                       exp.instrument.n_cycles)
+            if clause.get("cq_max", cutoff) > cutoff:
+                out.append(f"{where}: clause {i} cq_max {clause['cq_max']} exceeds the positive cut-off {cutoff} "
+                           f"of target {target.target_id}; a table may only be stricter than the cut-off")
+            if low >= high:
+                out.append(f"{where}: clause {i} cq_min_exclusive {low} must be below cq_max {high} "
+                           f"(target {target.target_id})")
+            covering[i - 1].append(next((k for k, (n, lo, hi) in enumerate(bounds, start=1)
+                                         if n <= count and lo <= low and hi >= high), None))
+            bounds.append((count, low, high))
+    out += [f"{where}: clause {j} is never reached: clause {max(by)} already decides every case it matches"
+            for j, by in enumerate(covering, start=1) if by and all(by)]
     if any(k in table[-1] for k in _TABLE_CONDITIONS):
         out.append(f"{where}: the last clause must state no condition: it is the call for every case the clauses "
                    "above do not decide (there is no engine default)")
@@ -100,9 +136,10 @@ def group_withholds(exp: Experiment) -> list[str]:
 
 def shift_rows(exp: Experiment) -> list[str]:
     roles = {r["role"] for r in exp.rules["control_roles"]}
-    present = used_roles(exp)
+    rows = exp.rules["expectations"]
+    layouts = _used_layouts(exp)
     out = []
-    for i, row in enumerate(exp.rules["expectations"]):
+    for i, row in enumerate(rows):
         if row["outcome"] != "shift_le":
             continue
         where, ref = f"rules.expectations[{i}] ({row['role']})", row["shift"]["reference_role"]
@@ -110,8 +147,28 @@ def shift_rows(exp: Experiment) -> list[str]:
             out.append(f"{where}: shift reference_role {ref!r} is not declared in rules.control_roles")
         elif ref == row["role"]:
             out.append(f"{where}: shift reference_role must differ from the row's own role")
-        elif ref not in present:
-            out.append(f"{where}: shift reference_role {ref!r} has no wells on any layout")
+        else:
+            out += [f"{where}: shift reference_role {ref!r} has no wells for target {t.target_id} on layout {lid}"
+                    for lid, pairs in layouts.items() for t in exp.targets
+                    if (row["role"], t.target_id) in pairs and row_for(rows, row["role"], t) is row
+                    and (ref, t.target_id) not in pairs]
+    return out
+
+
+def run_mean_sd_rows(exp: Experiment) -> list[str]:
+    """The tested well is left out of its own mean and SD, so two other wells must remain."""
+    rows = exp.rules["expectations"]
+    out = []
+    for i, row in enumerate(rows):
+        if (row.get("window") or {}).get("center") != "run_mean_sd":
+            continue
+        for target in exp.targets:
+            if row_for(rows, row["role"], target) is not row:
+                continue
+            pooled = sum(_plate_wells(exp, row["role"], target.target_id))
+            if 0 < pooled < 3:
+                out.append(f"rules.expectations[{i}] ({row['role']}): window run_mean_sd needs at least 3 wells "
+                           f"across the run, target {target.target_id} has {pooled}")
     return out
 
 
@@ -127,6 +184,9 @@ def per_target_limits(exp: Experiment) -> list[str]:
             where = f"target {target.target_id} thresholds.{check}"
             if check not in required:
                 out.append(f"{where}: unused, because {check} is not a required check")
+                continue
+            if target.target_role == "internal_control":
+                out.append(f"{where}: unused, because {check} does not read internal-control targets")
                 continue
             merged = {**exp.rules["qc"].get(check, {}), **over}
             for key in ("slope_range", "efficiency_pct_range"):
@@ -150,11 +210,15 @@ def positive_control_trend(exp: Experiment) -> list[str]:
     if section is not None and not required:
         out.append("rules.qc.positive_control_trend: unused, because positive_control_trend is not a required check")
     if required:
-        with_positive = [p.plate_id for p in exp.plates
-                         if any(e["role"] == "positive" for e in exp.layouts.get(p.layout, {}).get("wells", []))]
-        if len(with_positive) < 2:
-            out.append("rules: required check positive_control_trend compares plates, but fewer than two plates "
-                       "have positive-control wells")
+        layouts = _used_layouts(exp)
+        for target in exp.targets:
+            if target.target_role == "internal_control" or not any(
+                    target.target_id == t for pairs in layouts.values() for _, t in pairs):
+                continue
+            plates = sum(n > 0 for n in _plate_wells(exp, "positive", target.target_id))
+            if plates < 3:
+                out.append("rules: required check positive_control_trend compares plates and needs at least 3 "
+                           f"with positive-control wells; target {target.target_id} has {plates}")
     return out
 
 
@@ -169,10 +233,11 @@ def standards_units(exp: Experiment) -> list[str]:
 
 
 def control_checks(exp: Experiment) -> list[str]:
-    """`control:<role>` names a declared control role; a required one needs that role's wells."""
+    """`control:<role>` names a custom control role; a required one needs its wells wherever a row applies."""
     roles = {r["role"] for r in exp.rules["control_roles"]}
-    present = used_roles(exp)
+    rows = exp.rules["expectations"]
     required = set(exp.rules["qc"]["required_checks"])
+    layouts = _used_layouts(exp)
     out = []
     for check in _check_ids(exp):
         if not check.startswith("control:"):
@@ -180,9 +245,15 @@ def control_checks(exp: Experiment) -> list[str]:
         role = control_check_role(check)
         if role is None:
             out.append(f"rules: check {check!r} is not control:<role> with a role id")
+        elif role in BUILTIN_ROLES:
+            out.append(f"rules: check {check} names the built-in role {role!r}; control:<role> is for custom roles")
         elif role not in roles:
             out.append(f"rules: check {check} names role {role!r}, which is not declared in rules.control_roles")
-        elif check in required and role not in present:
-            out.append(f"rules: required check {check} has no {role} wells on any layout")
+        elif check in required:
+            applies = [(lid, t.target_id) for lid, pairs in layouts.items() for t in exp.targets
+                       if any(t.target_id == used for _, used in pairs) and row_for(rows, role, t)]
+            if not applies:
+                out.append(f"rules: required check {check} applies to no target: no expectation row of role {role}")
+            out += [f"rules: required check {check} has no {role} wells for target {target} on layout {lid}"
+                    for lid, target in applies if (role, target) not in layouts[lid]]
     return out
-

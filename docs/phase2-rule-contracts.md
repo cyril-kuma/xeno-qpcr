@@ -4,7 +4,8 @@ This addendum settles the vocabulary and the configuration rules that the Phase 
 quantification code share. It is the written specification of the oracle (`fixtures/synthetic/oracle.py`) and of the
 engine for these rules. **No rule here is executable yet**: each is accepted by the schemas, refused by
 `qpkg validate` (exit 5, naming the feature) and enabled by the engine PR named in the registry
-(`src/qpkg/model/features.py`). Every number in an example is illustrative; the engine holds no acceptance default,
+(`src/qpkg/model/features.py`). The pipeline names of section 10 are the exception: they are selectable now and
+executed only from the owner PRs. Every number in an example is illustrative; the engine holds no acceptance default,
 and values live in profiles, fixtures and example configurations only.
 
 Conventions used by every rule:
@@ -37,12 +38,18 @@ control does not produce it (`invalid` stays the internal control's state).
 **Configuration.** `calling.replicate_policy` holds either `positive_if` (`any`, `majority`, `all`) **or** `table`,
 never both and never neither. A `table` is an ordered list of clauses `{n_amplified, cq_max, cq_min_exclusive, call}`.
 `call` is `positive`, `negative` or `indeterminate`. `n_amplified` is at least 1 and is required whenever a Cq bound
-is given. A clause with none of the three conditions always matches; it must be the **last** clause (the explicit
-fall-through; there is no engine default), and no clause may follow it. `cq_max` may not exceed
-`calling.positive_cq_max`: a table can only be stricter than the cut-off.
+is given; a `positive` clause always requires it. A clause with none of the three conditions always matches; the
+**last** clause must be one (the explicit fall-through; there is no engine default).
+
+The **effective cut-off** of a target is its `thresholds.positive_cq_max` when stated, otherwise
+`calling.positive_cq_max`. `cq_max` may not exceed the effective cut-off of any target, and a `positive` clause
+without `cq_max` is capped at it: a table can only be stricter than the cut-off. `cq_min_exclusive` must be below the
+upper bound of its clause. A clause that can never decide, because an earlier clause matches whenever it would, is an
+error.
 
 **Semantics.** For one sample on one plate and one target, a replicate well *qualifies for a clause* when it is
-amplified, its Cq is above `cq_min_exclusive` (if given) and at or below `cq_max` (if given). A clause *matches*
+amplified, its Cq is above `cq_min_exclusive` (if given) and at or below `cq_max` (if given; for a `positive`
+clause without it, the target's effective cut-off). A clause *matches*
 when the number of wells qualifying for it is at least `n_amplified`. Clauses are tried in order; **the first
 matching clause decides the call**. The count does not depend on how many replicate wells the sample has, so one
 table serves duplicates and triplicates alike. The representative Cq and the tier follow design 4.6 (minimum Cq among
@@ -82,13 +89,14 @@ value of `A` is *g*, on every plate of the run**; samples with another value are
 
 **Worked example.** `samples.csv` has a column `batch`: S_001-S_005 are in batch E1 and S_006-S_010 in batch E2. The
 extraction blank `ExB_E1` is a member of E1 and amplifies at Cq 36 for target A, so `extraction_blank_clean` fails
-with `scope.group = {batch: E1}`. With `withholds: [{group_by: batch}]`, the calls of S_001-S_005 for target A are
+with `scope.group = {attribute: batch, value: E1}`. With `withholds: [{group_by: batch}]`, the calls of S_001-S_005 for target A are
 withheld and those of S_006-S_010 stay callable (subject to their own verdicts).
 
 ## 4 Expectation outcome `shift_le` (probe P03)
 
 **Configuration.** An expectation row with `outcome: shift_le` carries `shift: {reference_role, max_shift_cq}`. The
-reference role is a declared control role, other than the row's own, with wells on a layout of the run;
+reference role is a declared control role, other than the row's own, with wells for the same target on every layout
+of the run that has wells of the row's role for a target the row applies to;
 `max_shift_cq` is at least 0.
 
 **Semantics.** For each well of the row's role and target on a plate, the reference value is the arithmetic mean Cq
@@ -105,23 +113,27 @@ the no-matrix control).** Reference wells of role `no_matrix_control` have Cq 24
 ## 5 Window centre `run_mean_sd` (probe P04)
 
 **Configuration.** `window: {center: run_mean_sd, k_sd: k}` with `k > 0`. It takes no `half_width_cq`; the other
-centres (`plate_median`, `run_median`, `reference_series`) keep `half_width_cq` and take no `k_sd`.
+centres (`plate_median`, `run_median`, `reference_series`) keep `half_width_cq` and take no `k_sd`. The run needs at
+least three wells of the row's role for each target that has any.
 
-**Semantics.** For the row's role and target, pool the amplified wells of that role on that target across **all
-plates of the run, including the plate under test**. Let *m* be their mean and *s* their sample standard deviation
-(n - 1). A well passes when **m - k*s <= Cq <= m + k*s**. With fewer than two pooled wells *s* is undefined and the
-verdict is `not_evaluable`. If *s* is 0 the window is the single value *m*.
+**Semantics.** For each well under test, pool the **other** amplified wells of that role on that target across
+**all plates of the run**, including the plate under test. Let *m* be their mean and *s* their sample standard
+deviation (n - 1). The well passes when **m - k*s <= Cq <= m + k*s**. With fewer than two other pooled wells (fewer
+than three in all) *s* is undefined and the verdict is `not_evaluable`. If *s* is 0 the window is the single value
+*m*. A well is left out of its own reference because otherwise, in a small pool, no value could fail.
 
 **Worked example (k = 2).** Positive-control Cq over six wells on three plates: 30.1, 30.3, 30.2, 30.0, 30.1 and
-33.5. Then m = 30.70, s = 1.3755, and the window is 27.949 to 33.451, so 33.5 fails and the other five pass. Note
-that a plate that drifts as a whole inflates *s* and can hide itself (30.1, 30.3, 30.2, 30.0, 33.0, 33.2 gives
-m = 31.13, s = 1.528 and a window of 28.08 to 34.19: every well passes). The cross-plate check in section 6 exists
-for that case.
+33.5. For 33.5 the other five give m = 30.14 and s = 0.114, a window of 29.912 to 30.368, so it fails. For 30.0 the
+other five give m = 30.84 and s = 1.489, a window of 27.861 to 33.819, so it passes, as do the remaining wells. Note
+that a plate that drifts as a whole inflates *s* and can hide itself: in 30.1, 30.3, 30.2, 30.0, 33.0, 33.2 the well
+33.2 is tested against m = 30.72 and s = 1.279, a window of 28.161 to 33.279, and every well passes. The cross-plate
+check in section 6 exists for that case.
 
 ## 6 Check `positive_control_trend` (probe P04, plate drift)
 
 **Configuration.** The id is added to `qc.required_checks`, with a consequence in `checks` and
-`qc.positive_control_trend: {k_sd: k}` (`k > 0`). It needs positive-control wells on at least two plates.
+`qc.positive_control_trend: {k_sd: k}` (`k > 0`). Each analyte, reference and calibrator target on the layouts needs
+positive-control wells on at least three plates.
 
 **Semantics.** Scope `run`, one verdict per target. For each plate with amplified positive-control wells, *m_p* is the
 mean Cq of those wells. For each plate *p*, take the other plates' *m* values: their mean *mu* and sample standard
@@ -137,8 +149,10 @@ Comparing to a stored reference series is not part of this revision.
 
 ## 7 Check `control:<role>` for a custom control role
 
-**Configuration.** For any role declared in `rules.control_roles`, `control:<role>` is a check id (scope
-`plate_target`); it needs a consequence in `checks` like every required check, and wells of that role on a layout.
+**Configuration.** For any custom role declared in `rules.control_roles` (not `sample`, nor a role a built-in check
+reads), `control:<role>` is a check id (scope `plate_target`); it needs a consequence in `checks` like every required
+check, equal to the `on_fail` of the role's rows where they state one. A required one needs wells of that role on
+every plate x target that a row of the role applies to.
 
 **Semantics.** It evaluates the expectation rows of that role exactly as the built-in role checks do (design 4.4):
 the most specific row for each well, aggregation per row, one verdict per plate x target, and it carries the row's
@@ -154,14 +168,16 @@ min_levels}` and `replicate_dispersion: {max_std_replicate_range_cq}`, with the 
 threshold needs. Each is a partial override. The check must be a required check, or the override is an error.
 
 **Semantics.** The effective limit of a target is the per-target value where it states one, otherwise the value in
-`rules.qc`, key by key. Nothing else about the check changes.
+`rules.qc`, key by key. Nothing else about the check changes. Neither check reads internal-control targets, so an
+internal-control target takes no such override. `min_levels` is at least 1 (a fit still needs two levels) and must be
+met by the standard wells of every layout for that target; `max_std_replicate_range_cq` is at least 0.
 
 **Worked example.** `qc.curve_fit.r2_min` is 0.99. Target B states `thresholds.curve_fit.r2_min: 0.97` with a
 provenance. A fit with R2 0.975 fails for target A and passes for target B.
 
 ## 9 Standards `quantity_unit`, `unit_conversion` and `background` (probes P08, P09)
 
-**Configuration.** A target's `standards` declaration may carry `quantity_unit` (text) and `unit_conversion:
+**Configuration.** A `unit_conversion` needs `absolute_quantification` in `analysis.pipelines`. A target's `standards` declaration may carry `quantity_unit` (text) and `unit_conversion:
 {to_unit, factor}`; `factor` is above 0, `to_unit` differs from `quantity_unit`, and a conversion needs its unit.
 No other key is accepted in `standards`.
 
@@ -182,7 +198,9 @@ accepted and ignored.
 default. `name` is a registered pipeline (`detection_calls`, `absolute_quantification`, `relative_quantification`),
 listed at most once; `params` is required and is validated against the schema the pipeline registers (none declare
 parameters yet, so `params` must be `{}`). `relative_quantification` is a registered name that validation refuses
-until it is built. A neutral plan states `analysis` too; `plan compile` refuses a plan without it.
+until it is built. `absolute_quantification` needs `detection_calls` listed before it. `detection_calls` and
+`absolute_quantification` are selectable now and are executed only from their owner PRs (PR-E and PR-F). A neutral
+plan states `analysis` too; `plan compile` refuses a plan without it.
 
 **Semantics.** Each listed pipeline runs once, in the listed order, on the gated observations. `detection_calls`
 produces the calls table; `absolute_quantification` adds quantities to positive calls on open pairs. A pipeline
@@ -197,6 +215,6 @@ that is not listed does not run.
   registered, so a rule cannot be accepted and ignored.
 - **Check registry** (`qpkg.model.registry`): `register_check(id, scope, fn)` binds behaviour to a declared id (or
   adds one) at a verdict scope (`well`, `plate_target`, `plate`, `run`). `check_ids()` is the content configuration
-  is validated against; `control:<role>` ids are always accepted for declared roles.
+  is validated against; `control:<role>` ids are accepted for declared custom roles.
 - **Pipeline registry**: `register_pipeline(name, fn, params_schema=...)` binds a function and the schema of the
   parameters it reads.
