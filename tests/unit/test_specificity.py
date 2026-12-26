@@ -152,23 +152,41 @@ def test_an_omitted_well_is_listed_and_is_no_evidence(tmp_path):
     assert v["excluded"] == ["C1 A"] and v["observed"]["missing"] == ["host_negative=0<1"]
 
 
-def test_qpkg_qc_runs_a_required_specificity_check(tmp_path):
-    """T-F08 through `qpkg qc`: the bleed fails one plate-level verdict that names its declared scopes."""
-    exp = compile_config("syn-core+composition", tmp_path)
-    rules = exp.parent / "rules.yaml"
-    doc = yaml.safe_load(rules.read_text())
-    if "specificity" not in doc["qc"]["required_checks"]:
-        doc["qc"]["required_checks"].append("specificity")
-    doc["checks"].setdefault("specificity", {"on_fail": "review", "withholds": []})
-    rules.write_text(yaml.safe_dump(doc))
+def qc_row(variant: str, tmp_path: Path) -> dict:
+    exp = compile_config(variant, tmp_path)
     out = tmp_path / "out"
     assert run(["--quiet", "ingest", str(exp), "--out", str(out)]) == 0
     assert run(["--quiet", "qc", str(exp), "--in", str(out)]) == 0
     verdicts = pd.read_csv(out / "verdicts.csv", dtype=str, keep_default_na=False)
     (row,) = verdicts[verdicts.check_id == "specificity"].to_dict("records")
+    return row
+
+
+def test_qpkg_qc_runs_the_configured_check_from_the_shipped_profile(tmp_path):
+    """T-F08 through `qpkg qc` with the compiled rules untouched: the bleed fails one plate-level verdict."""
+    row = qc_row("syn-core+composition", tmp_path)
     assert (row["status"], row["target_id"], row["evidence_wells"]) == ("fail", "*", '["E7"]')
     assert json.loads(row["scope"]) == {"level": "plate", "plate_id": row["plate_id"]}
     assert all(set(w) == {"scope"} for w in json.loads(row["withholds"]))
+
+
+def test_qpkg_qc_gives_no_evidence_a_verdict_from_the_shipped_profile(tmp_path):
+    """T-S02: no composition is a not_evaluable row, never an absent one and never a pass."""
+    row = qc_row("syn-s02", tmp_path)
+    assert (row["status"], row["reason_code"]) == ("not_evaluable", "insufficient_evidence")
+
+
+def test_a_required_check_without_a_validation_plate_is_not_evaluable():
+    def ctx(rules):
+        return Context(rules, {}, {}, {}, ["R01"], {})
+
+    base = {"checks": {"specificity": {"on_fail": "withhold"}}, "qc": {"required_checks": ["specificity"]},
+            "calling": {"rules": ["positive_cut"]}}
+    (finding,) = evaluate_specificity(ctx(base), "specificity", "R01")
+    assert (finding.status, finding.reason_code, finding.withholds) == (
+        "not_evaluable", "insufficient_evidence", [{"scope": "this_target"}])
+    base["qc"]["required_checks"] = []
+    assert evaluate_specificity(ctx(base), "specificity", "R01") == []
 
 
 # ------------------------------------------------------------------------------ parity with the oracle
@@ -176,8 +194,6 @@ def test_qpkg_qc_runs_a_required_specificity_check(tmp_path):
 def package_verdicts(variant: str, out: Path, change=None) -> list[dict]:
     exp = load(compile_config(variant, out))
     rules = copy.deepcopy(exp.rules)
-    rules["qc"]["required_checks"] = [*dict.fromkeys([*rules["qc"]["required_checks"], "specificity"])]
-    rules["checks"].setdefault("specificity", {"on_fail": "review", "withholds": []})
     if change:
         change(rules)
     exp = exp.model_copy(update={"rules": rules})
