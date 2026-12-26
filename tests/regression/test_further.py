@@ -174,7 +174,7 @@ def test_T_DET_ingest_outputs_are_byte_identical(tmp_path):
         assert cli("ingest", str(exp), "--out", str(tmp_path / name)).returncode == 0
     a, b = Results(tmp_path / "a"), Results(tmp_path / "b")
     tables = sorted(p.name for p in a.root.glob("*.csv"))
-    assert tables == ["ingest_audit.csv", "observations.csv", "plate_map_validation.csv",
+    assert tables == ["ingest_audit.csv", "observations.csv", "plate_map_validation.csv", "plates.csv",
                       "specimen_reconciliation.csv", "wells.csv"]
     for name in tables:
         assert (a.root / name).read_bytes() == (b.root / name).read_bytes(), name

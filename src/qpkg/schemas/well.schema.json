@@ -16,7 +16,7 @@
     },
     "well": {
       "type": "string",
-      "pattern": "^([A-Z]|A[A-F])[1-9][0-9]?$"
+      "pattern": "^([A-Z]|A[A-F])([1-9][0-9]?|100)$"
     },
     "target_id": {
       "type": "string"

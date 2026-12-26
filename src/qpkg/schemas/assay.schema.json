@@ -206,6 +206,10 @@
             "number",
             "object"
           ]
+        },
+        "quantity_rel_tolerance": {
+          "type": "number",
+          "minimum": 0
         }
       },
       "additionalProperties": false,

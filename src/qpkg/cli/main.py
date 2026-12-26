@@ -122,6 +122,9 @@ def _dispatch(args: argparse.Namespace, parser: argparse.ArgumentParser, argv: l
 
         ingest.run(Path(args.experiment), Path(args.out), [CLI_NAME, *argv])
         _say(args, f"ingest complete: {args.out}")
+        note = f"{ingest.QC_NOTE}: exit 0 only means the files were read, not that the data passed QC"
+        print(json.dumps({"level": "warning", "message": note}) if args.log_json else f"{CLI_NAME}: {note}",
+              file=sys.stderr)
     else:
         phase, summary = PLANNED[args.command]
         return todo(phase, f"`{CLI_NAME} {args.command}` ({summary})")

@@ -836,7 +836,7 @@ def test_expectation_rows_need_their_parameter(config, capsys, update, message):
 
 
 @pytest.mark.parametrize("change, message", [
-    (lambda f: pd.concat([f, f.iloc[[0]].assign(plate=f.plate.iloc[-1], slot="", wells="")]), "2 primary rows"),
+    (lambda f: pd.concat([f, f.iloc[[0]].assign(plate=f.plate.iloc[-1], slot="", wells="")]), "is primary on plates"),
     (lambda f: f.assign(role=["replicate", *f.role[1:]], replicate_of=""), "needs replicate_of"),
 ])
 def test_assignment_names_one_primary_per_sample(config, capsys, change, message):

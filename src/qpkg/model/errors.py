@@ -22,7 +22,10 @@ class ConfigError(QpkgError, ValueError):
 
 
 class IngestIntegrityError(QpkgError):
+    """An export that cannot be taken as read; `audit` holds the per-plate audit rows gathered before the abort."""
+
     exit_code = Exit.INGEST_INTEGRITY
+    audit: list[dict] = []
 
 
 class DuplicatePlateId(QpkgError):

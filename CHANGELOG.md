@@ -19,6 +19,13 @@ package (working name `qpkg`); no legacy code changed.
   `docs/package-overview.md`.
 - `qpkg` Phase 2 contracts (no behaviour): call state `indeterminate`, new rule vocabulary, feature, check and
   pipeline registries, required `experiment.analysis.pipelines`. See `docs/phase2-rule-contracts.md`.
+- `qpkg ingest` no longer takes a wrong plate, quantity, reporter or Cq as valid: it aborts (exit 2) when the export's
+  experiment name differs from the plates table's optional `experiment_name`, when an exported standard quantity differs
+  from the layout beyond the assay's `standards.quantity_rel_tolerance` (equal when none is declared), when a reporter
+  differs from the assay's, or when a Cq exceeds the declared cycles; two plate rows naming one workbook is a config
+  error. Empty wells (no sample, target and task) are skipped and listed in `ingest_audit.csv`; the plates table
+  (run date, operator, extra columns) is written as `plates.csv`; `primary` is unique per (sample, target); a rotor of
+  up to 100 positions declares as 1 x N; ingest says "QC not performed (Phase 2 not run)" in its output and manifest.
 
 ## 1.1.0
 

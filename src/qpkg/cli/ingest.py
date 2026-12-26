@@ -7,18 +7,28 @@ from pathlib import Path
 
 import pandas as pd
 
-from ..model.errors import PlateMapError
+from ..model.errors import IngestIntegrityError, PlateMapError
 from ..model.tables import columns_of, write_table
 from ..provenance.manifest import MANIFEST_NAME, start_run
 from .pipeline import ingest, load
 
 # file stem -> schema
+QC_NOTE = "QC not performed (Phase 2 not run)"
 OUTPUTS = {"observations": "observation", "wells": "well", "ingest_audit": "ingest_audit",
-           "plate_map_validation": "plate_map_validation", "specimen_reconciliation": "specimen_reconciliation"}
+           "plate_map_validation": "plate_map_validation", "specimen_reconciliation": "specimen_reconciliation",
+           "plates": "plate"}
 
 
 def _frame(name: str, rows: list[dict]) -> pd.DataFrame:
     return pd.DataFrame(rows, columns=columns_of(name), dtype=object)
+
+
+def _plates_table(exp, path: Path) -> Path:
+    """The plates table as the user wrote it, every column kept (run date, operator, extra columns)."""
+    rows = exp.documents[exp.doc["plates"]]
+    columns = list(rows[0]) if rows else []
+    pd.DataFrame(rows, columns=columns, dtype=object).to_csv(path, index=False, lineterminator="\n")
+    return path
 
 
 def run(experiment: Path, out: Path, argv: Sequence[str]) -> list[Path]:
@@ -35,8 +45,15 @@ def run(experiment: Path, out: Path, argv: Sequence[str]) -> list[Path]:
     def emit(name: str, frame: pd.DataFrame) -> None:
         manifest.add_output(write_table(OUTPUTS[name], frame, out / f"{name}.csv"), OUTPUTS[name])
 
+    manifest.add_output(_plates_table(exp, out / "plates.csv"), OUTPUTS["plates"])
     try:
         result = ingest(exp)
+    except IngestIntegrityError as exc:
+        if exc.audit:
+            emit("ingest_audit", _frame("ingest_audit", exc.audit))
+        manifest.notes.append("aborted: an export does not agree with the configuration")
+        manifest.write(out, exit_code=int(exc.exit_code))
+        raise
     except PlateMapError as exc:
         if exc.rows:
             emit("plate_map_validation", _frame("plate_map_validation", exc.rows))
@@ -50,5 +67,6 @@ def run(experiment: Path, out: Path, argv: Sequence[str]) -> list[Path]:
     emit("ingest_audit", _frame("ingest_audit", result.audit))
     emit("plate_map_validation", _frame("plate_map_validation", result.validated.validation))
     emit("specimen_reconciliation", _frame("specimen_reconciliation", result.specimens))
+    manifest.notes.append(QC_NOTE)
     manifest.write(out)
     return [out / f"{name}.csv" for name in OUTPUTS]

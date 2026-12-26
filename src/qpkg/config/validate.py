@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import posixpath
 import re
 from collections import Counter
 from collections.abc import Callable
@@ -43,6 +44,10 @@ def plates_and_layouts(exp: Experiment) -> list[str]:
     shape = (exp.instrument.plate_rows, exp.instrument.plate_cols)
     out += [f"layout {lid}: {d['rows']} x {d['cols']} does not fit the instrument ({shape[0]} x {shape[1]})"
             for lid, d in exp.layouts.items() if (d["rows"], d["cols"]) != shape]
+    by_file: dict[str, list[str]] = {}
+    for p in exp.plates:
+        by_file.setdefault(posixpath.normpath(p.source_file), []).append(p.plate_id)
+    out += [f"plates {', '.join(ids)} name one workbook, {file}" for file, ids in by_file.items() if len(ids) > 1]
     return out
 
 
@@ -201,8 +206,15 @@ def assignment(exp: Experiment) -> list[str]:
     rows = exp.assignment.to_dict("records")
     primary = [(r["sample"], r["plate"]) for r in rows if r.get("role") == "primary"]
     out = [f"assignment: unknown plate {r['plate']} for sample {r['sample']}" for r in rows if r["plate"] not in plates]
-    out += [f"assignment: sample {sample} has {n} primary rows"
-            for sample, n in Counter(sample for sample, _ in primary).items() if n > 1]
+    # a sample is primary once per target: on one plate in several slots, or on several plates for different targets
+    layout_of = {p.plate_id: exp.layouts.get(p.layout) for p in exp.plates}
+    holders: dict[tuple[str, str], set[str]] = {}
+    for sample, plate in primary:
+        layout = layout_of.get(plate)
+        for target in sorted({e["target_id"] for e in layout["wells"] if e["role"] == "sample"} if layout else ()):
+            holders.setdefault((sample, target), set()).add(plate)
+    out += [f"assignment: sample {sample} is primary on plates {', '.join(sorted(held))} for target {target}"
+            for (sample, target), held in sorted(holders.items()) if len(held) > 1]
     for row in rows:
         sample, of = row["sample"], row.get("replicate_of")
         if isinstance(of, str) and of.strip():

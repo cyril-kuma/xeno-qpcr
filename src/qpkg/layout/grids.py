@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 
 ROW_LETTERS = (*"ABCDEFGHIJKLMNOPQRSTUVWXYZ", *("A" + letter for letter in "ABCDEF"))
-_WELL = re.compile(r"^([A-Z]|A[A-F])0*([1-9][0-9]?)$")
+_WELL = re.compile(r"^([A-Z]|A[A-F])0*([1-9][0-9]?|100)$")
 
 
 def well_name(row: int, col: int) -> str:

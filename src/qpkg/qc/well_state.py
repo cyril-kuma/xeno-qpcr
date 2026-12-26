@@ -7,7 +7,7 @@ import math
 import pandas as pd
 
 from ..io.adapters.base import VendorVocabulary
-from ..model.errors import UnreadableInput
+from ..model.errors import IngestIntegrityError, UnreadableInput
 from ..model.tables import Observations
 
 CENSORED = ("no_signal", "undetermined")
@@ -32,6 +32,7 @@ def _state(flag: str | None, has_cq: bool, omitted: bool, vocab: VendorVocabular
 def assign_states(raw: pd.DataFrame, vocab: VendorVocabulary, n_cycles: int) -> Observations:
     """Raw rows (plate_id, well, target_id, vendor_flag, cq_vendor, ...) to validated observations."""
     frame = raw.reset_index(drop=True).copy()
+    _reject_cq_beyond_cycles(frame, n_cycles)
     states, reasons = [], []
     for row in frame.to_dict("records"):
         flag = row.get("vendor_flag")
@@ -44,3 +45,14 @@ def assign_states(raw: pd.DataFrame, vocab: VendorVocabulary, n_cycles: int) -> 
     frame["cq"] = pd.to_numeric(frame["cq_vendor"]).where(frame["state"] == "amplified")
     frame["censored_at_cycle"] = pd.Series([n_cycles if s in CENSORED else None for s in states], dtype=object)
     return Observations.validate(frame)
+
+
+def _reject_cq_beyond_cycles(frame: pd.DataFrame, n_cycles: int) -> None:
+    """A Cq above the declared cycle count cannot come from this run, so the declaration or the file is wrong."""
+    cq = pd.to_numeric(frame["cq_vendor"], errors="coerce")
+    beyond = (cq > n_cycles) & ~frame.get("omitted", pd.Series(False, index=frame.index)).fillna(False).astype(bool)
+    if beyond.any():
+        wells = [f"{r.plate_id} {r.well} {r.target_id}: {r.cq_vendor}" for r in frame[beyond].itertuples()]
+        raise IngestIntegrityError(f"{len(wells)} well x target rows hold a Cq above the declared {n_cycles} cycles "
+                                   f"(instrument n_cycles): {'; '.join(wells[:10])}"
+                                   + (f"; ... and {len(wells) - 10} more" if len(wells) > 10 else ""))

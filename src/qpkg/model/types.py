@@ -40,6 +40,7 @@ class PlateRow(_Frozen):
     source_file: str
     adapter: str
     adapter_options: dict[str, Any] = {}
+    experiment_name: str | None = None
 
 
 class Experiment(_Frozen):

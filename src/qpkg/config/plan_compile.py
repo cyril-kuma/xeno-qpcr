@@ -361,7 +361,8 @@ def _assignment(plan: dict) -> list[dict]:
     on: dict[str, list[str]] = {}
     for plate in plan["plates"]:
         for sample in plate.get("slots", []):
-            on.setdefault(sample, []).append(plate["plate_id"])
+            if plate["plate_id"] not in on.setdefault(sample, []):      # two slots of one plate are one plate
+                on[sample].append(plate["plate_id"])
     problems = [f"plan design.primary: sample {s} is not on plate {p}"
                 for s, p in primary.items() if p not in on.get(s, [])]
     problems += [f"plan design.primary: sample {s} is on several plates and needs a primary plate"
