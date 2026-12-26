@@ -7,7 +7,7 @@ build-backend = "setuptools.build_meta"
 # scripts/rename_package.py <new>; every identity constant lives in src/qpkg/_identity.py.
 name = "qpkg"
 dynamic = ["version"]
-description = "General-purpose, FAIR-oriented, MIQE-informed qPCR analysis package (Phases 0-1: contracts, configuration, ingest, layout)."
+description = "General-purpose, FAIR-oriented, MIQE-informed qPCR analysis package (contracts, configuration, ingest, layout and rule contracts; QC and calling in progress)."
 readme = "docs/package-overview.md"
 requires-python = ">=3.11"
 # Licence and repository ownership are open (F9): the LICENSE file is referenced, never edited here,

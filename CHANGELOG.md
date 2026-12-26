@@ -2,8 +2,9 @@
 
 ## Unreleased
 
-Documentation corrections and the Phase 0 foundation of the replacement
-package (working name `qpkg`); no legacy code changed.
+The replacement package `qpkg` (working name) up to the Phase 2 verdict table, and
+documentation corrections; no legacy code changed. The gate, calling and
+quantification are not implemented.
 
 - README: banner stating that QC is reported, not enforced and that results
   from the legacy scripts are not reportable; known defects recorded; the
@@ -17,6 +18,9 @@ package (working name `qpkg`); no legacy code changed.
 - `qpkg` Phase 1 (contracts, configuration, ingest, layout): `validate`, `plan compile`, `ingest`, `schema` and
   `fixture` commands, and the `examples/generic-detection` config set. Status and known follow-ups are in
   `docs/package-overview.md`.
+- `qpkg` decoupled from the original study: no acceptance value in the engine (plans state them or name the `starter`
+  profile), required checks derived from the layouts' control wells, wider geometry, chemistry, claim and plate-class
+  schemas, overridable control roles and block template, and the `examples/plasmodium-18s-detection` worked example.
 - `qpkg` Phase 2 contracts (no behaviour): call state `indeterminate`, new rule vocabulary, feature, check and
   pipeline registries, required `experiment.analysis.pipelines`. See `docs/phase2-rule-contracts.md`.
 - `qpkg ingest` no longer takes a wrong plate, quantity, reporter or Cq as valid: it aborts (exit 2) when the export's
@@ -33,6 +37,10 @@ package (working name `qpkg`); no legacy code changed.
   internal-control flags (`ipc_flags.csv`) of an ingested run, including `control:<role>` checks and the `shift_le`
   rule; `outcome_shift_le` and `check_control_role` are now executable. Nothing is withheld until the gate lands. See
   `docs/phase2-rule-contracts.md`.
+- Synthetic fixture: generator and oracle read control roles, names, checks and reason codes from each variant's assay
+  design; new gene-expression variant `syn-rtq-rel` (ten variants).
+- Documentation: README now leads with `qpkg` and its status; new `docs/methods.md`; the legacy pipeline's reasoning
+  and study results moved from the README to `docs/Workflow.md`.
 
 ## 1.1.0
 

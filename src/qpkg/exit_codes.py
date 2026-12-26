@@ -1,4 +1,4 @@
-"""Public exit-code contract (design 7.1). Phase 0 uses 0 and 1; the rest are reserved for later phases."""
+"""Public exit-code contract (design 7.1)."""
 
 from enum import IntEnum
 

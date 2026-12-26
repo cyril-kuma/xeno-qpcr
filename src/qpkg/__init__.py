@@ -1,7 +1,7 @@
 """qpkg - working name of a general-purpose, FAIR-oriented, MIQE-informed qPCR analysis package.
 
-Phase 0 ships the skeleton, the committed JSON Schemas, the synthetic-fixture tooling and a red acceptance
-suite. Everything else raises `NotImplementedInPhase` (see `qpkg._unimplemented`).
+What is built and what still raises `NotImplementedInPhase` (see `qpkg._unimplemented`) is listed in
+`docs/package-overview.md`.
 """
 
 from importlib import metadata as _metadata
