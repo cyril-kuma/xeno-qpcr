@@ -1,4 +1,4 @@
-"""The `run_mean_sd` window centre (contracts section 5), for the control-expectation evaluation to call.
+"""The `run_mean_sd` window centre (contracts section 5), used by control expectations and the plate trend.
 
 Pool the amplified wells of one role on one target across every plate of the run. Each well is tested against the
 mean and sample standard deviation of the others: it passes when |Cq - mean| <= k SD.
