@@ -6,7 +6,8 @@ no check and holds no acceptance value. Where the table or the rules leave it un
 - The pairs come from the reconciled plate map, never from the verdict rows.
 - A required check without a verdict where it applies counts as failed, whatever `gate.not_evaluable_as` says.
   Where it applies, and its consequence, follow `qc`.
-- A verdict of a `withhold` check that did not pass and closes nothing is listed as a review item.
+- A verdict of a `withhold` check that did not pass and blocks nothing (nothing to close, or `not_evaluable` under
+  `not_evaluable_as: pass`) is listed as a review item.
 - A verdict made under other rules, or naming an unknown plate or target, or a group value that no listed sample
   has for that attribute, is refused. A check the rules do not list is accepted: if it withholds and nothing names
   what, it closes its own pair.
@@ -302,15 +303,14 @@ def apply_gate(validated: ValidatedObservations, verdicts: Verdicts, rules: Mapp
         return r["status"] == "fail" or (r["status"] == "not_evaluable" and (not_evaluable_blocks or "missing" in r))
 
     blockers: dict[Unit, set[str]] = {}
-    closes_nothing: set[str] = set()
+    unblocked: set[str] = set()
     for r in records:
         if r["on_fail"] == "withhold" and r["status"] != "pass":
-            units = _withheld(run, r)
+            units = _withheld(run, r) if failed(r) else set()
             if not units:
-                closes_nothing.add(r["verdict_id"])
-            elif failed(r):
-                for unit in units:
-                    blockers.setdefault(unit, set()).add(r["verdict_id"])
+                unblocked.add(r["verdict_id"])
+            for unit in units:
+                blockers.setdefault(unit, set()).add(r["verdict_id"])
 
     waived: dict[Pair, dict[str, list[str]]] = {}            # pair -> verdict id -> override ids
     problems = []
@@ -357,7 +357,7 @@ def apply_gate(validated: ValidatedObservations, verdicts: Verdicts, rules: Mapp
                 "closed" if (closed if s is None else bool(left)) else "open_override" if ids & set(mine) else "open",
                 tuple(ordered(left)), tuple(sorted({o for v in ids for o in mine.get(v, [])})))
         review = {r["verdict_id"] for r in records
-                  if (r["verdict_id"] in closes_nothing
+                  if (r["verdict_id"] in unblocked
                       or r["on_fail"] == "review" and (r["status"] == "fail" or "missing" in r))
                   and r["scope"].get("plate_id", plate) == plate
                   and (not r["scope"].get("target_id") or run.concerns(r["scope"]["target_id"], target))}

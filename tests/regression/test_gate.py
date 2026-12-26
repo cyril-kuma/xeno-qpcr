@@ -226,7 +226,7 @@ def withheld_samples(gated) -> set:
     ("fail", "withhold", "fail", "closed", False),
     ("fail", "withhold", "pass", "closed", False),
     ("not_evaluable", "withhold", "fail", "closed", False),
-    ("not_evaluable", "withhold", "pass", "open", False),
+    ("not_evaluable", "withhold", "pass", "open", True),
     ("fail", "review", "fail", "open", True),
     ("not_evaluable", "review", "fail", "open", False),
     ("fail", "none", "fail", "open", False),
@@ -261,6 +261,15 @@ def test_a_per_well_internal_control_leans_only_on_its_partner():
     _, d, _, _ = run_small([verdict(target="I")], scope="per_well",
                            checks={"ntc_clean": {"on_fail": "withhold", "withholds": ["dependents"]}})
     assert closed(d) == {("P1", "A")}
+
+
+def test_an_ungrouped_blank_let_through_by_not_evaluable_as_pass_is_still_reported():
+    row = blank(status="not_evaluable", withholds=[{"scope": "this_target"}, {"group_by": "batch"}])
+    _, d, rerun, _ = run_small([row], checks=GROUP, not_evaluable_as="pass")
+    assert closed(d) == set()
+    assert {(r.plate_id, r.target_id) for r in d.itertuples() if list(r.review_checks) == ["v1"]} == {("P1", "A")}
+    assert [(r.section, r.plate_id, r.target_id, r.n_calls_withheld) for r in rerun.itertuples()] == [
+        ("review", "P1", "A", 0)]
 
 
 @pytest.mark.parametrize("not_evaluable_as", ["fail", "pass"])

@@ -108,8 +108,8 @@ nothing, so it withholds the target on every plate. A verdict is grouped by the 
 declares; the configured entries apply only when it declares none. A pair with only some
 samples withheld stays `open` and lists them in `withheld_samples` and in the re-run list. A `scope.group.value` that
 no listed sample has for that attribute is refused (exit 9). A verdict of a `withhold` check that did not pass and
-closes nothing (for example a `dependents` entry on an analyte) is listed in `review_checks` and in the `review`
-section of the re-run list.
+blocks nothing is listed in `review_checks` and in the `review` section of the re-run list: one with nothing to close
+(for example a `dependents` entry on an analyte), or a `not_evaluable` one under `gate.not_evaluable_as: pass`.
 
 ## 4 Expectation outcome `shift_le` (probe P03)
 
