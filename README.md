@@ -1,28 +1,28 @@
 # xeno-qpcr
 
-This repository holds **`qpkg`** (working name), a standalone qPCR analysis package that assumes no particular
+This repository holds **`cqgate`** (formerly called `qpkg`), a standalone qPCR analysis package that assumes no particular
 organism, assay or specimen type, together with the frozen [legacy pipeline](#legacy-pipeline-frozen) it is replacing.
 The *Plasmodium falciparum* / *Anopheles gambiae* blood-meal study that the repository started with is now only a
 worked example and test case.
 
-`qpkg` is designed to be MIQE-informed and FAIR-oriented: targets, controls, acceptance values and the supported claim
+`cqgate` is designed to be MIQE-informed and FAIR-oriented: targets, controls, acceptance values and the supported claim
 are configuration, inputs are checked against that configuration, and runs are recorded with hashes and versions. No
 compliance with either guideline is claimed. The MIQE 2.0 item list is not yet verified, no checklist is produced, and
 the licence, repository home and persistent identifier of the package are still open.
 
 ## Status
 
-**`qpkg` cannot yet tell you whether a sample is positive.** It validates a configuration, reads and checks plate
-exports, and writes per-plate QC verdicts (`qpkg qc`). Nothing is withheld or called yet: the gate, calling and
+**`cqgate` cannot yet tell you whether a sample is positive.** It validates a configuration, reads and checks plate
+exports, and writes per-plate QC verdicts (`cqgate qc`). Nothing is withheld or called yet: the gate, calling and
 quantification are still being built (Phase 2).
 
 | Works now | Not yet |
 |---|---|
-| `qpkg validate`: schema and cross-file checks of a configuration set | `gate`, `call`, `run`, `override` (Phase 2) |
-| `qpkg plan compile`: one neutral plan to a configuration set | `report`, `export`, `import`, `compare-legacy`, `miqe` (Phase 3) |
-| `qpkg ingest`: QuantStudio xlsx to observations, wells, audit, reconciliation and run manifest | RDML, RDES and generic CSV input |
-| `qpkg qc`: [QC verdicts](docs/methods.md#qc-checks-s3-partly-implemented), internal-control flags, standard-curve fits | gate and calling rules (accepted, not run) |
-| `qpkg schema emit` / `check`, `qpkg fixture generate` / `verify` | [some rule-contract extensions](docs/methods.md#configuration-s0-implemented), which `validate` refuses |
+| `cqgate validate`: schema and cross-file checks of a configuration set | `gate`, `call`, `run`, `override` (Phase 2) |
+| `cqgate plan compile`: one neutral plan to a configuration set | `report`, `export`, `import`, `compare-legacy`, `miqe` (Phase 3) |
+| `cqgate ingest`: QuantStudio xlsx to observations, wells, audit, reconciliation and run manifest | RDML, RDES and generic CSV input |
+| `cqgate qc`: [QC verdicts](docs/methods.md#qc-checks-s3-partly-implemented), internal-control flags, standard-curve fits | gate and calling rules (accepted, not run) |
+| `cqgate schema emit` / `check`, `cqgate fixture generate` / `verify` | [some rule-contract extensions](docs/methods.md#configuration-s0-implemented), which `validate` refuses |
 
 An `ingest` that exits 0 means the files were read and match the design, **not** that the data passed QC.
 
@@ -43,18 +43,18 @@ pip install -e .            # add ".[dev]" to run the tests
 No real data is needed. This uses the two-target example and generates its synthetic plate exports:
 
 ```bash
-qpkg validate examples/generic-detection/experiment.yaml
-qpkg fixture generate --variant syn-generic --out /tmp/qpkg-fixture
-echo "data_root: /tmp/qpkg-fixture/syn-generic/plates" > examples/generic-detection/config.local.yaml
-qpkg ingest examples/generic-detection/experiment.yaml --out /tmp/qpkg-ingest
-qpkg qc examples/generic-detection/experiment.yaml --in /tmp/qpkg-ingest
+cqgate validate examples/generic-detection/experiment.yaml
+cqgate fixture generate --variant syn-generic --out /tmp/cqgate-fixture
+echo "data_root: /tmp/cqgate-fixture/syn-generic/plates" > examples/generic-detection/config.local.yaml
+cqgate ingest examples/generic-detection/experiment.yaml --out /tmp/cqgate-ingest
+cqgate qc examples/generic-detection/experiment.yaml --in /tmp/cqgate-ingest
 ```
 
 `qc` writes `verdicts.csv`, `ipc_flags.csv` and `curve_fits.csv` beside the ingest outputs. Read the verdicts: exit 0 means they were
 written, not that every check passed.
 
 For your own assay, start from an example's `neutral_plan.json` and compile it with
-`qpkg plan compile PLAN --out DIR`. The starter profile's acceptance values are examples; confirm each one.
+`cqgate plan compile PLAN --out DIR`. The starter profile's acceptance values are examples; confirm each one.
 
 Examples: [generic detection](examples/generic-detection/README.md) and the
 [*Plasmodium* 18S worked example](examples/plasmodium-18s-detection/README.md), both synthetic.
@@ -62,7 +62,7 @@ Examples: [generic detection](examples/generic-detection/README.md) and the
 ## Repository layout
 
 ```
-src/qpkg/             the package
+src/cqgate/           the package
 examples/             two synthetic configuration sets
 fixtures/synthetic/   synthetic data generators and an independent oracle
 tests/                package tests in sub-directories; tests/test_*.py are the legacy suite
@@ -79,7 +79,7 @@ main.nf, modules/, bin/, conf/    the frozen legacy pipeline
 > controls or its standard curve still produces positive and negative calls
 > downstream, and the report does not withhold them. Several outputs also carry
 > constants of the original study (see [Known defects](#known-defects-recorded-not-fixed)).
-> The scripts under `bin/`, `modules/` and `main.nf` are not being patched; `qpkg` is their
+> The scripts under `bin/`, `modules/` and `main.nf` are not being patched; `cqgate` is their
 > replacement.
 
 It detects *Plasmodium* DNA in blood-fed *Anopheles gambiae* sensu lato by singleplex 18S rRNA TaqMan qPCR (*P.

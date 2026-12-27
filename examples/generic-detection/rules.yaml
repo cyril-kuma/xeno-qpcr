@@ -1,4 +1,4 @@
-schema: qpkg.rules/1
+schema: cqgate.rules/1
 rules_version: neutral-0.2+r1
 pinned_before_data: null
 control_roles:

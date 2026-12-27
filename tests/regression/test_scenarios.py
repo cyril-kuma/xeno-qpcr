@@ -3,7 +3,7 @@
 One test per expectation row of `fixtures/synthetic/scenarios/scenarios.json`: the fault is injected, the config set
 is compiled and edited as the table says, and the stage the row names is run. A row whose engine PR has not landed
 (`pending`) is a strict xfail: it must stop at `NotImplementedInPhase`, any other error is a real failure. The PR
-that completes a row's chain sets its `pending` to false. `qpkg run` is never used here.
+that completes a row's chain sets its `pending` to false. `cqgate run` is never used here.
 
 `Q01`..`Q12` are the package's scenarios; `L-1`..`L-4` guard the new engine against the four silent failures the
 software test found in the legacy scripts.
@@ -21,8 +21,8 @@ from pathlib import Path
 import pandas as pd
 import pytest
 
-from qpkg._unimplemented import NotImplementedInPhase
-from qpkg.cli.fixture import find_fixture_dir, load_tool
+from cqgate._unimplemented import NotImplementedInPhase
+from cqgate.cli.fixture import find_fixture_dir, load_tool
 
 from ._support import cli, compile_config, plates_for, set_data_root
 
@@ -31,7 +31,7 @@ FAULTS = TOOL.FAULTS
 BASE = FAULTS.table()["base_variant"]
 SCENARIOS = FAULTS.scenarios()
 NOT_EXECUTABLE = "declared but not executable yet"
-_BUILT = tempfile.TemporaryDirectory(prefix="qpkg-scenarios-")
+_BUILT = tempfile.TemporaryDirectory(prefix="cqgate-scenarios-")
 
 
 @cache
@@ -183,7 +183,7 @@ def test_scenario(scenario_id, row, tmp_path):
 def test_the_rules_of_a_scenario_are_refused_only_for_features_still_to_land(scenario_id, features, tmp_path,
                                                                              monkeypatch):
     """A feature that has become executable is accepted: the list here is the most that may be refused."""
-    from qpkg.model.features import FEATURES
+    from cqgate.model.features import FEATURES
 
     exp = config_for(scenario_id, tmp_path, "setup", "rules")
     pending = [f for f in features if not FEATURES[f].executable]

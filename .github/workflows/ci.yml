@@ -31,7 +31,7 @@ jobs:
       matrix:
         python-version: ["3.11", "3.x"]   # the minimum and the newest stable
     env:
-      QPKG_BASE_REF: origin/main
+      CQGATE_BASE_REF: origin/main
     steps:
       - uses: actions/checkout@v4
         with:
@@ -45,10 +45,10 @@ jobs:
         run: python -m pytest tests/unit tests/contract tests/schema tests/golden tests/oracle tests/regression tests/realdata -q
       - name: committed schemas are in parity with the model
         run: |
-          qpkg --quiet schema emit --out "$RUNNER_TEMP/schemas"
-          diff -r "$RUNNER_TEMP/schemas" src/qpkg/schemas
+          cqgate --quiet schema emit --out "$RUNNER_TEMP/schemas"
+          diff -r "$RUNNER_TEMP/schemas" src/cqgate/schemas
       - name: every fixture variant regenerates byte-identically and the oracle agrees with the ground truth
-        run: qpkg fixture verify
+        run: cqgate fixture verify
 
   legacy-baseline:
     # The existing 75 cases of the frozen legacy scripts, unchanged, in the environment they were written for.
@@ -65,7 +65,7 @@ jobs:
           grep -qE '(^| )75 passed' "$RUNNER_TEMP/legacy.txt"
 
   rename-dry-run:
-    # Proves that answering design question Q1 (the package name) is mechanical.
+    # Proves that renaming the package (design question Q1) is mechanical.
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

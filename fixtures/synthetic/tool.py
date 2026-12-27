@@ -1,7 +1,7 @@
-"""`qpkg fixture generate|verify` implementation (design 8.2, 8.6, 9.2).
+"""`cqgate fixture generate|verify` implementation (design 8.2, 8.6, 9.2).
 
 Lives with the fixtures, not in the package: it drives the generators and the independent oracle, and shares no
-code with `qpkg`. Loaded by `qpkg.cli.fixture` by path. SYNTHETIC DATA ONLY.
+code with `cqgate`. Loaded by `cqgate.cli.fixture` by path. SYNTHETIC DATA ONLY.
 """
 
 from __future__ import annotations

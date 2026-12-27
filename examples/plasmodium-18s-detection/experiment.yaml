@@ -1,4 +1,4 @@
-schema: qpkg.experiment/1
+schema: cqgate.experiment/1
 experiment_id: compiled-plan
 claim:
   analyte_class: Plasmodium 18S

@@ -1,32 +1,32 @@
-# qpkg (working name): package overview
+# cqgate: package overview
 
-A general-purpose, FAIR-oriented, MIQE-informed qPCR analysis package. *MIQE-informed* means the checks and the
+A general-purpose, FAIR-oriented, MIQE-informed qPCR analysis package, named `cqgate` (formerly called `qpkg`). *MIQE-informed* means the checks and the
 evidence checklist follow the guideline's topics; nothing here certifies or claims compliance.
 
 The package is specified in a [design document](project-record/package-design/report.md) (a dated record).
 The analysis method is described in [methods.md](methods.md). Its central rule: **QC is consumed,
 not reported.** Calling accepts only observations that have passed a gate, so a failed plate x target produces no
-positive or negative calls, only `withheld` ones and a re-run list. The gate is built (`qpkg gate`); calling is not. This repository's legacy
+positive or negative calls, only `withheld` ones and a re-run list. The gate is built (`cqgate gate`); calling is not. This repository's legacy
 scripts do not do it either (see the [legacy banner](../README.md#legacy-pipeline-frozen)).
 
 ## Status
 
 Merged: Phase 0 (skeleton, synthetic fixture, oracle), Phase 1 (contracts, configuration, ingest, layout), the
 decoupling of the engine from study-specific values and controls, the Phase 2 rule contracts, export integrity checks,
-a second (gene-expression) fixture kind, the per-plate verdict table (`qpkg qc`), and the gate (`qpkg gate`, `qpkg override add`). Calling and quantification are not built.
+a second (gene-expression) fixture kind, the per-plate verdict table (`cqgate qc`), and the gate (`cqgate gate`, `cqgate override add`). Calling and quantification are not built.
 
 | Exists and works | Scheduled (raises `NotImplementedInPhase`) |
 |---|---|
-| `qpkg validate`: schema and cross-field validation of a config set, every violation listed | `call`, `run` (Phase 2) |
-| `qpkg plan compile`: neutral plan (`neutral-0.1` / `0.2`) to a config set, defaults reported | `report`, `export`, `import`, `compare-legacy`, `miqe` (Phase 3) |
-| `qpkg ingest`: QuantStudio xlsx to validated observations, wells, audit, reconciliation, plates table and `run_manifest.json` | plugin discovery, `generic_csv` |
-| `qpkg qc EXP --in DIR`: `verdicts.csv`, `ipc_flags.csv` and `curve_fits.csv` of an ingested run; `qpkg gate` then decides what is withheld | a required check with no data is `not_evaluable` |
-| `qpkg schema emit` / `check`; `qpkg fixture generate` / `verify` | |
-| `qpkg gate` and `qpkg override add`: gate decisions, re-run list and hash-bound overrides, from a folder's `observations.csv` and `verdicts.csv` | |
+| `cqgate validate`: schema and cross-field validation of a config set, every violation listed | `call`, `run` (Phase 2) |
+| `cqgate plan compile`: neutral plan (`neutral-0.1` / `0.2`) to a config set, defaults reported | `report`, `export`, `import`, `compare-legacy`, `miqe` (Phase 3) |
+| `cqgate ingest`: QuantStudio xlsx to validated observations, wells, audit, reconciliation, plates table and `run_manifest.json` | plugin discovery, `generic_csv` |
+| `cqgate qc EXP --in DIR`: `verdicts.csv`, `ipc_flags.csv` and `curve_fits.csv` of an ingested run; `cqgate gate` then decides what is withheld | a required check with no data is `not_evaluable` |
+| `cqgate schema emit` / `check`; `cqgate fixture generate` / `verify` | |
+| `cqgate gate` and `cqgate override add`: gate decisions, re-run list and hash-bound overrides, from a folder's `observations.csv` and `verdicts.csv` | |
 | `examples/`: a neutral two-target config set and one worked study example | |
 
 The Phase 2 rule vocabulary is specified in [phase2-rule-contracts.md](phase2-rule-contracts.md); `validate` refuses the extensions that
-are not executable yet. [methods.md](methods.md#qc-checks-s3-partly-implemented) lists the checks `qpkg qc` runs;
+are not executable yet. [methods.md](methods.md#qc-checks-s3-partly-implemented) lists the checks `cqgate qc` runs;
 gate and calling rules are accepted but not run. Both `experiment.yaml` and a neutral plan must name their `analysis.pipelines` (section 10 there).
 
 In `tests/regression`, converted tests carry `@converted`; the rest are strict xfails naming their phase.
@@ -35,7 +35,7 @@ In `tests/regression`, converted tests carry `@converted`; the rest are strict x
 
 `config.local.yaml` beside `experiment.yaml` names `data_root`; it holds local paths only and is not part of the
 resolved-config hash. The export dialect (sheet, column headers, preamble label, status vocabulary, task names) is
-`src/qpkg/io/adapters/quantstudio_xlsx.yaml`, overridable per plate through `plates.csv` `adapter_options`. The status
+`src/cqgate/io/adapters/quantstudio_xlsx.yaml`, overridable per plate through `plates.csv` `adapter_options`. The status
 column is read twice, the second time straight from the worksheet XML, and any difference aborts (exit 2). A plate-map
 or specimen mismatch writes the reconciliation table and the manifest, no observations, and exits 6.
 
@@ -49,15 +49,15 @@ export files are identical also abort; two plate rows naming one workbook are a 
 recorded in the audit. An `--out` where ingest would overwrite a file the experiment reads, or that holds a `plates.csv`
 no earlier run's manifest lists, is refused. Rows with no sample, target and task are skipped and listed in the audit.
 `plates.csv` in the output is the plates table with all its columns, written with the manifest, including after these
-aborts. `qpkg ingest` reports "QC not performed (Phase 2
+aborts. `cqgate ingest` reports "QC not performed (Phase 2
 not run)" on stderr and in the manifest notes: exit 0 is not a pass.
 
 ## Acceptance values: none in the engine
 
 The plan states the assay's acceptance values and consequences, or names the shipped profile
-`"profile": "starter"` (`src/qpkg/config/profile_starter.yaml`: example values, to be confirmed per assay); a key
+`"profile": "starter"` (`src/cqgate/config/profile_starter.yaml`: example values, to be confirmed per assay); a key
 the plan states wins. `plan_compile_report.json` marks each value `plan`, `profile`, `default` (an engine value from
-`src/qpkg/config/plan_defaults.yaml`, never a numeric acceptance value) or `derived` (computed, or merged from more
+`src/cqgate/config/plan_defaults.yaml`, never a numeric acceptance value) or `derived` (computed, or merged from more
 than one of these), and records the profile's sha256. A value that a required check needs and nobody states is an
 error naming the key. Without a low-level limit there is no low-level tier; without `standards` there
 are no standard wells, curve checks or dispersion check.
@@ -80,12 +80,12 @@ Examples: `examples/generic-detection` and the worked example `examples/plasmodi
 ## Layout
 
 ```
-src/qpkg/            the package;        _identity.py holds every identity constant
-src/qpkg/schemas/    committed *.schema.json (generated: qpkg schema emit)
+src/cqgate/          the package;        _identity.py holds every identity constant
+src/cqgate/schemas/  committed *.schema.json (generated: cqgate schema emit)
 fixtures/synthetic/  generators, derivations, the independent oracle, committed variants/ (all synthetic)
 tests/{unit,contract,schema,golden,oracle,regression,realdata}/   new tiers; tests/test_*.py are the legacy suite
 scripts/             rename_package.py, fetch_specs.py
-miqe_items scaffold  src/qpkg/miqe_items.yaml (empty; item_list_verified: false)
+miqe_items scaffold  src/cqgate/miqe_items.yaml (empty; item_list_verified: false)
 ```
 
 The legacy tree (`bin/`, `modules/`, `main.nf`, `conf/`) is unchanged and frozen.
@@ -106,7 +106,7 @@ no standards or internal control). The package ingests it; its relative-expressi
 | | Criterion | Verified by |
 |---|---|---|
 | (a) | CI green on all jobs | `.github/workflows/ci.yml`: `lint`, `tests` (Python 3.11 and the newest stable), `legacy-baseline`, `rename-dry-run`; evidenced by the PR's checks |
-| (b) | `qpkg fixture verify` regenerates all variants byte-identically | CI step `qpkg fixture verify`; `tests/oracle::test_regeneration_is_byte_identical_to_the_committed_fixture[<variant>]` (CSV/JSON compared byte for byte; plate workbooks by a digest of their cell values, since zip containers embed timestamps); `test_generation_is_deterministic_under_a_seed_override` |
+| (b) | `cqgate fixture verify` regenerates all variants byte-identically | CI step `cqgate fixture verify`; `tests/oracle::test_regeneration_is_byte_identical_to_the_committed_fixture[<variant>]` (CSV/JSON compared byte for byte; plate workbooks by a digest of their cell values, since zip containers embed timestamps); `test_generation_is_deterministic_under_a_seed_override` |
 | (c) | the oracle's `calls.csv` on `syn-core` equals `expected_calls_plan_v21.csv` after the documented mapping (252 rows: 48 withheld, 161 negative, 30 positive, 13 invalid) | `tests/oracle::test_oracle_on_syn_core_equals_plan_v21_after_documented_mapping`, `test_oracle_agrees_with_ground_truth[<variant>]`; the mapping is written in `fixtures/synthetic/README.md` |
 | (d) | every test id of 8.3-8.5 exists, is collected and fails as `xfail(strict)` | `tests/contract/test_acceptance_registry.py` (id list, strict marker); pytest itself (`xfail_strict`, `raises=NotImplementedError`) |
 | (e) | the legacy 75 tests still pass, unchanged | CI job `legacy-baseline` (exactly 75 passed); `tests/contract::test_legacy_code_and_identity_metadata_untouched` fails if a legacy test, `bin/`, `modules/` or `main.nf` changes |
@@ -114,7 +114,7 @@ no standards or internal control). The package ingests it; its relative-expressi
 | (g) | `git grep` for the legacy design seed finds it only in the fixture generator/plan and legacy files | `tests/contract::test_seed_literal_only_in_fixture_generator_and_legacy_files` |
 
 Design follow-up: the completion criteria of design 9.3 and 9.4 name tests that need a command or output of a later
-phase (`qpkg run`, `report.md`, `figure_data.csv`). Each acceptance stub is tagged with the phase in which its
+phase (`cqgate run`, `report.md`, `figure_data.csv`). Each acceptance stub is tagged with the phase in which its
 prerequisite first exists, and a test that also checks a later output is split in two, so some tags differ from
 9.3/9.4 until the design is revised.
 

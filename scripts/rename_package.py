@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Rename the working package name (design 3.6, question Q1). Mechanical, repeatable, dry-runnable.
+"""Rename the package (design 3.6, question Q1). Mechanical, repeatable, dry-runnable.
 
     python scripts/rename_package.py NEWNAME [--root DIR] [--dry-run]
 

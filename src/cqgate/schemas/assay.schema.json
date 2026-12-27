@@ -1,0 +1,223 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "cqgate.assay/1",
+  "title": "cqgate.assay/1",
+  "type": "object",
+  "required": [
+    "assay_id",
+    "targets"
+  ],
+  "properties": {
+    "assay_id": {
+      "$ref": "#/$defs/id"
+    },
+    "targets": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "target_id",
+          "reporter",
+          "chemistry",
+          "target_role"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "target_id": {
+            "$ref": "#/$defs/id"
+          },
+          "reporter": {
+            "type": "string"
+          },
+          "quencher": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "chemistry": {
+            "type": "string",
+            "minLength": 1
+          },
+          "target_role": {
+            "enum": [
+              "analyte",
+              "internal_control",
+              "reference",
+              "calibrator"
+            ]
+          },
+          "multiplexed_with": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "shared_oligo_group": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "thresholds": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "positive_cq_max": {
+                "type": "number"
+              },
+              "low_level_cq_min_exclusive": {
+                "type": "number"
+              },
+              "provenance": {
+                "type": "string"
+              },
+              "curve_fit": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "r2_min": {
+                    "type": "number"
+                  },
+                  "slope_range": {
+                    "type": "array",
+                    "items": {
+                      "type": "number"
+                    },
+                    "minItems": 2,
+                    "maxItems": 2
+                  },
+                  "efficiency_pct_range": {
+                    "type": "array",
+                    "items": {
+                      "type": "number"
+                    },
+                    "minItems": 2,
+                    "maxItems": 2
+                  },
+                  "min_levels": {
+                    "type": "integer",
+                    "minimum": 1
+                  }
+                }
+              },
+              "replicate_dispersion": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "max_std_replicate_range_cq": {
+                    "type": "number",
+                    "minimum": 0
+                  }
+                }
+              }
+            }
+          },
+          "oligos": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "amplicon": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "validation": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "standards": {
+            "$ref": "#/$defs/standard_series"
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.\\-]*$"
+    },
+    "standard_series": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "required": [
+        "levels",
+        "replicates"
+      ],
+      "properties": {
+        "material": {
+          "type": "string"
+        },
+        "derivation": {
+          "type": "string"
+        },
+        "levels": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          }
+        },
+        "routine_levels": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          }
+        },
+        "replicates": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "dilution_factor": {
+          "type": "number"
+        },
+        "quantity_unit": {
+          "type": "string",
+          "minLength": 1
+        },
+        "unit_conversion": {
+          "type": "object",
+          "required": [
+            "to_unit",
+            "factor"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "to_unit": {
+              "type": "string",
+              "minLength": 1
+            },
+            "factor": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
+          }
+        },
+        "background": {
+          "type": [
+            "number",
+            "object"
+          ]
+        },
+        "quantity_rel_tolerance": {
+          "type": "number",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false,
+      "dependentRequired": {
+        "unit_conversion": [
+          "quantity_unit"
+        ]
+      }
+    }
+  }
+}

@@ -7,10 +7,10 @@ from types import SimpleNamespace
 
 import pytest
 
-from qpkg.model.types import Target
-from qpkg.qc import controls, standards  # noqa: F401 - registration
-from qpkg.qc.evaluation import Context, Well
-from qpkg.qc.ipc import evaluate_ipc
+from cqgate.model.types import Target
+from cqgate.qc import controls, standards  # noqa: F401 - registration
+from cqgate.qc.evaluation import Context, Well
+from cqgate.qc.ipc import evaluate_ipc
 
 
 def well(name: str, role: str, cq: float | None, sample: str = "", quantity: float | None = None,

@@ -134,7 +134,7 @@ No committed `expected/` file changes; no oracle rule, generator or variant chan
 - New `fixtures/synthetic/scenarios/scenarios.json` (Q00-Q12 and the guards L-1 to L-4), the seeded injector
   `faults.py` (seed 20261226) and `scenarios/digests.json` (content digests of the workbooks each fault changes), all
   written for this repository from the software test's list of expected behaviour. The scenarios are built on `syn-dup`.
-- A change to `syn-dup` or to the injector changes `digests.json`; `qpkg fixture verify` reports it.
+- A change to `syn-dup` or to the injector changes `digests.json`; `cqgate fixture verify` reports it.
 
 ### Specificity - evidence must be observed, and an observed bleed always fails
 

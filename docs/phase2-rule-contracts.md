@@ -3,7 +3,7 @@
 This addendum settles the vocabulary and the configuration rules that the Phase 2 QC, gate, calling and
 quantification code share. It is the written specification of the oracle (`fixtures/synthetic/oracle.py`) and of the
 engine for these rules. Each rule is accepted by the schemas and, until the engine PR named in the registry
-(`src/qpkg/model/features.py`) flips its feature, refused by `qpkg validate` (exit 5, naming the feature).
+(`src/cqgate/model/features.py`) flips its feature, refused by `cqgate validate` (exit 5, naming the feature).
 Executable now: sections 3 (`group_by`), 4 (`shift_le`), 5 (`run_mean_sd`), 6 (`positive_control_trend`), 7 (`control:<role>`), 8 (per-target limits) 12 (specificity) and 13 (curve fit). The pipeline names of section 10 are the exception: they are selectable now and executed only from the owner PRs. Every number in an example is illustrative; the engine holds no acceptance default, and values live in profiles, fixtures and example configurations only.
 
 Conventions used by every rule:
@@ -235,12 +235,12 @@ that is not listed does not run.
 
 ## 11 The registries
 
-- **Feature registry** (`qpkg.model.features`): one entry per rule feature with `executable`, `owner` (the PR that
+- **Feature registry** (`cqgate.model.features`): one entry per rule feature with `executable`, `owner` (the PR that
   enables it) and the schema key and value paths it covers. Validation reports every use of a non-executable
   feature, naming it and where. `tests/contract/test_rule_feature_registry.py` walks the rules, assay and
   experiment schemas and fails for any accepted key or value that is neither in the frozen Phase 1 baseline nor
   registered, so a rule cannot be accepted and ignored.
-- **Check registry** (`qpkg.model.registry`): `register_check(id, scope, fn)` binds behaviour to a declared id (or
+- **Check registry** (`cqgate.model.registry`): `register_check(id, scope, fn)` binds behaviour to a declared id (or
   adds one) at a verdict scope (`well`, `plate_target`, `plate`, `run`). `check_ids()` is the content configuration
   is validated against; `control:<role>` ids are accepted for declared custom roles.
 - **Pipeline registry**: `register_pipeline(name, fn, params_schema=...)` binds a function and the schema of the
@@ -256,7 +256,7 @@ the second is required when an experiment with a `validation` plate configures t
 `material` (optional) is `host_negative`, `target_positive` or `other`. Only plates of class `validation` are
 declared; a plate with any row declares every analyte sample well.
 
-**Semantics.** `qpkg qc` runs the check whenever `rules.checks.specificity` is configured. One verdict per `validation` plate (scope `plate`, target `*`), run by `qpkg qc`. A well is *detected* when amplified at or below
+**Semantics.** `cqgate qc` runs the check whenever `rules.checks.specificity` is configured. One verdict per `validation` plate (scope `plate`, target `*`), run by `cqgate qc`. A well is *detected* when amplified at or below
 `qc.control_amplification_cq_max` (absent: the target's effective cut-off). `inconclusive` and `excluded` wells are no
 evidence. Each analyte target needs `own_positive_wells` detected wells declared `present` and `host_negative_wells`
 read wells declared `absent` of material `host_negative`. A detected well declared `absent` is an off-target relation
@@ -297,6 +297,6 @@ of the standard wells is compared with the package's fit where `qc.vendor_crossc
 efficiency_pct}` states a tolerance; other differences are recorded. An export without statistics passes with
 `vendor: null`.
 
-**In `qpkg qc`.** `curve_fit` and `replicate_dispersion` run when required; `vendor_crosscheck` runs whether or not it
+**In `cqgate qc`.** `curve_fit` and `replicate_dispersion` run when required; `vendor_crosscheck` runs whether or not it
 is required. The fits are written to `curve_fits.csv`. A standard well names no sample, so under `group_by` a failing
 curve check is `not_evaluable` (section 3).

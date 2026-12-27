@@ -32,7 +32,7 @@ venv/
 # data/sample_sheets/
 # data/metadata/
 
-# qpkg (Phase 0 package, fixtures and tests)
+# cqgate (Phase 0 package, fixtures and tests)
 *.egg-info/
 build/
 dist/

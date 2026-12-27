@@ -49,9 +49,9 @@ def test_T_S01_report_lists_closed_pairs_with_reason_codes(core: Results):
 
 @acceptance("T-BYPASS", 2)
 def test_T_BYPASS_gate_cannot_be_skipped(core: Results, tmp_path):
-    from qpkg.calling.engine import GateBypassError, call
-    from qpkg.qc.gate import GatedObservations
-    from qpkg.testing import validated_observations
+    from cqgate.calling.engine import GateBypassError, call
+    from cqgate.qc.gate import GatedObservations
+    from cqgate.testing import validated_observations
 
     validated = validated_observations("syn-core")
     for forbidden in (validated, validated.frame, object()):
@@ -100,8 +100,8 @@ def test_T_S03_curve_qc_without_vendor_stats(tmp_path):
 
 @converted("T-S04", 1)
 def test_T_S04_well_state_unit():
-    from qpkg.io.adapters import quantstudio_xlsx
-    from qpkg.qc.well_state import assign_states
+    from cqgate.io.adapters import quantstudio_xlsx
+    from cqgate.qc.well_state import assign_states
 
     raw = _raw_row(amp_status="No Amp", ct=22.71)
     obs = assign_states(raw, vocab=quantstudio_xlsx.vocabulary(), n_cycles=45).iloc[0]
@@ -143,8 +143,8 @@ def test_T_S04_one_definition_of_amplified_on_fixture(tmp_path):
     # static contract: controls, specificity, ipc and the calling engine never read vendor columns
     from pathlib import Path
 
-    import qpkg
-    src = Path(qpkg.__file__).parent
+    import cqgate
+    src = Path(cqgate.__file__).parent
     for rel in ("qc/controls.py", "qc/specificity.py", "qc/ipc.py", "calling/engine.py"):
         text = (src / rel).read_text()
         assert "cq_vendor" not in text and "Amp Status" not in text and "No Amp" not in text

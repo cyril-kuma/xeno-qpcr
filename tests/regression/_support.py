@@ -27,8 +27,8 @@ import pandas as pd
 import pytest
 import yaml
 
-from qpkg._unimplemented import NotImplementedInPhase
-from qpkg.cli.main import main, run
+from cqgate._unimplemented import NotImplementedInPhase
+from cqgate.cli.main import main, run
 
 REPO = Path(__file__).resolve().parents[2]
 VARIANTS = REPO / "fixtures" / "synthetic" / "variants"
@@ -64,7 +64,7 @@ class CliResult:
 
 
 def cli(*args: str) -> CliResult:
-    """Run `qpkg <args>` in-process (so a NotImplementedInPhase surfaces as the stubs expect)."""
+    """Run `cqgate <args>` in-process (so a NotImplementedInPhase surfaces as the stubs expect)."""
     err = io.StringIO()
     with contextlib.redirect_stderr(err):
         code = run(list(args))
@@ -80,7 +80,7 @@ def codes(cell: Any) -> list[str]:
 
 @dataclass
 class Results:
-    """Lazy view over one `qpkg run` (or `qpkg ingest`) output directory."""
+    """Lazy view over one `cqgate run` (or `cqgate ingest`) output directory."""
     root: Path
 
     @property
@@ -146,21 +146,21 @@ class Results:
         return str(g[(g.plate_id == plate) & (g.target_id == target)].gate.iloc[0])
 
 
-_PLATES = tempfile.TemporaryDirectory(prefix="qpkg-fixture-plates-")
+_PLATES = tempfile.TemporaryDirectory(prefix="cqgate-fixture-plates-")
 
 
 def plates_for(variant: str) -> Path:
     """Build (once per session) the plate workbooks of `variant` with the real `fixture generate` tooling."""
     root = Path(_PLATES.name)
     if not (root / variant / "plates").exists():
-        from qpkg.cli.fixture import find_fixture_dir, load_tool
+        from cqgate.cli.fixture import find_fixture_dir, load_tool
 
         load_tool(find_fixture_dir()).generate(root, variants=[variant])
     return root / variant / "plates"
 
 
 def compile_config(variant: str, out: Path) -> Path:
-    """`qpkg plan compile` the variant's neutral plan into a config set; returns the experiment.yaml path (Phase 1)."""
+    """`cqgate plan compile` the variant's neutral plan into a config set; returns the experiment.yaml path (Phase 1)."""
     cfg = out / "config"
     main(["plan", "compile", str(VARIANTS / variant / "neutral_plan.json"), "--out", str(cfg)])
     exp = cfg / "experiment.yaml"
@@ -181,7 +181,7 @@ def run_config(exp: Path, results: Path) -> Results:
 
 
 def run_package(variant: str, out: Path, *, overrides: Path | None = None) -> Results:
-    """compile the variant's plan into a config set, then `qpkg run` it (Phase 2)."""
+    """compile the variant's plan into a config set, then `cqgate run` it (Phase 2)."""
     exp = compile_config(variant, out)
     if overrides is not None:
         doc = yaml.safe_load(exp.read_text())
@@ -190,7 +190,7 @@ def run_package(variant: str, out: Path, *, overrides: Path | None = None) -> Re
 
 
 def ingest_package(variant: str, out: Path) -> Results:
-    """compile the variant's plan into a config set, then `qpkg ingest` it (Phase 1)."""
+    """compile the variant's plan into a config set, then `cqgate ingest` it (Phase 1)."""
     results = out / "ingest"
     main(["ingest", str(compile_config(variant, out)), "--out", str(results)])
     return Results(results)

@@ -16,18 +16,18 @@ import pandas as pd
 import pytest
 from scipy import stats
 
-from qpkg.cli.pipeline import ingest, load
-from qpkg.model import registry
-from qpkg.model.tables import write_table
-from qpkg.qc.dispersion import evaluate_dispersion
-from qpkg.qc.evaluation import context
-from qpkg.qc.standard_curve import evaluate_curve_fit, fit
-from qpkg.qc.standard_curve import fit_curves as curves_of
-from qpkg.qc.student_t import central_probability, critical_value
-from qpkg.qc.trend import evaluate_trend, flagged_plates
-from qpkg.qc.vendor_crosscheck import evaluate_vendor_crosscheck
-from qpkg.qc.verdicts import evaluate as verdict_table
-from qpkg.qc.window import run_mean_sd
+from cqgate.cli.pipeline import ingest, load
+from cqgate.model import registry
+from cqgate.model.tables import write_table
+from cqgate.qc.dispersion import evaluate_dispersion
+from cqgate.qc.evaluation import context
+from cqgate.qc.standard_curve import evaluate_curve_fit, fit
+from cqgate.qc.standard_curve import fit_curves as curves_of
+from cqgate.qc.student_t import central_probability, critical_value
+from cqgate.qc.trend import evaluate_trend, flagged_plates
+from cqgate.qc.vendor_crosscheck import evaluate_vendor_crosscheck
+from cqgate.qc.verdicts import evaluate as verdict_table
+from cqgate.qc.window import run_mean_sd
 
 from ._support import REPO, VARIANTS, assert_curves_match, compile_config, oracle, plates_for
 
@@ -182,7 +182,7 @@ def test_trend_worked_example():
 
 
 def _f(value):
-    from qpkg.qc.evaluation import exact
+    from cqgate.qc.evaluation import exact
 
     return exact(value)
 
@@ -364,7 +364,7 @@ def test_the_checks_are_registered():
 
 
 def test_the_vendor_crosscheck_cannot_be_made_to_withhold(tmp_path, capsys):
-    from qpkg.cli.main import run
+    from cqgate.cli.main import run
 
     exp = compile_config("syn-core", tmp_path)
     rules = exp.with_name("rules.yaml")

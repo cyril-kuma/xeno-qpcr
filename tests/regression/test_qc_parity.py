@@ -1,4 +1,4 @@
-"""`qpkg qc` against the oracle's committed `expected/verdicts.csv` on every variant (both fixture kinds)."""
+"""`cqgate qc` against the oracle's committed `expected/verdicts.csv` on every variant (both fixture kinds)."""
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ import json
 import pandas as pd
 import pytest
 
-from qpkg.model.registry import check_spec, is_known_check
+from cqgate.model.registry import check_spec, is_known_check
 
 from ._support import VARIANTS, Results, assert_curves_match, cli, compile_config
 

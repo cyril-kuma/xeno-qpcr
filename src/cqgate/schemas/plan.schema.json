@@ -1,0 +1,679 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "cqgate.plan/1",
+  "title": "cqgate.plan/1",
+  "type": "object",
+  "required": [
+    "plan_version",
+    "instrument_profile",
+    "assays",
+    "layout",
+    "control_expectations",
+    "rules",
+    "plates"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "plan_version": {
+      "enum": [
+        "neutral-0.1",
+        "neutral-0.2"
+      ]
+    },
+    "instrument_profile": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "plate_rows": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 32
+        },
+        "plate_cols": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        },
+        "dyes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "passive_reference": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "n_cycles": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "export_dialect": {
+          "type": "string"
+        },
+        "calibration_prerequisites": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "id",
+        "plate_rows",
+        "plate_cols",
+        "dyes",
+        "n_cycles"
+      ]
+    },
+    "assays": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "reporter",
+          "chemistry",
+          "role"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "$ref": "#/$defs/id"
+          },
+          "reporter": {
+            "type": "string"
+          },
+          "chemistry": {
+            "type": "string"
+          },
+          "role": {
+            "enum": [
+              "analyte",
+              "internal_control",
+              "reference",
+              "calibrator"
+            ]
+          },
+          "block_col": {
+            "type": "integer"
+          },
+          "block_row": {
+            "type": "integer"
+          },
+          "shared_oligo_group": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "multiplexed_with": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "scope": {
+            "enum": [
+              "per_well",
+              "per_sample",
+              "per_plate"
+            ]
+          }
+        }
+      },
+      "minItems": 1
+    },
+    "standards": {
+      "type": "object",
+      "required": [
+        "copies",
+        "replicates"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "levels": {
+          "type": "integer"
+        },
+        "copies": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          }
+        },
+        "replicates": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "dilution_factor": {
+          "type": "number"
+        },
+        "quantity_rel_tolerance": {
+          "type": "number",
+          "minimum": 0
+        }
+      }
+    },
+    "layout": {
+      "type": "object",
+      "required": [
+        "kind",
+        "controls_per_target"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "enum": [
+            "target_blocks",
+            "target_rows",
+            "multiplex_wells"
+          ]
+        },
+        "controls_per_target": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "integer"
+          }
+        },
+        "sample_slots_per_plate": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "sample_replicates_per_target": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "block_template": {
+          "$ref": "#/$defs/block_template"
+        }
+      }
+    },
+    "control_expectations": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": {
+          "type": "string"
+        },
+        "propertyNames": {
+          "enum": [
+            "analyte",
+            "internal_control",
+            "reference",
+            "calibrator"
+          ]
+        }
+      }
+    },
+    "rules": {
+      "type": "object",
+      "required": [
+        "positive_cq_max",
+        "plate_failure_consequence"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "positive_cq_max": {
+          "type": "number"
+        },
+        "ipc_cq_max": {
+          "type": "number"
+        },
+        "r2_min": {
+          "type": "number"
+        },
+        "slope_range": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "efficiency_range_pct": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "plate_failure_consequence": {
+          "enum": [
+            "withhold_calls_for_plate_target",
+            "review",
+            "none"
+          ]
+        },
+        "low_level_cq_min_exclusive": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "max_std_replicate_range_cq": {
+          "type": "number",
+          "minimum": 0
+        },
+        "control_amplification_cq_max": {
+          "type": "number"
+        }
+      }
+    },
+    "plates": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "plate_id",
+          "class",
+          "file"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "plate_id": {
+            "$ref": "#/$defs/id"
+          },
+          "class": {
+            "type": "string"
+          },
+          "file": {
+            "type": "string"
+          },
+          "replicates": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "experiment_name": {
+            "type": "string"
+          },
+          "slots": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "minItems": 1
+          }
+        }
+      },
+      "minItems": 1
+    },
+    "claim": {
+      "type": "object"
+    },
+    "analysis": {
+      "type": "object",
+      "required": [
+        "pipelines"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "pipelines": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": [
+              "name",
+              "params"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "name": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9_]*$"
+              },
+              "params": {
+                "type": "object"
+              }
+            }
+          }
+        }
+      }
+    },
+    "replicate_policy": {
+      "type": "object"
+    },
+    "profile": {
+      "$ref": "#/$defs/id"
+    },
+    "positive_window": {
+      "type": "object",
+      "required": [
+        "center"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "center": {
+          "enum": [
+            "plate_median",
+            "run_median",
+            "reference_series",
+            "run_mean_sd"
+          ]
+        },
+        "half_width_cq": {
+          "type": "number"
+        },
+        "k_sd": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "required": [
+              "center"
+            ],
+            "properties": {
+              "center": {
+                "const": "run_mean_sd"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "k_sd"
+            ],
+            "not": {
+              "required": [
+                "half_width_cq"
+              ]
+            }
+          },
+          "else": {
+            "required": [
+              "half_width_cq"
+            ],
+            "not": {
+              "required": [
+                "k_sd"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "curve_min_levels": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "curve_confidence_level": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "exclusiveMaximum": 1
+    },
+    "curve_judge_by": {
+      "enum": [
+        "point_estimate",
+        "confidence_interval"
+      ]
+    },
+    "vendor_crosscheck_tolerance": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "slope": {
+          "type": "number",
+          "minimum": 0
+        },
+        "intercept": {
+          "type": "number",
+          "minimum": 0
+        },
+        "r2": {
+          "type": "number",
+          "minimum": 0
+        },
+        "efficiency_pct": {
+          "type": "number",
+          "minimum": 0
+        }
+      }
+    },
+    "standards_complete": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "min_replicates_amplified": {
+          "type": "integer"
+        },
+        "routine_levels_required": {
+          "enum": [
+            "all"
+          ]
+        }
+      }
+    },
+    "specificity": {
+      "type": "object",
+      "required": [
+        "required_evidence"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "required_evidence": {
+          "type": "object",
+          "required": [
+            "host_negative_wells",
+            "own_positive_wells"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "host_negative_wells": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "own_positive_wells": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        }
+      }
+    },
+    "required_checks": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "checks": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "required": [
+          "on_fail",
+          "withholds"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "on_fail": {
+            "enum": [
+              "withhold",
+              "review",
+              "none"
+            ]
+          },
+          "withholds": {
+            "type": "array",
+            "items": {
+              "oneOf": [
+                {
+                  "enum": [
+                    "this_target",
+                    "dependents",
+                    "plate"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "required": [
+                    "group_by"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "group_by": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    "control_roles": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "role"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "role": {
+            "type": "string"
+          },
+          "rdes_type": {
+            "type": "string"
+          },
+          "pattern": {
+            "type": "string"
+          },
+          "task_hint": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      }
+    },
+    "expectation_rows": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "verdict_code": {
+              "type": "string"
+            },
+            "on_fail": {
+              "enum": [
+                "withhold",
+                "review",
+                "none"
+              ]
+            },
+            "corrective_action": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "design": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "seed": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "primary": {
+          "type": "object"
+        }
+      }
+    },
+    "_label": {
+      "type": "string"
+    },
+    "synthetic_model": {
+      "type": "object"
+    }
+  },
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.\\-]*$"
+    },
+    "block_template": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "standard_columns": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "standard_rows": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "sample_cells": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "minItems": 2,
+            "maxItems": 2
+          }
+        },
+        "fill_rows": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "fill_from_column": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "controls": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "minItems": 2,
+              "maxItems": 2
+            }
+          }
+        },
+        "names": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}
