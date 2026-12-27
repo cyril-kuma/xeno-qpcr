@@ -41,3 +41,6 @@ tests/_spec_cache/
 fixtures/synthetic/_build/
 fixtures/synthetic/variants/*/plates/
 config.local.yaml
+
+# uv lock file (CI installs with pip)
+uv.lock
