@@ -28,7 +28,7 @@ The gate is built (`qpkg gate`) but calling is not, so `qpkg` produces no calls 
 | S0 | load and validate the configuration | Implemented | `config/` |
 | S1 | read instrument exports and check their integrity | Implemented (QuantStudio xlsx only) | `io/adapters/`, `qc/ingest_guard.py`, `qc/export_checks.py` |
 | S2 | well states, layout join, plate-map gate | Implemented | `qc/well_state.py`, `layout/`, `qc/plate_map_gate.py` |
-| S3 | QC checks and verdicts | Partly implemented (`qpkg qc`) | `qc/`; design 4.3-4.4, rule contracts 3-9 and 12 |
+| S3 | QC checks and verdicts | Partly implemented (`qpkg qc`) | `qc/`; design 4.3-4.4, rule contracts 3-9 and 13 |
 | S4 | gate and re-run list | Implemented | `qc/gate.py`, `cli/gate.py` |
 | S5 | calling | Specified (Phase 2) | design 4.6, rule contracts 1-2, `calling/` (signatures only) |
 | S6 | quantification, specimen results, replicates, proportions | Specified (Phase 2) | design 4.6 and 4.8, rule contracts 1 and 9 |
@@ -148,7 +148,7 @@ window centred on `reference_series` has no data source and is always `not_evalu
 `qc` also writes `ipc_flags.csv`: whether the internal control worked, per sample, well or plate according to
 `ipc.scope`. The flags are inputs to calling and withhold nothing themselves. The standard-curve fits go to
 `curve_fits.csv`; the fit, dispersion and cross-check definitions are in
-[rule contracts 12](phase2-rule-contracts.md#12-curve-fit-dispersion-and-vendor-cross-check).
+[rule contracts 13](phase2-rule-contracts.md#13-curve-fit-dispersion-and-vendor-cross-check).
 
 **Verdicts are recorded here and enforced by the gate** (`qpkg gate`, below); `qc` itself withholds nothing.
 
@@ -188,7 +188,7 @@ negative.
 
 ## Quantification and summaries (S6, specified, Phase 2)
 
-- **Curve.** The S3 fit ([rule contracts 12](phase2-rule-contracts.md#12-curve-fit-dispersion-and-vendor-cross-check));
+- **Curve.** The S3 fit ([rule contracts 13](phase2-rule-contracts.md#13-curve-fit-dispersion-and-vendor-cross-check));
   efficiency (%) = (10^(-1/slope) - 1) x 100.
 - **Quantity.** For positives on open pairs, 10^((Cq - intercept) / slope) with an interval. Values outside the
   standards' range are labelled.
