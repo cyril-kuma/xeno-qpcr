@@ -6,8 +6,8 @@ Renamed: the replacement package is named `cqgate`; it was formerly called `qpkg
 command, the `QPKG_*` environment variables (now `CQGATE_*`), the base error class (now `CqgateError`), the
 schema-id prefix and the entry-point group prefix all change with it. No behaviour changes.
 
-The replacement package `cqgate` up to the Phase 2 verdict table, and
-documentation corrections; no legacy code changed. The gate, calling and
+The replacement package `cqgate` up to the Phase 2 gate, and
+documentation corrections; no legacy code changed. Calling and
 quantification are not implemented.
 
 - README: banner stating that QC is reported, not enforced and that results
