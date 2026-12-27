@@ -204,6 +204,39 @@
             "min_levels": {
               "type": "integer",
               "minimum": 1
+            },
+            "confidence_level": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "exclusiveMaximum": 1
+            },
+            "judge_by": {
+              "enum": [
+                "point_estimate",
+                "confidence_interval"
+              ]
+            }
+          }
+        },
+        "vendor_crosscheck": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "slope": {
+              "type": "number",
+              "minimum": 0
+            },
+            "intercept": {
+              "type": "number",
+              "minimum": 0
+            },
+            "r2": {
+              "type": "number",
+              "minimum": 0
+            },
+            "efficiency_pct": {
+              "type": "number",
+              "minimum": 0
             }
           }
         },

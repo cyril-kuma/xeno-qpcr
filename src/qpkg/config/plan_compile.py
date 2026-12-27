@@ -254,7 +254,12 @@ def _rules(plan: dict, values: _Values, ipc_scope: str, kinds: set[str], require
                 raise ConfigError(f"plan curve_min_levels: {levels} levels are needed but standards list {n_levels}")
             warnings.append(f"curve_min_levels of the profile lowered from {levels} to the {n_levels} standard levels")
             levels = values.record("curve_min_levels", max(n_levels, 1), "derived")
-        qc["curve_fit"] = {**fit, "min_levels": levels}
+        judge = values.pick("curve_judge_by")
+        qc["curve_fit"] = {**fit, "min_levels": levels, "confidence_level": need("curve_confidence_level"),
+                           **({} if judge is None else {"judge_by": judge})}
+    tolerance = values.pick("vendor_crosscheck_tolerance")
+    if tolerance is not None and plan.get("standards"):
+        qc["vendor_crosscheck"] = tolerance
     if "standards_complete" in required:
         qc["standards_complete"] = need("standards_complete")
     if "replicate_dispersion" in required:

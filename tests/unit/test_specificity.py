@@ -281,7 +281,7 @@ def test_a_plan_stating_only_the_limits_is_refused(tmp_path, capsys):
     plan = json.loads((VARIANTS / "syn-core" / "neutral_plan.json").read_text())
     bare = json.loads((VARIANTS / "syn-core" / "neutral_plan.json").read_text())
     del bare["profile"]
-    bare.update(replicate_policy={"positive_if": "any"}, curve_min_levels=5,
+    bare.update(replicate_policy={"positive_if": "any"}, curve_min_levels=5, curve_confidence_level=0.95,
                 standards_complete={"min_replicates_amplified": 1, "routine_levels_required": "all"},
                 positive_window={"center": "plate_median", "half_width_cq": 2.0},
                 specificity={"required_evidence": {"host_negative_wells": 1, "own_positive_wells": 1}})

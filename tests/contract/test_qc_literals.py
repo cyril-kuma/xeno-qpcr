@@ -12,7 +12,9 @@ from pathlib import Path
 import pytest
 
 SOURCE = Path(__file__).resolve().parents[2] / "src" / "qpkg"
-MODULES = ("qc/evaluation.py", "qc/controls.py", "qc/standards.py", "qc/ipc.py", "qc/verdicts.py", "cli/qc.py")
+MODULES = ("qc/evaluation.py", "qc/controls.py", "qc/standards.py", "qc/ipc.py", "qc/verdicts.py", "cli/qc.py",
+           "qc/rows.py", "qc/student_t.py", "qc/standard_curve.py", "qc/dispersion.py", "qc/trend.py", "qc/window.py",
+           "qc/vendor_crosscheck.py")
 ALLOWED = {-1, 0, 1, 2, 10, 100}
 
 

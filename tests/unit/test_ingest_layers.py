@@ -374,6 +374,9 @@ MUTATIONS = {
                         "to_unit equals quantity_unit"),
     "control_checks": (_rules(lambda d: d["checks"].update({"control:ghost": {"on_fail": "review", "withholds": []}})),
                        "names role 'ghost'"),
+    "vendor_crosscheck": (_rules(lambda d: d["checks"].update(
+                          {"vendor_crosscheck": {"on_fail": "withhold", "withholds": ["this_target"]}})),
+                          "cross-check is informational"),
     "non_executable_features": (lambda r: _edit_yaml(_assay(r), lambda d: d["targets"][0]["standards"].update(
                                 background=0.5)), "not supported until Phase 4"),
     "required_checks_coverable": (_wells(lambda w: w.__setitem__(slice(None), [e for e in w if e["role"] != "ntc"])),

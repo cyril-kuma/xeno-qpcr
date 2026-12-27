@@ -229,6 +229,10 @@ def _declared(verdict: Mapping[str, Any]) -> list[Any]:
 def _withheld(run: _Run, verdict: Mapping[str, Any]) -> set[Unit]:
     """The pairs, and the samples of pairs, that a blocking verdict withholds."""
     check, scope = verdict["check_id"], verdict["scope"]
+    named_pairs = [e for e in verdict.get("withholds", []) if check == "positive_control_trend"
+                   and set(e) == {"plate_id", "target_id"}]
+    if named_pairs:     # a run-level verdict that names the pairs it closes (contracts section 6)
+        return {(e["plate_id"], e["target_id"], None) for e in named_pairs}
     target = scope.get("target_id")
     plates = [scope["plate_id"]] if scope.get("plate_id") else run.plates
     named = [target] if target else list(run.targets)

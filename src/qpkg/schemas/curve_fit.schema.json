@@ -1,0 +1,128 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "qpkg.curve_fit/1",
+  "title": "qpkg.curve_fit/1",
+  "type": "object",
+  "required": [
+    "plate_id",
+    "target_id",
+    "n_points",
+    "n_levels",
+    "n_wells",
+    "slope",
+    "intercept"
+  ],
+  "properties": {
+    "plate_id": {
+      "type": "string"
+    },
+    "target_id": {
+      "type": "string"
+    },
+    "n_points": {
+      "type": "integer"
+    },
+    "n_levels": {
+      "type": "integer"
+    },
+    "n_wells": {
+      "type": "integer"
+    },
+    "slope": {
+      "type": "number"
+    },
+    "intercept": {
+      "type": "number"
+    },
+    "r2": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "efficiency_pct": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "slope_se": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "intercept_se": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "confidence_level": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "slope_ci_low": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "slope_ci_high": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "intercept_ci_low": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "intercept_ci_high": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "efficiency_ci_low": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "efficiency_ci_high": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "residual_sd": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "max_abs_residual": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "leave_one_out_r2_min": {
+      "type": [
+        "number",
+        "null"
+      ]
+    }
+  },
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.\\-]*$"
+    }
+  }
+}
