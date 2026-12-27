@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Rename the working package name (design 3.6, question Q1). Mechanical, repeatable, dry-runnable.
+"""Rename the package (design 3.6, question Q1). Mechanical, repeatable, dry-runnable.
 
     python scripts/rename_package.py NEWNAME [--root DIR] [--dry-run]
 
-The import name appears in `pyproject.toml`, the directory `src/<name>/` and `src/<name>/_identity.py`; every other
-occurrence (tests, scripts, workflows, docs, committed schemas) is a derived textual mention and is rewritten too.
-Legacy files, LICENSE, CITATION.cff and anything outside the new-package tree are never touched. The CI job
+The import name appears in `pyproject.toml`, the directory `src/<name>/` and `src/<name>/_identity.py`; other mentions
+are derived text and are rewritten only in the files `INCLUDE` matches (check the rest, such as README.md, by hand).
+Legacy files, LICENSE and CITATION.cff are never touched. The CI job
 `rename-dry-run` runs this on a copy of the repository and then runs the fast test tiers under the new name.
 """
 

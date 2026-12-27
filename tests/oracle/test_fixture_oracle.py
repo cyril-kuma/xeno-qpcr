@@ -44,7 +44,7 @@ def test_generation_is_deterministic_under_a_seed_override(tool):
 
 
 def test_cli_fixture_verify_single_variant(capsys):
-    from qpkg.cli.main import run
+    from cqgate.cli.main import run
 
     assert run(["fixture", "verify", "--variant", "syn-v1"]) == 0
     assert "fixture verify: OK" in capsys.readouterr().out

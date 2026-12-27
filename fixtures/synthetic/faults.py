@@ -3,7 +3,7 @@
 `scenarios/scenarios.json` is the table: per scenario the injected fault (`fault`, edits of the base variant's
 workbooks), the config edits that belong to it (`setup`, applied before ingest), the rules it is judged by (`rules`,
 applied before the Phase 2 stages) and the expected outcome per stage with its owning PR. This module only edits
-files; it imports nothing from `qpkg`.
+files; it imports nothing from `cqgate`.
 
 The seed decides which wells a fault with `pick` lands on, among wells that are equivalent for the expected outcome,
 so one seed always gives the same workbooks.

@@ -8,21 +8,21 @@ only thing reused from instrument exports is their *layout* (sheet names, header
 | `core/generate_synthetic.py`, `core/neutral_plan.json` | the vendored generator of `syn-core` (seed 20261225) and its plan; three small edits are listed in the generator's docstring |
 | `gen_variant.py` | generator for `syn-384`, `syn-dup`, `syn-v1`, `syn-generic`, `syn-rtq-rel` (written for this repository) |
 | `variants.py` | the registry of the ten variants (nine of design 8.2 and `syn-rtq-rel`), their assay designs, their descriptors and the derivations (`syn-core+composition`, `syn-s02`, `syn-s03`, `syn-s04`) |
-| `oracle.py` | the independent oracle: a deliberately simple pandas implementation of the rules that imports nothing from `qpkg` |
-| `tool.py` | `qpkg fixture generate|verify` (loaded by path from the CLI) |
+| `oracle.py` | the independent oracle: a deliberately simple pandas implementation of the rules that imports nothing from `cqgate` |
+| `tool.py` | `cqgate fixture generate|verify` (loaded by path from the CLI) |
 | `faults.py`, `scenarios/` | the scenario suite (below): the table `scenarios.json`, the seeded fault injector and the digests of the workbooks it changes |
 | `variants/<id>/` | the committed form of each variant: `variant.json`, `plan.json` (generator input), `neutral_plan.json`, `ground_truth/`, `expected/` (oracle output), `plates.digest.json`, optional `composition.csv` |
 
-Plate workbooks are **not committed**: they are regenerated on demand (`qpkg fixture generate --out DIR`). Their zip
+Plate workbooks are **not committed**: they are regenerated on demand (`cqgate fixture generate --out DIR`). Their zip
 containers embed timestamps, so `verify` compares a digest of the cell values (`plates.digest.json`, floats rounded to 7 significant digits because
 the curve values come from `exp()` kernels that differ in the last bits between CPUs) rather than bytes;
 every CSV/JSON under `variants/` is compared byte for byte.
 
 ```bash
-qpkg fixture generate --out /tmp/fx                  # all variants, plates included
-qpkg fixture generate --out /tmp/fx --variant syn-v1 # one variant (parents are built too)
-qpkg fixture verify                                   # regenerate everything, compare with variants/, oracle == truth
-qpkg fixture verify --variant syn-generic --seed 7    # no committed copy for an override: generated twice and compared
+cqgate fixture generate --out /tmp/fx                  # all variants, plates included
+cqgate fixture generate --out /tmp/fx --variant syn-v1 # one variant (parents are built too)
+cqgate fixture verify                                   # regenerate everything, compare with variants/, oracle == truth
+cqgate fixture verify --variant syn-generic --seed 7    # no committed copy for an override: generated twice and compared
 ```
 
 ## Scenarios
@@ -34,8 +34,8 @@ ingest; `rules`, before the Phase 2 stages) and, per stage, the expected outcome
 to `false`. The workbooks are not committed:
 
 ```bash
-qpkg fixture generate --out /tmp/fx --variant Q02          # one scenario: /tmp/fx/Q02/plates and scenario.json
-qpkg fixture generate --out /tmp/fx --variant scenarios    # all of them
+cqgate fixture generate --out /tmp/fx --variant Q02          # one scenario: /tmp/fx/Q02/plates and scenario.json
+cqgate fixture generate --out /tmp/fx --variant scenarios    # all of them
 ```
 
 A plain `generate` also writes them, under `<out>/scenarios/`, and `verify` compares `scenarios/digests.json`.

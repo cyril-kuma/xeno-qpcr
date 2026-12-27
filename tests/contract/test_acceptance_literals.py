@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-SRC = Path(__file__).resolve().parents[2] / "src" / "qpkg"
+SRC = Path(__file__).resolve().parents[2] / "src" / "cqgate"
 MODULES = ("qc/specificity.py",)
 ALLOWED = {0, 1, 2, 10, 100}            # counts and formula constants; `-1` is the unary minus of 1
 

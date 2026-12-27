@@ -7,8 +7,8 @@ import json
 import jsonschema
 import pytest
 
-from qpkg.model import emit as emit_mod
-from qpkg.model.schema_defs import SCHEMA_NAMES, build_schema
+from cqgate.model import emit as emit_mod
+from cqgate.model.schema_defs import SCHEMA_NAMES, build_schema
 
 EXPECTED = {"curve_fit", "experiment", "plate", "instrument", "assay", "well", "observation", "expectation", "sample", "verdict",
             "gate_decision", "rerun_list", "override", "call", "manifest", "rules", "layout", "plan", "assignment", "ingest_audit",
@@ -29,7 +29,7 @@ def test_every_section_2_schema_is_emitted():
 def test_schema_is_valid_draft_2020_12_with_the_prefixed_id(name):
     schema = _committed(name)
     jsonschema.Draft202012Validator.check_schema(schema)
-    assert schema["$id"] == f"qpkg.{name}/1" and schema["$schema"].endswith("2020-12/schema")
+    assert schema["$id"] == f"cqgate.{name}/1" and schema["$schema"].endswith("2020-12/schema")
 
 
 def test_committed_schemas_are_byte_identical_to_a_fresh_emit(tmp_path):
@@ -40,7 +40,7 @@ def test_committed_schemas_are_byte_identical_to_a_fresh_emit(tmp_path):
 
 
 def test_emit_via_cli_writes_all_schemas(tmp_path):
-    from qpkg.cli.main import run
+    from cqgate.cli.main import run
 
     assert run(["--quiet", "schema", "emit", "--out", str(tmp_path)]) == 0
     assert len(list(tmp_path.glob("*.schema.json"))) == len(EXPECTED)
@@ -86,10 +86,10 @@ def test_manifest_gate_counts_are_typed():
 
 
 def test_experiment_is_closed_and_manifest_schema_is_versioned():
-    exp = {"schema": "qpkg.experiment/1", "experiment_id": "e1", "claim": {"analyte_class": "a", "sample_description": "s",
+    exp = {"schema": "cqgate.experiment/1", "experiment_id": "e1", "claim": {"analyte_class": "a", "sample_description": "s",
            "statement": "x"}, "instrument_profile": "i", "assays": ["a"], "layouts": ["l"], "plates": "p", "rules": "r",
            "analysis": {"pipelines": [{"name": "detection_calls", "params": {}}]}}
     assert _validator("experiment").is_valid(exp)
     assert not _validator("experiment").is_valid({k: v for k, v in exp.items() if k != "analysis"})   # no default
     assert not _validator("experiment").is_valid({**exp, "surprise": 1})
-    assert not _validator("manifest").is_valid({"schema": "qpkg.manifest/2"})
+    assert not _validator("manifest").is_valid({"schema": "cqgate.manifest/2"})

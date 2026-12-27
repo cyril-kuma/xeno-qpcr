@@ -31,7 +31,7 @@ def _in_git() -> bool:
 
 
 def _base_ref() -> str | None:
-    for ref in (os.environ.get("QPKG_BASE_REF"), "origin/main", "main"):
+    for ref in (os.environ.get("CQGATE_BASE_REF"), "origin/main", "main"):
         if ref and _git("rev-parse", "--verify", "--quiet", ref).returncode == 0:
             return ref
     return None
@@ -42,7 +42,7 @@ def test_legacy_code_and_identity_metadata_untouched():
         pytest.skip("not a git checkout")
     base = _base_ref()
     if base is None:
-        pytest.skip("no base ref (set QPKG_BASE_REF) to diff against")
+        pytest.skip("no base ref (set CQGATE_BASE_REF) to diff against")
     merge_base = _git("merge-base", base, "HEAD").stdout.strip() or base
     changed = _git("diff", "--name-only", merge_base, "--", *FROZEN).stdout.split()
     assert changed == [], f"Phase 0 must not modify these frozen files: {changed}"
@@ -53,7 +53,7 @@ def test_changed_oracle_expectations_are_explained_in_fixture_changes():
         pytest.skip("not a git checkout")
     base = _base_ref()
     if base is None:
-        pytest.skip("no base ref (set QPKG_BASE_REF) to diff against")
+        pytest.skip("no base ref (set CQGATE_BASE_REF) to diff against")
     merge_base = _git("merge-base", base, "HEAD").stdout.strip() or base
     changed = _git("diff", "--name-only", merge_base, "--", "fixtures").stdout.split()
     if any("/expected/" in path for path in changed):

@@ -1,6 +1,6 @@
 # Workflow reference (legacy pipeline, frozen)
 
-> This describes the frozen Nextflow pipeline (`main.nf`, `bin/`, `modules/`), not the `qpkg` package. Its results
+> This describes the frozen Nextflow pipeline (`main.nf`, `bin/`, `modules/`), not the `cqgate` package. Its results
 > are not reportable; see the [known defects](../README.md#known-defects-recorded-not-fixed). For the package, see
 > [methods.md](methods.md).
 

@@ -13,12 +13,12 @@ import pandas as pd
 import pytest
 import yaml
 
-from qpkg.cli.fixture import find_fixture_dir
-from qpkg.cli.main import run
-from qpkg.cli.pipeline import _primary_once, load
-from qpkg.layout.compile import compile_layout
-from qpkg.model.checks import schema_errors
-from qpkg.model.types import PlateRow
+from cqgate.cli.fixture import find_fixture_dir
+from cqgate.cli.main import run
+from cqgate.cli.pipeline import _primary_once, load
+from cqgate.layout.compile import compile_layout
+from cqgate.model.checks import schema_errors
+from cqgate.model.types import PlateRow
 
 from ._support import VARIANTS, Results, cli, compile_config, edit_workbook, plates_for, set_data_root
 
@@ -65,7 +65,7 @@ def _plates(exp: Path, change) -> None:
 
 
 def _ingest(tmp_path: Path, edit=None, *, plates=None, assay=None, file: str = R01):
-    """Compile syn-core, fault one workbook and the config set as asked, then `qpkg ingest`."""
+    """Compile syn-core, fault one workbook and the config set as asked, then `cqgate ingest`."""
     exp = compile_config("syn-core", tmp_path)
     if edit is not None:
         set_data_root(exp, edit_workbook("syn-core", file, tmp_path, edit))

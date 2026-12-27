@@ -3,9 +3,9 @@ requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
-# Working name: a placeholder, not a proposal (design Q1). Renaming is mechanical:
-# scripts/rename_package.py <new>; every identity constant lives in src/qpkg/_identity.py.
-name = "qpkg"
+# The package is named cqgate, formerly called qpkg (design Q1). Renaming is mechanical:
+# scripts/rename_package.py <new>; every identity constant lives in src/cqgate/_identity.py.
+name = "cqgate"
 dynamic = ["version"]
 description = "General-purpose, FAIR-oriented, MIQE-informed qPCR analysis package (contracts, configuration, ingest, layout and rule contracts; QC and calling in progress)."
 readme = "docs/package-overview.md"
@@ -26,21 +26,21 @@ dependencies = [
 # The frozen legacy scripts and their 75 cases need these (environment.yml); `dev` includes them so that a bare
 # `pytest` in a fresh `pip install -e ".[dev]"` collects and runs the whole repository.
 legacy = ["scipy>=1.13", "statsmodels>=0.14", "python-calamine>=0.2", "tabulate>=0.9"]
-dev = ["qpkg[legacy]", "pytest>=8.2", "ruff>=0.6"]
+dev = ["cqgate[legacy]", "pytest>=8.2", "ruff>=0.6"]
 plots = ["matplotlib"]
 models = ["statsmodels"]
 
 [project.scripts]
-qpkg = "qpkg.cli.main:console"
+cqgate = "cqgate.cli.main:console"
 
 [tool.setuptools.dynamic]
-version = {attr = "qpkg._version.VERSION"}
+version = {attr = "cqgate._version.VERSION"}
 
 [tool.setuptools.packages.find]
 where = ["src"]
 
 [tool.setuptools.package-data]
-qpkg = ["schemas/*.schema.json", "miqe_items.yaml", "layout/presets/*.yaml", "config/*.yaml",
+cqgate = ["schemas/*.schema.json", "miqe_items.yaml", "layout/presets/*.yaml", "config/*.yaml",
         "io/adapters/*.yaml"]
 
 [tool.pytest.ini_options]

@@ -7,22 +7,22 @@ import inspect
 
 import pytest
 
-import qpkg
-from qpkg import _identity
-from qpkg._unimplemented import NotImplementedInPhase
-from qpkg.cli.main import PLANNED, build_parser, run
+import cqgate
+from cqgate import _identity
+from cqgate._unimplemented import NotImplementedInPhase
+from cqgate.cli.main import PLANNED, build_parser, run
 
 
 def test_identity_constants_are_one_consistent_set():
-    assert _identity.PACKAGE_NAME == _identity.CLI_NAME == _identity.SCHEMA_PREFIX == "qpkg"
+    assert _identity.PACKAGE_NAME == _identity.CLI_NAME == _identity.SCHEMA_PREFIX == "cqgate"
     assert _identity.ENV_PREFIX == _identity.PACKAGE_NAME.upper()
     assert _identity.REPOSITORY_URL == "TBD-F9" and _identity.LICENSE_ID == "TBD-F9"     # F9 is open
 
 
 def test_version_comes_from_one_source():
-    from qpkg._version import VERSION
+    from cqgate._version import VERSION
 
-    assert qpkg.__version__ == VERSION
+    assert cqgate.__version__ == VERSION
 
 
 def test_every_planned_command_is_listed_and_raises_not_implemented():
@@ -52,7 +52,7 @@ GATED = ("calling.engine", "call")
 def test_every_pending_function_raises_not_implemented_in_phase():
     checked = 0
     for name in PENDING:
-        module = importlib.import_module(f"qpkg.{name}")
+        module = importlib.import_module(f"cqgate.{name}")
         for fn_name, fn in inspect.getmembers(module, inspect.isfunction):
             if fn.__module__ != module.__name__ or fn_name.startswith("_") or (name, fn_name) == GATED:
                 continue

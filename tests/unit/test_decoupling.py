@@ -8,15 +8,15 @@ import pandas as pd
 import pytest
 import yaml
 
-from qpkg.cli.fixture import find_fixture_dir
-from qpkg.cli.main import run
-from qpkg.io.adapters import quantstudio_xlsx
-from qpkg.io.adapters.base import unpadded
-from qpkg.model.coverage import CHECK_NEEDS
-from qpkg.model.errors import PlateMapError
-from qpkg.model.tables import WellDesign
-from qpkg.qc.plate_map_gate import ReconcilePolicy, reconcile
-from qpkg.qc.well_state import assign_states
+from cqgate.cli.fixture import find_fixture_dir
+from cqgate.cli.main import run
+from cqgate.io.adapters import quantstudio_xlsx
+from cqgate.io.adapters.base import unpadded
+from cqgate.model.coverage import CHECK_NEEDS
+from cqgate.model.errors import PlateMapError
+from cqgate.model.tables import WellDesign
+from cqgate.qc.plate_map_gate import ReconcilePolicy, reconcile
+from cqgate.qc.well_state import assign_states
 
 PROFILE_KEYS = ("profile", "expectation_rows")
 

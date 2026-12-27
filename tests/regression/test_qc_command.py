@@ -1,4 +1,4 @@
-"""`qpkg qc` end to end: coverage (L-4), omitted wells (L-2), what it refuses, and the mutation test of plan 7.4."""
+"""`cqgate qc` end to end: coverage (L-4), omitted wells (L-2), what it refuses, and the mutation test of plan 7.4."""
 
 from __future__ import annotations
 
@@ -10,9 +10,9 @@ import pandas as pd
 import pytest
 import yaml
 
-from qpkg.cli.fixture import find_fixture_dir, load_tool
-from qpkg.cli.pipeline import ingest, load
-from qpkg.qc.verdicts import evaluate
+from cqgate.cli.fixture import find_fixture_dir, load_tool
+from cqgate.cli.pipeline import ingest, load
+from cqgate.qc.verdicts import evaluate
 
 from ._support import VARIANTS, cli, compile_config, edit_workbook, plates_for, set_data_root
 from .test_qc_parity import COMPARED, NOT_YET, comparable

@@ -32,7 +32,7 @@ from ._support import (
 @converted("T-V01", 1)
 def test_T_V01_status_drift_aborts_ingest(tmp_path, monkeypatch):
     exp = compile_config("syn-core", tmp_path)
-    from qpkg.io.adapters import quantstudio_xlsx
+    from cqgate.io.adapters import quantstudio_xlsx
 
     real_read = quantstudio_xlsx.read
 
@@ -77,7 +77,7 @@ def test_T_SLOT_out_of_range_layout_slots(tmp_path):
 
 @converted("T-COLL", 1)
 def test_T_COLL_id_normalisation_collision():
-    from qpkg.model.ids import normalise
+    from cqgate.model.ids import normalise
 
     with pytest.raises(ValueError) as err:
         normalise(pd.Series(["NS_003", "NS003"]), rule="strip_separators")
@@ -201,7 +201,7 @@ def test_T_DET_byte_identical_outputs(tmp_path):
 def test_T_MANIFEST_validates_and_hashes(tmp_path):
     import jsonschema
 
-    from qpkg.model.schema_defs import build_schema
+    from cqgate.model.schema_defs import build_schema
 
     ingest = ingest_package("syn-core", tmp_path)
     manifest = ingest.manifest
@@ -215,8 +215,8 @@ def test_T_MANIFEST_validates_and_hashes(tmp_path):
 
 @converted("T-384", 1)
 def test_T_384_layout_validates(tmp_path):
-    from qpkg.layout.compile import compile_layout
-    from qpkg.layout.registry import get_layout
+    from cqgate.layout.compile import compile_layout
+    from cqgate.layout.registry import get_layout
 
     layout = get_layout("384_quadrant")                                      # presets hold geometry only
     layout["generator"]["params"].update(standards=[1e5, 1e4, 1e3, 1e2, 1e1, 1e0], standard_replicates=2)
@@ -347,7 +347,7 @@ def test_T_RDML_round_trip_and_all_versions(core: Results, tmp_path):
         document = etree.fromstring(archive.read(archive.namelist()[0]))
     etree.XMLSchema(etree.parse(str(specs / "RDML_v1_3.xsd"))).assertValid(document)
 
-    from qpkg.io.adapters import rdml
+    from cqgate.io.adapters import rdml
 
     tables = [rdml.read(specs / f"sample_v{version}.rdml", {}) for version in ("1.1", "1.2", "1.3", "1.4")]
     for table in tables[1:]:
@@ -366,16 +366,16 @@ def test_T_PARITY_cli_vs_nextflow(tmp_path):
 
 @converted("T-GRAPH", 1)
 def test_T_GRAPH_import_graph_has_no_upward_edge():
-    from qpkg.testing import import_graph
+    from cqgate.testing import import_graph
 
     graph = import_graph()
     assert graph.upward_edges() == []
-    assert graph.imports_of("qpkg.provenance") <= {"qpkg.model"}
+    assert graph.imports_of("cqgate.provenance") <= {"cqgate.model"}
 
 
 @converted("T-META", 1)
 def test_T_META_metadata_agrees():
-    from qpkg.testing import metadata_view
+    from cqgate.testing import metadata_view
 
     view = metadata_view()
     assert view.pyproject_version == view.package_version
@@ -386,7 +386,7 @@ def test_T_META_metadata_agrees():
 
 @acceptance("T-META", 5, needs="F9", raises=AssertionError)
 def test_T_META_legacy_metadata_agrees():
-    from qpkg.testing import metadata_view
+    from cqgate.testing import metadata_view
 
     view = metadata_view()
     root = Path(__file__).resolve().parents[2]

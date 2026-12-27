@@ -1,9 +1,9 @@
-# Methods: how `qpkg` analyses qPCR data
+# Methods: how `cqgate` analyses qPCR data
 
-This describes the analysis method of `qpkg` (working name). Only part of it runs today. Each stage is labelled:
+This describes the analysis method of `cqgate` (formerly called `qpkg`). Only part of it runs today. Each stage is labelled:
 
 - **Implemented**: the code on `main` does this.
-- **Specified (Phase n)**: written down, not executable. The command raises "not implemented yet", or `qpkg validate`
+- **Specified (Phase n)**: written down, not executable. The command raises "not implemented yet", or `cqgate validate`
   refuses the configuration that asks for it.
 
 Sources of the specified parts: the [design specification](project-record/package-design/report.md) (sections 2 and
@@ -19,7 +19,7 @@ values and the claim the data may support are all configuration. The *Plasmodium
 
 The central rule of the design: **QC is consumed, not reported.** Calling will accept only observations that have
 passed a gate, so a failed plate x target yields `withheld` calls and a re-run list, never `positive` or `negative`.
-The gate is built (`qpkg gate`) but calling is not, so `qpkg` produces no calls at all today.
+The gate is built (`cqgate gate`) but calling is not, so `cqgate` produces no calls at all today.
 
 ## Stages
 
@@ -28,21 +28,21 @@ The gate is built (`qpkg gate`) but calling is not, so `qpkg` produces no calls 
 | S0 | load and validate the configuration | Implemented | `config/` |
 | S1 | read instrument exports and check their integrity | Implemented (QuantStudio xlsx only) | `io/adapters/`, `qc/ingest_guard.py`, `qc/export_checks.py` |
 | S2 | well states, layout join, plate-map gate | Implemented | `qc/well_state.py`, `layout/`, `qc/plate_map_gate.py` |
-| S3 | QC checks and verdicts | Partly implemented (`qpkg qc`) | `qc/`; design 4.3-4.4, rule contracts 3-9 and 13 |
+| S3 | QC checks and verdicts | Partly implemented (`cqgate qc`) | `qc/`; design 4.3-4.4, rule contracts 3-9 and 13 |
 | S4 | gate and re-run list | Implemented | `qc/gate.py`, `cli/gate.py` |
 | S5 | calling | Specified (Phase 2) | design 4.6, rule contracts 1-2, `calling/` (signatures only) |
 | S6 | quantification, specimen results, replicates, proportions | Specified (Phase 2) | design 4.6 and 4.8, rule contracts 1 and 9 |
 | S7 | report, MIQE checklist, exports | Specified (Phase 3) | design 6 and 7 |
 
-The run manifest is written by `ingest` and extended by `qc`. Module paths are relative to `src/qpkg/`.
+The run manifest is written by `ingest` and extended by `qc`. Module paths are relative to `src/cqgate/`.
 
 ## Inputs
 
 **Instrument exports.** One file per plate. The only working adapter is `quantstudio_xlsx`; its sheet name, column
-headers, status words and task names are data (`src/qpkg/io/adapters/quantstudio_xlsx.yaml`) and can be overridden per
+headers, status words and task names are data (`src/cqgate/io/adapters/quantstudio_xlsx.yaml`) and can be overridden per
 plate. `rdml`, `rdes` and `generic_csv` are not built.
 
-**Configuration set.** Either written directly or compiled from one neutral plan with `qpkg plan compile`.
+**Configuration set.** Either written directly or compiled from one neutral plan with `cqgate plan compile`.
 
 | File | Holds |
 |---|---|
@@ -57,7 +57,7 @@ plate. `rdml`, `rdes` and `generic_csv` are not built.
 
 ## Configuration (S0, implemented)
 
-`qpkg validate` checks every file against its JSON Schema, then cross-checks the set and lists every violation: known
+`cqgate validate` checks every file against its JSON Schema, then cross-checks the set and lists every violation: known
 targets and layouts, unique ids and plate ids, reporters the instrument has, an expectation for every control well,
 consistent thresholds and internal-control settings, control wells for every required check, and no refused feature.
 Invalid configuration exits 5 (duplicate plate id: 3).
@@ -69,7 +69,7 @@ Rules that are not run yet fall into two groups:
   standard-series `background`; also the `relative_quantification` pipeline.
 
 **No acceptance value lives in the engine.** A plan states the values or names a shipped profile
-(`"profile": "starter"`, `src/qpkg/config/profile_starter.yaml`: example values to be confirmed per assay); a value the
+(`"profile": "starter"`, `src/cqgate/config/profile_starter.yaml`: example values to be confirmed per assay); a value the
 plan states wins. `plan_compile_report.json` records the source of each value.
 
 Passing validation means the configuration is consistent. No QC or calling rule has run at that point.
@@ -78,7 +78,7 @@ Passing validation means the configuration is consistent. No QC or calling rule 
 
 ## Ingest integrity (S1, implemented)
 
-`qpkg ingest` aborts, writing no observations, when:
+`cqgate ingest` aborts, writing no observations, when:
 
 - the status column read by the adapter differs from a second, independent read of the worksheet XML (exit 2);
 - the export's experiment name differs from the plate's declared `experiment_name` (exit 2);
@@ -120,7 +120,7 @@ software and versions (manifest).
 
 ## QC checks (S3, partly implemented)
 
-`qpkg qc EXP --in DIR` reads the output folder of a completed `ingest`. It refuses the folder if the configuration,
+`cqgate qc EXP --in DIR` reads the output folder of a completed `ingest`. It refuses the folder if the configuration,
 the ingest tables or the exports have changed since, and runs the plate-map gate again. It then writes `pass`, `fail`
 or `not_evaluable` verdicts for each check named in `rules.qc.required_checks`, on each plate and target it applies to
 (once per target across the run for `positive_control_trend`), plus `vendor_crosscheck`, required or not, and the
@@ -150,13 +150,13 @@ window centred on `reference_series` has no data source and is always `not_evalu
 `curve_fits.csv`; the fit, dispersion and cross-check definitions are in
 [rule contracts 13](phase2-rule-contracts.md#13-curve-fit-dispersion-and-vendor-cross-check).
 
-**Verdicts are recorded here and enforced by the gate** (`qpkg gate`, below); `qc` itself withholds nothing.
+**Verdicts are recorded here and enforced by the gate** (`cqgate gate`, below); `qc` itself withholds nothing.
 
 *MIQE topics served:* NTC, extraction-blank, positive and matrix controls; inhibition testing; calibration curve slope,
 intercept and r2; PCR efficiency and its confidence interval; repeatability of the standards. Not yet: tested linear
 range; outlier handling.
 
-## Gate (S4, implemented: `qpkg gate`)
+## Gate (S4, implemented: `cqgate gate`)
 
 A plate x target is `closed` when any verdict that withholds it is `fail` or `not_evaluable`; `not_evaluable` does not
 close when `gate.not_evaluable_as` is `pass` (default `fail`). `review` verdicts are listed but do not close. A verdict
@@ -224,7 +224,7 @@ contracts 9 and refused today. A standard-series `background` is refused until P
 ## MIQE and FAIR: what is claimed
 
 No compliance is claimed. The MIQE topics named above follow the design's 2009-structure scaffold (design 6.3). The
-full MIQE 2.0 item list has not been verified, `src/qpkg/miqe_items.yaml` is empty, and no checklist is produced yet.
+full MIQE 2.0 item list has not been verified, `src/cqgate/miqe_items.yaml` is empty, and no checklist is produced yet.
 Many MIQE items (extraction, oligo sequences and lots, reaction conditions) can only be supplied by the laboratory.
 
 On FAIR (design 6.4), the package has plain CSV tables, versioned JSON Schemas and a provenance manifest today.

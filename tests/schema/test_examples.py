@@ -8,8 +8,8 @@ from pathlib import Path
 import pytest
 import yaml
 
-from qpkg.cli.fixture import find_fixture_dir, load_tool
-from qpkg.cli.main import run
+from cqgate.cli.fixture import find_fixture_dir, load_tool
+from cqgate.cli.main import run
 
 EXAMPLES = sorted(p.parent for p in (Path(__file__).resolve().parents[2] / "examples").glob("*/experiment.yaml"))
 

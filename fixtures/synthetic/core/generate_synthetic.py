@@ -11,7 +11,7 @@ Usage: python3 -I generate_synthetic.py <outdir> [<plan.json>]
 
 VENDORED from the wet-lab MIQE simulation. Only change from the original: the
 optional second argument selects the plan file (default: neutral_plan.json next
-to this script), so that `qpkg fixture generate --plan P --seed N` can drive it.
+to this script), so that `cqgate fixture generate --plan P --seed N` can drive it.
 A second change: the OLS fit values written to expected_curve_fits.csv are rounded
 to 9 decimals, because the last digits of numpy.polyfit differ between BLAS builds
 and the fixture must verify byte-for-byte on every platform. A third change: the seed recorded in

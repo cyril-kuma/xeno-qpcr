@@ -18,13 +18,13 @@ import pytest
 import yaml
 from regression._support import compile_config, oracle, plates_for
 
-from qpkg.cli.fixture import find_fixture_dir, load_tool
-from qpkg.cli.main import run
-from qpkg.cli.pipeline import ingest, load
-from qpkg.model.types import Target
-from qpkg.qc import verdicts as framework
-from qpkg.qc.evaluation import Context, Well
-from qpkg.qc.specificity import evaluate_specificity
+from cqgate.cli.fixture import find_fixture_dir, load_tool
+from cqgate.cli.main import run
+from cqgate.cli.pipeline import ingest, load
+from cqgate.model.types import Target
+from cqgate.qc import verdicts as framework
+from cqgate.qc.evaluation import Context, Well
+from cqgate.qc.specificity import evaluate_specificity
 
 VARIANTS = find_fixture_dir() / "variants"
 ALL_VARIANTS = sorted(p.name for p in VARIANTS.iterdir() if (p / "neutral_plan.json").is_file())
@@ -162,15 +162,15 @@ def qc_row(variant: str, tmp_path: Path) -> dict:
     return row
 
 
-def test_qpkg_qc_runs_the_configured_check_from_the_shipped_profile(tmp_path):
-    """T-F08 through `qpkg qc` with the compiled rules untouched: the bleed fails one plate-level verdict."""
+def test_cqgate_qc_runs_the_configured_check_from_the_shipped_profile(tmp_path):
+    """T-F08 through `cqgate qc` with the compiled rules untouched: the bleed fails one plate-level verdict."""
     row = qc_row("syn-core+composition", tmp_path)
     assert (row["status"], row["target_id"], row["evidence_wells"]) == ("fail", "*", '["E7"]')
     assert json.loads(row["scope"]) == {"level": "plate", "plate_id": row["plate_id"]}
     assert all(set(w) == {"scope"} for w in json.loads(row["withholds"]))
 
 
-def test_qpkg_qc_gives_no_evidence_a_verdict_from_the_shipped_profile(tmp_path):
+def test_cqgate_qc_gives_no_evidence_a_verdict_from_the_shipped_profile(tmp_path):
     """T-S02: a composition without host-negative or own-positive wells is a not_evaluable row, never an absent one and never a pass."""
     row = qc_row("syn-s02", tmp_path)
     assert (row["status"], row["reason_code"]) == ("not_evaluable", "insufficient_evidence")

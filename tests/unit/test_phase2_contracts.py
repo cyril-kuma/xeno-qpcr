@@ -16,12 +16,12 @@ import pandas as pd
 import pytest
 import yaml
 
-from qpkg.cli.main import run
-from qpkg.layout.registry import block_template as registry_block_template
-from qpkg.model import features, registry
-from qpkg.model.checks import schema_errors
-from qpkg.model.schema_defs import build_schema
-from qpkg.model.states import CALL_STATES, REPLICATE_CALLS, SPECIMEN_RESULTS
+from cqgate.cli.main import run
+from cqgate.layout.registry import block_template as registry_block_template
+from cqgate.model import features, registry
+from cqgate.model.checks import schema_errors
+from cqgate.model.schema_defs import build_schema
+from cqgate.model.states import CALL_STATES, REPLICATE_CALLS, SPECIMEN_RESULTS
 
 EXAMPLE = Path(__file__).resolve().parents[2] / "examples" / "generic-detection"
 

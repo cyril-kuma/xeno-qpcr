@@ -11,20 +11,20 @@ import pandas as pd
 import pytest
 import yaml
 
-from qpkg.cli.fixture import find_fixture_dir, load_tool
-from qpkg.cli.main import run
-from qpkg.cli.pipeline import load
-from qpkg.config.validate import VALIDATORS
-from qpkg.io.adapters import quantstudio_xlsx
-from qpkg.io.excel import read_workbook
-from qpkg.layout.compile import compile_layout
-from qpkg.layout.generate import validate as validate_layout
-from qpkg.layout.registry import get_layout
-from qpkg.model.errors import ConfigError, PlateMapError, SchemaViolation, UnreadableInput
-from qpkg.model.ids import normalise
-from qpkg.model.tables import Observations, WellDesign, read_table
-from qpkg.qc.plate_map_gate import ReconcilePolicy, ValidatedObservations, reconcile, reconcile_specimens
-from qpkg.qc.well_state import assign_states
+from cqgate.cli.fixture import find_fixture_dir, load_tool
+from cqgate.cli.main import run
+from cqgate.cli.pipeline import load
+from cqgate.config.validate import VALIDATORS
+from cqgate.io.adapters import quantstudio_xlsx
+from cqgate.io.excel import read_workbook
+from cqgate.layout.compile import compile_layout
+from cqgate.layout.generate import validate as validate_layout
+from cqgate.layout.registry import get_layout
+from cqgate.model.errors import ConfigError, PlateMapError, SchemaViolation, UnreadableInput
+from cqgate.model.ids import normalise
+from cqgate.model.tables import Observations, WellDesign, read_table
+from cqgate.qc.plate_map_gate import ReconcilePolicy, ValidatedObservations, reconcile, reconcile_specimens
+from cqgate.qc.well_state import assign_states
 
 
 def _raw(flag, cq, **extra) -> pd.DataFrame:

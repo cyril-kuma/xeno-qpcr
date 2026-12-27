@@ -22,7 +22,7 @@ def _load(name: str):
 
 fetch_specs = _load("fetch_specs")
 rename_package = _load("rename_package")
-OLD = rename_package.current_name(ROOT)                  # the working name until question Q1 is answered
+OLD = rename_package.current_name(ROOT)                  # the current package name
 NEW = "zzcalc" if OLD != "zzcalc" else "yycalc"
 
 

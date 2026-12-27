@@ -1,6 +1,6 @@
 """Independent oracle for the synthetic fixtures (design 8.2, 8.6).
 
-A deliberately simple pandas implementation of the Section 2/4 rules that shares NO code with `qpkg`
+A deliberately simple pandas implementation of the Section 2/4 rules that shares NO code with `cqgate`
 (it imports nothing from it). It reads the exported plate workbooks and the variant descriptor, and
 produces the expected `calls`, `verdicts`, `gate_decisions`, `curve_fits` and `replicate_pairs`, plus
 `relative_expression` for a design with a reference gene.

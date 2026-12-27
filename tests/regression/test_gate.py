@@ -1,6 +1,6 @@
 """The gate (design 4.5, 4.7; plan 7.1, 7.4): parity with the oracle, hand-computed truth tables, overrides, bypass.
 
-The design's T-OVR, T-RERUN and T-BYPASS stubs chain `qpkg run` and `call`, so they stay strict xfails; these are
+The design's T-OVR, T-RERUN and T-BYPASS stubs chain `cqgate run` and `call`, so they stay strict xfails; these are
 their gate-side halves. The gate is fed the oracle's committed `expected/verdicts.csv`, re-spelled in the package's
 verdict schema here (test code; the oracle and the package share none).
 
@@ -19,18 +19,18 @@ import pandas as pd
 import pytest
 import yaml
 
-from qpkg import testing
-from qpkg.calling.engine import call
-from qpkg.cli.fixture import find_fixture_dir, load_tool
-from qpkg.cli.pipeline import ingest, load
-from qpkg.model.errors import GateBypassError, InvalidOverride, SchemaViolation
-from qpkg.model.tables import Observations, Verdicts, WellDesign, read_table, table_text, write_table
-from qpkg.model.types import Experiment, PlateRow, Target
-from qpkg.provenance.hashing import sha256_file
-from qpkg.provenance.overrides import append_override
-from qpkg.qc.gate import MISSING_REASON, GatedObservations, apply_gate, require_gated
-from qpkg.qc.plate_map_gate import ReconcilePolicy, ValidatedObservations, reconcile
-from qpkg.qc.verdicts import evaluate
+from cqgate import testing
+from cqgate.calling.engine import call
+from cqgate.cli.fixture import find_fixture_dir, load_tool
+from cqgate.cli.pipeline import ingest, load
+from cqgate.model.errors import GateBypassError, InvalidOverride, SchemaViolation
+from cqgate.model.tables import Observations, Verdicts, WellDesign, read_table, table_text, write_table
+from cqgate.model.types import Experiment, PlateRow, Target
+from cqgate.provenance.hashing import sha256_file
+from cqgate.provenance.overrides import append_override
+from cqgate.qc.gate import MISSING_REASON, GatedObservations, apply_gate, require_gated
+from cqgate.qc.plate_map_gate import ReconcilePolicy, ValidatedObservations, reconcile
+from cqgate.qc.verdicts import evaluate
 
 from ._support import CLOSED_PAIRS, VARIANTS, cli, codes, compile_config, oracle
 
@@ -199,7 +199,7 @@ def verdict(check="ntc_clean", plate="P1", target="A", status="fail", on_fail="w
     row = {"verdict_id": vid, "scope": scope, "check_id": check, "status": status, "on_fail": on_fail,
            "rules_hash": HASH}
     if withholds is not None:
-        row["withholds"] = withholds                      # as `qpkg qc` writes them: the scopes as declared
+        row["withholds"] = withholds                      # as `cqgate qc` writes them: the scopes as declared
     return row
 
 
@@ -575,7 +575,7 @@ def folder(loaded, tmp_path):
     return make
 
 
-def test_qpkg_gate_writes_the_decisions_the_rerun_list_and_the_manifest(folder, tmp_path):
+def test_cqgate_gate_writes_the_decisions_the_rerun_list_and_the_manifest(folder, tmp_path):
     exp, source = folder("syn-core")
     out = tmp_path / "gate"
     assert cli("gate", str(exp), "--in", str(source), "--out", str(out)).returncode == 0
@@ -704,7 +704,7 @@ def test_gate_leaves_another_commands_output_folder_alone(folder, tmp_path):
     assert {p.name: p.read_bytes() for p in other.iterdir()} == held
 
 
-# --- the real producer: `qpkg qc` verdicts, as written --------------------------------------------
+# --- the real producer: `cqgate qc` verdicts, as written --------------------------------------------
 
 def test_ingest_qc_gate_closes_the_pairs_the_oracle_closes_on_kind_two(tmp_path):
     exp = compile_config("syn-rtq-rel", tmp_path)

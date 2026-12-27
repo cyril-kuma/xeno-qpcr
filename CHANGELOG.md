@@ -2,8 +2,12 @@
 
 ## Unreleased
 
-The replacement package `qpkg` (working name) up to the Phase 2 verdict table, and
-documentation corrections; no legacy code changed. The gate, calling and
+Renamed: the replacement package is named `cqgate`; it was formerly called `qpkg`. The import name, the
+command, the `QPKG_*` environment variables (now `CQGATE_*`), the base error class (now `CqgateError`), the
+schema-id prefix and the entry-point group prefix all change with it. No behaviour changes.
+
+The replacement package `cqgate` up to the Phase 2 gate, and
+documentation corrections; no legacy code changed. Calling and
 quantification are not implemented.
 
 - README: banner stating that QC is reported, not enforced and that results
@@ -15,23 +19,23 @@ quantification are not implemented.
   runs the 75 legacy cases unchanged.
 - New top-level directories `src/`, `fixtures/`, `scripts/`, plus `pyproject.toml`
   and new test sub-directories under `tests/`. See `docs/package-overview.md`.
-- `qpkg` Phase 1 (contracts, configuration, ingest, layout): `validate`, `plan compile`, `ingest`, `schema` and
+- `cqgate` Phase 1 (contracts, configuration, ingest, layout): `validate`, `plan compile`, `ingest`, `schema` and
   `fixture` commands, and the `examples/generic-detection` config set. Status and known follow-ups are in
   `docs/package-overview.md`.
-- `qpkg` decoupled from the original study: no acceptance value in the engine (plans state them or name the `starter`
+- `cqgate` decoupled from the original study: no acceptance value in the engine (plans state them or name the `starter`
   profile), required checks derived from the layouts' control wells, wider geometry, chemistry, claim and plate-class
   schemas, overridable control roles and block template, and the `examples/plasmodium-18s-detection` worked example.
-- `qpkg` Phase 2 contracts (no behaviour): call state `indeterminate`, new rule vocabulary, feature, check and
+- `cqgate` Phase 2 contracts (no behaviour): call state `indeterminate`, new rule vocabulary, feature, check and
   pipeline registries, required `experiment.analysis.pipelines`. See `docs/phase2-rule-contracts.md`.
-- `qpkg gate` and `qpkg override add`: the gate over a verdict table (cascades, group scope, overrides bound to the
+- `cqgate gate` and `cqgate override add`: the gate over a verdict table (cascades, group scope, overrides bound to the
   table's hash), writing `gate_decisions.csv` and `rerun_list.csv`; only the gate can construct
   `GatedObservations`. New schema `rerun_list`; `gate_decision` gains `withheld_samples`. `rerun_list.csv` has a
   `section` column: `withheld` rows, then `review` rows for the pairs with review items.
-- `qpkg` standard-curve fit with confidence intervals, replicate dispersion, cross-plate positive-control trend,
-  `run_mean_sd` window and informational vendor cross-check, run by `qpkg qc`, which also writes `curve_fits.csv` (the
+- `cqgate` standard-curve fit with confidence intervals, replicate dispersion, cross-plate positive-control trend,
+  `run_mean_sd` window and informational vendor cross-check, run by `cqgate qc`, which also writes `curve_fits.csv` (the
   cross-check runs whether or not it is required); per-target curve and dispersion limits are now accepted. A required `curve_fit` now needs
   `qc.curve_fit.confidence_level` (plan key `curve_confidence_level`; the starter profile states it).
-- `qpkg ingest` no longer takes a wrong plate, quantity, reporter or Cq as valid: it aborts (exit 2) when the export's
+- `cqgate ingest` no longer takes a wrong plate, quantity, reporter or Cq as valid: it aborts (exit 2) when the export's
   experiment name differs from the plates table's optional `experiment_name`, when an exported standard quantity differs
   from the layout beyond the assay's `standards.quantity_rel_tolerance` (a missing tolerance is an error naming that
   key), when a reporter differs from the assay's, when a non-omitted Cq exceeds the declared cycles, or when two plates'
@@ -41,13 +45,13 @@ quantification are not implemented.
   `ingest_audit.csv`; the plates table (run date, operator, extra columns) is written as `plates.csv`; `primary` is
   unique per (sample, target), internal controls aside; a rotor of up to 100 positions declares as 1 x N; ingest says
   "QC not performed (Phase 2 not run)" in its output and manifest.
-- `qpkg qc EXP --in DIR` (Phase 2, PR-C1): per-plate verdicts for every plate x target pair (`verdicts.csv`) and
+- `cqgate qc EXP --in DIR` (Phase 2, PR-C1): per-plate verdicts for every plate x target pair (`verdicts.csv`) and
   internal-control flags (`ipc_flags.csv`) of an ingested run, including `control:<role>` checks and the `shift_le`
   rule; `outcome_shift_le` and `check_control_role` are now executable. Nothing is withheld until the gate lands. See
   `docs/phase2-rule-contracts.md`.
 - Synthetic fixture: generator and oracle read control roles, names, checks and reason codes from each variant's assay
   design; new gene-expression variant `syn-rtq-rel` (ten variants).
-- Documentation: README now leads with `qpkg` and its status; new `docs/methods.md`; the legacy pipeline's reasoning
+- Documentation: README now leads with `cqgate` and its status; new `docs/methods.md`; the legacy pipeline's reasoning
   and study results moved from the README to `docs/Workflow.md`.
 
 ## 1.1.0

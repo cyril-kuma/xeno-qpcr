@@ -12,15 +12,15 @@ the plan names.
 `neutral_plan.json` is the file to edit; the rest of this directory is its compiled form:
 
 ```bash
-qpkg plan compile examples/plasmodium-18s-detection/neutral_plan.json --out examples/plasmodium-18s-detection
-qpkg validate examples/plasmodium-18s-detection/experiment.yaml
+cqgate plan compile examples/plasmodium-18s-detection/neutral_plan.json --out examples/plasmodium-18s-detection
+cqgate validate examples/plasmodium-18s-detection/experiment.yaml
 ```
 
 Plate exports are not kept here. Generate the matching synthetic ones, name their directory in the (uncommitted)
 `config.local.yaml` as `data_root`, then ingest:
 
 ```bash
-qpkg fixture generate --variant syn-core --out /tmp/qpkg-fixture
-echo "data_root: /tmp/qpkg-fixture/syn-core/plates" > examples/plasmodium-18s-detection/config.local.yaml
-qpkg ingest examples/plasmodium-18s-detection/experiment.yaml --out /tmp/qpkg-ingest
+cqgate fixture generate --variant syn-core --out /tmp/cqgate-fixture
+echo "data_root: /tmp/cqgate-fixture/syn-core/plates" > examples/plasmodium-18s-detection/config.local.yaml
+cqgate ingest examples/plasmodium-18s-detection/experiment.yaml --out /tmp/cqgate-ingest
 ```

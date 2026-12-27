@@ -81,8 +81,8 @@ def test_T_CURVE_all_21_fits(core: Results):
 
 @acceptance("T-LOW", 2)
 def test_T_LOW_boundary_table_and_fixture_case(tmp_path):
-    from qpkg.calling.engine import call
-    from qpkg.testing import gated_frame, passing_verdicts
+    from cqgate.calling.engine import call
+    from cqgate.testing import gated_frame, passing_verdicts
 
     table = [(37.999, "positive", "standard"), (38.000, "positive", "standard"), (38.001, "positive", "low_level"),
              (40.000, "positive", "low_level"), (40.001, "negative", None)]

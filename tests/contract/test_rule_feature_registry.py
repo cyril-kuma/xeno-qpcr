@@ -13,9 +13,9 @@ from typing import Any
 
 import pytest
 
-from qpkg.model import features, registry
-from qpkg.model.schema_defs import build_schema
-from qpkg.model.states import BUILTIN_CHECK_SCOPES, CHECK_SCOPES
+from cqgate.model import features, registry
+from cqgate.model.schema_defs import build_schema
+from cqgate.model.states import BUILTIN_CHECK_SCOPES, CHECK_SCOPES
 
 SCHEMAS = ("rules", "assay", "experiment")
 BASELINE = Path(__file__).with_name("rule_key_baseline.txt")
