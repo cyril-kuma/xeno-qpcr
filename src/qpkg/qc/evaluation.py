@@ -65,6 +65,8 @@ class Context:
     plates: list[str]
     sample_attributes: dict[str, dict[str, Any]]    # normalised sample id -> its sample-list row
     id_rule: str = "exact"
+    validation: list[str] = field(default_factory=list)     # plates of class validation
+    composition: Any = None                                 # composition.csv as a frame, when declared
 
     def pairs(self) -> list[tuple[str, str]]:
         """Every plate x target pair the design declares, whether or not any of its wells still counts."""
@@ -112,4 +114,5 @@ def context(validated: Any, rules: dict[str, Any], exp: Experiment) -> Context:
     attributes = {} if exp.samples is None else {
         RULES[id_rule](str(row[key])): row for row in exp.samples.to_dict("records")}
     return Context(rules, {t.target_id: t for t in exp.targets}, wells, excluded,
-                   [p.plate_id for p in exp.plates], attributes, id_rule)
+                   [p.plate_id for p in exp.plates], attributes, id_rule,
+                   [p.plate_id for p in exp.plates if p.plate_class == "validation"], exp.composition)

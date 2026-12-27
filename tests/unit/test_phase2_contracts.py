@@ -86,6 +86,12 @@ def trend(doc: dict) -> None:
     doc["checks"]["positive_control_trend"] = {"on_fail": "review", "withholds": []}
 
 
+def specificity(doc: dict) -> None:
+    doc["qc"]["required_checks"].append("specificity")
+    doc["qc"]["specificity"] = {"required_evidence": {"host_negative_wells": 1, "own_positive_wells": 1}}
+    doc["checks"]["specificity"] = {"on_fail": "review", "withholds": []}
+
+
 def add_plate(root: Path) -> None:
     frame = pd.read_csv(root / "plates.csv", dtype=str)
     extra = frame.iloc[[0]].assign(plate_id="G03", source_file="G03.xlsx")
@@ -125,6 +131,7 @@ PROBES = [
     ("P04", "window_run_mean_sd", rules(p04)),
     ("P04b", "check_positive_control_trend", with_third_plate(trend)),
     ("P04c", "check_control_role", add_no_rt),
+    ("P04d", "check_specificity", rules(specificity)),
     ("P05", "per_target_curve_fit", target_a(lambda t: t.update(
         thresholds={"provenance": "per-target design", "curve_fit": {"r2_min": 0.95}}))),
     ("P05b", "per_target_replicate_dispersion", target_a(lambda t: t.update(

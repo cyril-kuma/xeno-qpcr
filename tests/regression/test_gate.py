@@ -292,6 +292,20 @@ def test_a_missing_verdict_that_closes_nothing_is_reported():
         (p, t): [f"missing:specificity:{p}:{t}"] for p, t in EVERY}
 
 
+def test_a_specificity_verdict_is_owed_on_validation_plates_only():
+    """Contracts section 12: one verdict per `validation` plate, so a routine plate without one is not missing it."""
+    validated, rules, exp = small(checks={"specificity": {"on_fail": "withhold", "withholds": ["this_target"]}},
+                                  required=["specificity"])
+    plates = [p.model_copy(update={"plate_class": "validation" if p.plate_id == "P1" else "routine"})
+              for p in exp.plates]
+    exp = exp.model_copy(update={"plates": plates})
+    for row, expected in ((verdict(check="specificity", target=None, status="pass"), set()),
+                          (verdict(status="pass"), {("P1", "A"), ("P1", "B")})):      # P1's own verdict is absent
+        _, decisions, _ = apply_gate(validated, Verdicts.validate(pd.DataFrame([row])), rules, exp=exp,
+                                     rules_hash=HASH)
+        assert closed(decisions.frame) == expected
+
+
 @pytest.mark.parametrize("linked", ["A", "B"])
 def test_a_per_well_internal_control_link_counts_from_either_side(linked):
     validated, rules, exp = small(scope="per_well",

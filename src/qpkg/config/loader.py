@@ -20,6 +20,7 @@ from ..model.types import Experiment, Instrument, PlateRow, Target
 from .validate import validate_config_set
 
 LOCAL_FILE = "config.local.yaml"
+COMPOSITION_FILE = "composition.csv"    # optional, beside the experiment file
 SAMPLES_SCHEMA_SUFFIX = ".schema.yaml"
 
 
@@ -247,6 +248,9 @@ def load_experiment(path: Path, *, expand_layout: Callable | None = None, check_
                         for c in design.get("group_by", []) if c not in columns]
     if "assignment" in design:
         assignment = loader.table("assignment", design["assignment"])
+    composition = None
+    if (loader.root / COMPOSITION_FILE).is_file():
+        composition = loader.table("composition", COMPOSITION_FILE)
     overrides: list[dict] = []
     if "overrides" in doc:
         records = loader.yaml(doc["overrides"], []) or []
@@ -264,7 +268,7 @@ def load_experiment(path: Path, *, expand_layout: Callable | None = None, check_
         raise ConfigError(loader.problems or ["no usable assay targets"])
     exp = Experiment(path=path, data_root=data_root, doc=doc, instrument=Instrument(**instrument), targets=targets,
                      layouts=layouts, plates=plates, rules=rules, rules_path=loader.root / rules_ref,
-                     samples=samples, assignment=assignment, overrides=overrides,
+                     samples=samples, assignment=assignment, overrides=overrides, composition=composition,
                      files=loader.files, documents=loader.documents)
     problems = loader.problems + validate_config_set(exp)
     problems += [violation for validator in validators for violation in validator(exp)]

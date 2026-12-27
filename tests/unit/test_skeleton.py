@@ -43,7 +43,7 @@ def test_usage_errors_exit_1_not_2(capsys):
 # Entry points that later phases implement; each must say so rather than return something.
 PENDING = """calling.collapse calling.engine calling.sensitivity cq.estimator io.adapters.generic_csv io.adapters.rdes
 io.adapters.rdml io.export.rdes io.export.rdml_v13 io.export.tables plugins
-qc.dispersion qc.specificity qc.standard_curve quant.absolute report.html report.markdown
+qc.dispersion qc.standard_curve quant.absolute report.html report.markdown
 report.miqe report.rerun stats.balance stats.proportion stats.replicates""".split()
 # refuses ungated input before it says it is pending (T-BYPASS)
 GATED = ("calling.engine", "call")
@@ -61,7 +61,7 @@ def test_every_pending_function_raises_not_implemented_in_phase():
             with pytest.raises(NotImplementedInPhase):
                 fn(*args)
             checked += 1
-    assert checked >= 22
+    assert checked >= 21
 
 
 def test_phase_message_names_the_phase():
