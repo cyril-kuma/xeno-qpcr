@@ -21,7 +21,7 @@ quantification are still being built (Phase 2).
 | `qpkg validate`: schema and cross-file checks of a configuration set | `gate`, `call`, `run`, `override` (Phase 2) |
 | `qpkg plan compile`: one neutral plan to a configuration set | `report`, `export`, `import`, `compare-legacy`, `miqe` (Phase 3) |
 | `qpkg ingest`: QuantStudio xlsx to observations, wells, audit, reconciliation and run manifest | RDML, RDES and generic CSV input |
-| `qpkg qc`: [QC verdicts](docs/methods.md#qc-checks-s3-partly-implemented), internal-control flags, standard-curve fits | none of the declared checks |
+| `qpkg qc`: [QC verdicts](docs/methods.md#qc-checks-s3-partly-implemented), internal-control flags, standard-curve fits | gate and calling rules (accepted, not run) |
 | `qpkg schema emit` / `check`, `qpkg fixture generate` / `verify` | [some rule-contract extensions](docs/methods.md#configuration-s0-implemented), which `validate` refuses |
 
 An `ingest` that exits 0 means the files were read and match the design, **not** that the data passed QC.
